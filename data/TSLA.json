@@ -1,0 +1,104 @@
+{
+  "symbol": "TSLA",
+  "name": "Tesla, Inc.",
+  "exchange": "NASDAQ",
+  "currency": "USD",
+  "lastUpdated": "2026-10-29T20:00:00Z",
+  "price": {
+    "current": 245.67,
+    "previousClose": 240.00,
+    "change": 5.67,
+    "changePercent": 2.36,
+    "marketCap": 775000000000,
+    "open": 242.50,
+    "high": 247.80,
+    "low": 241.20,
+    "volume": 52000000,
+    "avgVolume": 48000000,
+    "fiftyTwoWeekHigh": 305.78,
+    "fiftyTwoWeekLow": 102.23
+  },
+  "afterHours": 246.12,
+  "fairValue": 250.00,
+  "overallHealth": {
+    "score": 3.2,
+    "grade": "B",
+    "rating": "Buy"
+  },
+  "categories": [
+    {
+      "category": "Price Momentum",
+      "categoryScore": 4,
+      "metrics": [
+        {"key": "momentum_1m", "value": 5.2, "percentile": 78, "score": 4, "unit": "%"},
+        {"key": "momentum_5d", "value": 2.8, "percentile": 65, "score": 3, "unit": "%"},
+        {"key": "momentum_1d", "value": 2.36, "percentile": 60, "score": 3, "unit": "%"},
+        {"key": "momentum_3m", "value": 12.5, "percentile": 72, "score": 4, "unit": "%"},
+        {"key": "momentum_ytd", "value": 8.7, "percentile": 55, "score": 3, "unit": "%"},
+        {"key": "momentum_1y", "value": 25.3, "percentile": 80, "score": 4, "unit": "%"},
+        {"key": "relativeStrength_1y", "value": 15.2, "percentile": 75, "score": 4, "unit": "%"},
+        {"key": "movingAverage_50d", "value": 242.30, "percentile": 58, "score": 3, "unit": "$"},
+        {"key": "movingAverage_200d", "value": 228.50, "percentile": 65, "score": 3, "unit": "$"},
+        {"key": "rsi_14d", "value": 62.5, "percentile": 55, "score": 3, "unit": ""},
+        {"key": "macdLine", "value": 1.85, "percentile": 52, "score": 3, "unit": ""},
+        {"key": "volumeChange", "value": 22.5, "percentile": 70, "score": 4, "unit": "%"}
+      ]
+    },
+    {
+      "category": "Profitability",
+      "categoryScore": 4,
+      "metrics": [
+        {"key": "grossMargin", "value": 28.5, "percentile": 75, "score": 4, "unit": "%"},
+        {"key": "operatingMargin", "value": 12.3, "percentile": 68, "score": 4, "unit": "%"},
+        {"key": "netProfitMargin", "value": 8.7, "percentile": 62, "score": 3, "unit": "%"},
+        {"key": "ebitdaMargin", "value": 18.2, "percentile": 70, "score": 4, "unit": "%"},
+        {"key": "returnOnEquity", "value": 25.8, "percentile": 82, "score": 4, "unit": "%"},
+        {"key": "returnOnAssets", "value": 12.5, "percentile": 78, "score": 4, "unit": "%"},
+        {"key": "returnOnInvestedCapital", "value": 19.5, "percentile": 76, "score": 4, "unit": "%"},
+        {"key": "operatingROIC", "value": 16.2, "percentile": 72, "score": 4, "unit": "%"},
+        {"key": "epsBasic", "value": 3.25, "percentile": 70, "score": 4, "unit": "$"},
+        {"key": "epsDiluted", "value": 3.18, "percentile": 68, "score": 4, "unit": "$"},
+        {"key": "epsGrowthYoY", "value": -5.2, "percentile": 45, "score": 2, "unit": "%"},
+        {"key": "netIncomeGrowthYoY", "value": -8.5, "percentile": 42, "score": 2, "unit": "%"},
+        {"key": "revenueGrowthYoY", "value": 12.8, "percentile": 65, "score": 3, "unit": "%"},
+        {"key": "ebitdaGrowthYoY", "value": -2.5, "percentile": 50, "score": 3, "unit": "%"},
+        {"key": "profitMarginTrend", "value": "stable", "percentile": 55, "score": 3, "unit": ""},
+        {"key": "roeTrend", "value": "improving", "percentile": 68, "score": 4, "unit": ""},
+        {"key": "debtToEquity", "value": 1.25, "percentile": 60, "score": 3, "unit": "ratio"},
+        {"key": "currentRatio", "value": 2.1, "percentile": 72, "score": 4, "unit": "ratio"},
+        {"key": "quickRatio", "value": 1.8, "percentile": 68, "score": 4, "unit": "ratio"},
+        {"key": "interestCoverage", "value": 12.5, "percentile": 85, "score": 4, "unit": ""},
+        {"key": "dividendPayoutRatio", "value": 0, "percentile": 30, "score": 2, "unit": "%"},
+        {"key": "freeCashFlowMargin", "value": 10.5, "percentile": 74, "score": 4, "unit": "%"},
+        {"key": "operatingCashFlowMargin", "value": 14.2, "percentile": 78, "score": 4, "unit": "%"},
+        {"key": "qualityOfEarnings", "value": 1.15, "percentile": 70, "score": 4, "unit": ""}
+      ]
+    },
+    {
+      "category": "Cash Flow",
+      "categoryScore": 4,
+      "metrics": [
+        {"key": "operatingCashFlow", "value": 28500000000, "percentile": 80, "score": 4, "unit": "$"},
+        {"key": "investingCashFlow", "value": -15200000000, "percentile": 55, "score": 3, "unit": "$"},
+        {"key": "financingCashFlow", "value": -8500000000, "percentile": 48, "score": 2, "unit": "$"},
+        {"key": "freeCashFlow", "value": 13300000000, "percentile": 76, "score": 4, "unit": "$"},
+        {"key": "fcfMargin", "value": 5.8, "percentile": 70, "score": 4, "unit": "%"},
+        {"key": "ocfGrowthYoY", "value": 8.5, "percentile": 65, "score": 3, "unit": "%"},
+        {"key": "fcfGrowthYoY", "value": -3.2, "percentile": 50, "score": 3, "unit": "%"},
+        {"key": "capex", "value": 15200000000, "percentile": 60, "score": 3, "unit": "$"},
+        {"key": "capexRevenueRatio", "value": 6.5, "percentile": 58, "score": 3, "unit": "%"},
+        {"key": "capexOcfRatio", "value": 53.3, "percentile": 62, "score": 3, "unit": "%"},
+        {"key": "debtRepayment", "value": 2500000000, "percentile": 45, "score": 2, "unit": "$"},
+        {"key": "dividendsPaid", "value": 0, "percentile": 20, "score": 1, "unit": "$"},
+        {"key": "stockIssuanceRepurchase", "value": -500000000, "percentile": 40, "score": 2, "unit": "$"},
+        {"key": "netChangeInCash", "value": 4800000000, "percentile": 65, "score": 3, "unit": "$"},
+        {"key": "ocfCoverage", "value": 0.42, "percentile": 70, "score": 4, "unit": ""},
+        {"key": "fcfCoverage", "value": 0.18, "percentile": 55, "score": 3, "unit": ""},
+        {"key": "cashConversionCycle", "value": 45, "percentile": 60, "score": 3, "unit": "days"},
+        {"key": "daysSalesOutstanding", "value": 32, "percentile": 65, "score": 3, "unit": "days"},
+        {"key": "daysInventoryOutstanding", "value": 72, "percentile": 55, "score": 3, "unit": "days"},
+        {"key": "daysPayableOutstanding", "value": 59, "percentile": 58, "score": 3, "unit": "days"}
+      ]
+    }
+  ]
+}

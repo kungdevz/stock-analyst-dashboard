@@ -1,0 +1,607 @@
+# Stock Analyst Dashboard - Requirements Document
+
+## Overview
+
+This document describes the requirements for the Stock Analyst Dashboard, a web application for analyzing stock market data, financial metrics, and investment insights. It also holds the full metric catalog (five categories, 104 metrics) that the dashboard scores.
+
+**Data source:** Yahoo Finance, fetched by a local Express server (`server.js`) and cached in SQLite (`data/stock-cache.db`).
+**Reference stocks:** `data/TSLA.json` (Tesla, Inc., NASDAQ, USD) and `data/UNKNOWN2.json` (placeholder sample, USD) are sample files used for layout and import testing. Live data is loaded by symbol, for example `TSLA`, `KBANK`, `PTT.BK`.
+
+---
+
+## Current Dashboard (as implemented)
+
+### Header
+- Symbol input (examples: `KBANK`, `PTT.BK`, `TSLA`) with a **Load** button.
+- **Compare** (multi-stock comparison), **Refresh** (reload from the API), and **Import JSON** (load a stock file that follows `data/stock.schema.json`).
+- Feedback and error panels (import result, load error with Retry), a loading state, and a "waiting for symbol" state.
+
+### Stock Health strip
+Five health series, each scored 0 to 5 and shown with a history line chart built from stored daily snapshots:
+
+| Series | Metric category |
+|---|---|
+| Cash Flow Health | Cash Flow |
+| Price Momentum | Price Momentum |
+| Profitability Health | Profitability |
+| Growth Health | Growth |
+| Relative Value | Relative Value |
+
+### Stock overview
+- Symbol, company name, exchange, current price, change and change percent.
+- After-hours price and change.
+- Analyst target (mean) and its difference from the current price.
+- Market cap and volume.
+
+### Tabs
+
+| Tab | Content |
+|---|---|
+| **Overview** | Health score, overall grade, recommendation, growth score, value score. Category Performance chart, Metric Rankings (best and worst scored metrics), and an All Metrics table with a coverage indicator. |
+| **Health** | Health Checks, score history chart, and Sector Peers (score position against the sector's min/max range, and a peer table sorted by health score). |
+| **Financials** | Profitability and Cash Flow metrics. |
+| **Valuation** | Relative Value metrics. |
+| **Growth** | Growth and Price Momentum metrics. |
+
+### Metric rows
+- Each metric shows its value, a 1 to 5 rating (Poor, Weak, Fair, Good, Great) and a color.
+- Clicking a row expands a calculation detail: definition, formula, the input values used, and the rating thresholds. Lower-is-better metrics use reversed thresholds.
+- Missing data is shown as `N/A`. Metrics that cannot be derived from Yahoo data are calculated from the financial statements where possible (see `docs/metric-self-calc-audit.md`).
+- Non-USD financials show the FX rate used for conversion.
+
+### Regions and sectors
+- Supported regions for sector comparison: Thailand (SET) and United States.
+- Sector peers are fetched through `GET /api/stock/:symbol/sector` and cached for 12 hours.
+
+### Data freshness
+- Main stock data cache: 10 minutes.
+- Chart, index and FX data cache: 6 hours.
+- Sector peers cache: 12 hours.
+- Daily score snapshots are stored in SQLite and served by `GET /api/stock/:symbol/snapshots`.
+
+---
+
+## Static HTML Requirements
+
+### 1. Dashboard Layout
+
+**Priority:** High
+**Status:** Required for v1
+
+The dashboard must provide a responsive layout with the following sections:
+
+- **Header:** Stock symbol input, load/compare/refresh/import actions
+- **Main Content Area:**
+  - Stock health strip
+  - Stock overview card (price, change, after hours, analyst target, market cap, volume)
+  - Tabbed views (Overview, Health, Financials, Valuation, Growth)
+  - Category performance chart, metric rankings, all-metrics table
+- **Footer:** Data source attribution (Yahoo Finance), version info
+
+### 2. Data Display Components
+
+**Priority:** High
+**Status:** Required for v1
+
+#### Stock Overview Card
+- Current price and percentage change
+- After-hours price and change
+- Analyst target price (mean)
+- Market capitalization
+- Trading volume
+- P/E ratio (TTM)
+- EPS (TTM)
+
+#### Financial Metrics Grid
+- Grid layout of score cards
+- Values with color-coded indicators (positive/negative)
+- Tooltips with metric definitions
+
+#### Chart Components
+- Radar/bar chart for category performance
+- Line chart for health score history
+- Responsive to screen size changes
+
+### 3. Responsive Design
+
+**Priority:** High
+**Status:** Required for v1
+
+- Mobile-first design approach
+- Breakpoints: 320px, 768px, 1024px, 1440px
+- Touch-friendly navigation for mobile devices
+- Collapsible sections for smaller screens
+
+---
+
+## JSON Schema Requirements
+
+The authoritative schema is `data/stock.schema.json`. The structures below summarize it.
+
+### 1. Stock Data Schema
+
+**Priority:** High
+**Status:** Required for v1
+
+```json
+{
+  "stock": {
+    "symbol": "string (required)",
+    "name": "string (required)",
+    "exchange": "string",
+    "currency": "string (default: USD)",
+    "lastUpdated": "string (ISO 8601 date)",
+    "priceData": {
+      "currentPrice": "number",
+      "previousClose": "number",
+      "open": "number",
+      "high": "number",
+      "low": "number",
+      "volume": "number",
+      "change": "number",
+      "changePercent": "number",
+      "marketCap": "number",
+      "peRatio": "number",
+      "eps": "number",
+      "dividendYield": "number",
+      "fiftyTwoWeekHigh": "number",
+      "fiftyTwoWeekLow": "number"
+    }
+  }
+}
+```
+
+### 2. Financial Metrics Schema
+
+**Priority:** High
+**Status:** Required for v1
+
+```json
+{
+  "financialMetrics": {
+    "stockSymbol": "string",
+    "period": "QUARTERLY|ANNUAL",
+    "fiscalYear": "number",
+    "fiscalPeriod": "number",
+    "timestamp": "string (ISO 8601)",
+    "categories": {
+      "profitability": {
+        "grossMargin": "number",
+        "operatingMargin": "number",
+        "netProfitMargin": "number",
+        "ebitdaMargin": "number",
+        "returnOnEquity": "number",
+        "returnOnAssets": "number",
+        "returnOnInvestedCapital": "number"
+      },
+      "growth": {
+        "revenueGrowthYoY": "number",
+        "revenueGrowthQoQ": "number",
+        "epsGrowthYoY": "number",
+        "epsGrowthQoQ": "number",
+        "netIncomeGrowthYoY": "number",
+        "freeCashFlowGrowthYoY": "number"
+      },
+      "valuation": {
+        "peRatio": "number",
+        "psRatio": "number",
+        "pbRatio": "number",
+        "evToEbitda": "number",
+        "evToRevenue": "number",
+        "pegRatio": "number"
+      },
+      "cashFlow": {
+        "operatingCashFlow": "number",
+        "freeCashFlow": "number",
+        "freeCashFlowMargin": "number",
+        "capex": "number",
+        "netChangeInCash": "number"
+      },
+      "balanceSheet": {
+        "totalAssets": "number",
+        "totalLiabilities": "number",
+        "shareholderEquity": "number",
+        "debtToEquity": "number",
+        "currentRatio": "number",
+        "quickRatio": "number"
+      }
+    }
+  }
+}
+```
+
+### 3. Metric Catalog Schema
+
+**Priority:** High
+**Status:** Required for v1
+
+The catalog is stored in `data/metrics-catalog.json`.
+
+```json
+{
+  "metricCatalog": {
+    "version": "string",
+    "lastUpdated": "string (ISO 8601)",
+    "categories": [
+      {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "metrics": [
+          {
+            "id": "string",
+            "name": "string",
+            "description": "string",
+            "type": "PERCENTAGE|NUMBER|CURRENCY|RATIO",
+            "unit": "string",
+            "decimalPlaces": "number",
+            "isPositiveBetter": "boolean",
+            "source": "string",
+            "calculationFormula": "string"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+---
+
+## Metric Catalog Requirements
+
+### 1. Metric Categories
+
+**Priority:** High
+**Status:** Required for v1
+
+| Category | Count | Description |
+|----------|-------|-------------|
+| **Price Momentum** | 12 | Price trends, momentum indicators, and technical analysis |
+| **Profitability** | 24 | Profitability, margins, balance-sheet strength, and earnings quality |
+| **Cash Flow** | 20 | Operating, investing, and financing cash flows |
+| **Growth** | 24 | Revenue, earnings, and asset growth rates |
+| **Relative Value** | 24 | Valuation multiples and comparative analysis |
+
+Metric `key` values (for example `grossMargin`, `peRatioTTM`) are defined in `data/metrics-catalog.json`.
+
+#### Price Momentum (12 Metrics)
+
+1. **Price Change (1-Day)** - Daily price change percentage
+2. **Price Change (5-Day)** - 5-day price change percentage
+3. **Price Change (1-Month)** - 1-month price change percentage
+4. **Price Change (3-Month)** - 3-month price change percentage
+5. **Price Change (YTD)** - Year-to-date price change percentage
+6. **Price Change (1-Year)** - 1-year price change percentage
+7. **Relative Strength (1-Year)** - vs. market index
+8. **Moving Average (50-Day)** - 50-day SMA price relationship
+9. **Moving Average (200-Day)** - 200-day SMA price relationship
+10. **RSI (14-Day)** - Relative Strength Index
+11. **MACD Line** - Moving Average Convergence Divergence
+12. **Volume Change** - Volume vs. 30-day average
+
+#### Profitability (24 Metrics)
+
+1. **Gross Margin** - Gross profit / Revenue
+2. **Operating Margin** - Operating income / Revenue
+3. **Net Profit Margin** - Net income / Revenue
+4. **EBITDA Margin** - EBITDA / Revenue
+5. **Return on Equity (ROE)** - Net income / Shareholder equity
+6. **Return on Assets (ROA)** - Net income / Total assets
+7. **Return on Invested Capital (ROIC)** - NOPAT / Invested capital
+8. **Operating ROIC** - Operating income / Invested capital
+9. **EPS (Basic)** - Earnings per share (basic)
+10. **EPS (Diluted)** - Earnings per share (diluted)
+11. **EPS Growth (YoY)** - Year-over-year EPS growth
+12. **Net Income Growth (YoY)** - Year-over-year net income growth
+13. **Revenue Growth (YoY)** - Year-over-year revenue growth
+14. **EBITDA Growth (YoY)** - Year-over-year EBITDA growth
+15. **Profit Margin Trend** - 5-year profit margin trend
+16. **ROE Trend** - 5-year ROE trend
+17. **Debt-to-Equity Ratio** - Total debt / Shareholder equity
+18. **Current Ratio** - Current assets / Current liabilities
+19. **Quick Ratio** - (Current assets - Inventory) / Current liabilities
+20. **Interest Coverage Ratio** - EBIT / Interest expense
+21. **Dividend Payout Ratio** - Dividends / Net income
+22. **Free Cash Flow Margin** - Free cash flow / Revenue
+23. **Operating Cash Flow Margin** - Operating cash flow / Revenue
+24. **Quality of Earnings** - Operating cash flow / Net income
+
+#### Cash Flow (20 Metrics)
+
+1. **Operating Cash Flow (OCF)** - Net cash from operating activities
+2. **Investing Cash Flow (ICF)** - Net cash from investing activities
+3. **Financing Cash Flow (FCF)** - Net cash from financing activities
+4. **Free Cash Flow (FCF)** - OCF - Capital expenditures
+5. **FCF Margin** - Free cash flow / Revenue
+6. **OCF Growth (YoY)** - Year-over-year operating cash flow growth
+7. **FCF Growth (YoY)** - Year-over-year free cash flow growth
+8. **CapEx** - Capital expenditures
+9. **CapEx as % of Revenue** - Capital expenditures / Revenue
+10. **CapEx as % of OCF** - Capital expenditures / Operating cash flow
+11. **Debt Repayment** - Principal debt repayments
+12. **Dividends Paid** - Dividend distributions
+13. **Stock Issuance/Repurchase** - Net stock issuance or repurchase
+14. **Net Change in Cash** - Net increase/(decrease) in cash
+15. **Operating Cash Flow Coverage** - OCF / Total debt
+16. **FCF Coverage** - FCF / Total debt
+17. **Cash Conversion Cycle** - Days inventory + Days receivable - Days payable
+18. **Days Sales Outstanding (DSO)** - Average collection period
+19. **Days Inventory Outstanding (DIO)** - Average inventory period
+20. **Days Payable Outstanding (DPO)** - Average payment period
+
+#### Growth (24 Metrics)
+
+1. **Revenue Growth (YoY)** - Year-over-year revenue percentage change
+2. **Revenue Growth (QoQ)** - Quarter-over-quarter revenue percentage change
+3. **EPS Growth (YoY)** - Year-over-year earnings per share growth
+4. **EPS Growth (QoQ)** - Quarter-over-quarter EPS growth
+5. **Net Income Growth (YoY)** - Year-over-year net income growth
+6. **Net Income Growth (QoQ)** - Quarter-over-quarter net income growth
+7. **EBITDA Growth (YoY)** - Year-over-year EBITDA growth
+8. **EBITDA Growth (QoQ)** - Quarter-over-quarter EBITDA growth
+9. **Operating Income Growth (YoY)** - Year-over-year operating income growth
+10. **Gross Profit Growth (YoY)** - Year-over-year gross profit growth
+11. **Free Cash Flow Growth (YoY)** - Year-over-year free cash flow growth
+12. **Free Cash Flow Growth (QoQ)** - Quarter-over-quarter FCF growth
+13. **Total Assets Growth (YoY)** - Year-over-year total assets growth
+14. **Book Value Growth (YoY)** - Year-over-year book value growth
+15. **Dividend Growth (YoY)** - Year-over-year dividend growth
+16. **Average Revenue Growth (3-Year)** - 3-year average revenue growth
+17. **Average EPS Growth (3-Year)** - 3-year average EPS growth
+18. **Average Net Income Growth (3-Year)** - 3-year average net income growth
+19. **Revenue CAGR (5-Year)** - 5-year compound annual growth rate
+20. **EPS CAGR (5-Year)** - 5-year EPS compound annual growth rate
+21. **Operating Income CAGR (5-Year)** - 5-year operating income CAGR
+22. **Asset Growth Rate** - Current period assets vs. prior period
+23. **Working Capital Growth** - Change in working capital
+24. **Shareholder Equity Growth** - Year-over-year equity growth
+
+#### Relative Value (24 Metrics)
+
+1. **P/E Ratio (TTM)** - Price to Earnings (Trailing Twelve Months)
+2. **P/E Ratio (Forward)** - Forward Price to Earnings
+3. **P/E Ratio (NTM)** - Next Twelve Months P/E
+4. **P/S Ratio (TTM)** - Price to Sales
+5. **P/B Ratio** - Price to Book Value
+6. **P/C Ratio** - Price to Cash Flow
+7. **EV/EBITDA** - Enterprise Value to EBITDA
+8. **EV/Revenue** - Enterprise Value to Revenue
+9. **EV/FCF** - Enterprise Value to Free Cash Flow
+10. **EV/Invested Capital** - EV to Invested Capital
+11. **PEG Ratio** - P/E to Growth ratio
+12. **PEG Ratio (5-Year)** - 5-year PEG ratio
+13. **Price-to-Tangible Book** - Price to Tangible Book Value
+14. **Price-to-Operating Cash Flow** - Price to Operating Cash Flow
+15. **Price-to-Free Cash Flow** - Price to Free Cash Flow
+16. **Enterprise Value Multiple** - EV / (EBITDA - Interest)
+17. **Dividend Yield** - Annual dividend / Stock price
+18. **Dividend Payout Ratio** - Dividends / Net Income
+19. **FCF Yield** - Free Cash Flow / Market Cap
+20. **FCF Yield (Enterprise)** - FCF / Enterprise Value
+21. **ROE-based P/E** - P/E adjusted for ROE
+22. **ROIC-based P/E** - P/E adjusted for ROIC
+23. **Graham Number** - Intrinsic value measure
+24. **Relative PE vs Sector** - P/E ratio vs. sector average
+
+### 2. Metric Metadata
+
+**Priority:** High
+**Status:** Required for v1
+
+Each metric must include:
+- Unique identifier (`key`)
+- Display name
+- Category
+- Tooltip description
+- Unit (`$`, `%`, `x`, `days`, or none)
+- Direction (is higher better?)
+- Rating thresholds for the 1 to 5 scale (Poor, Weak, Fair, Good, Great)
+- Data source (Yahoo Finance, or calculated from Yahoo financial statements)
+- Calculation formula and input fields (`src/metric-docs.js`)
+
+### 3. Scoring
+
+- Metrics are scored 1 to 5 from the thresholds in the catalog.
+- Category score is the average of its scored metrics. Metrics with no data are excluded and reported as coverage.
+- Overall health is the average of the five category scores.
+- The same scoring code (`src/metrics.js`) runs in the browser and on the server (for snapshots and sector stats).
+
+### 4. Data Freshness
+
+**Priority:** Medium
+**Status:** Required for v1
+
+- Quote data refresh: cached for 10 minutes by default
+- Financial metrics update: quarterly (after earnings reports)
+- Historical data retention: minimum 5 years of price history; score snapshots are stored daily
+
+### 5. Data Notes and Gaps
+
+1. Some price momentum metrics (specific RSI levels, MACD) need price history, which the server fetches from the Yahoo chart endpoint.
+2. Cash conversion metrics (DSO, DIO, DPO) are calculated from balance sheet and income statement data.
+3. Trend metrics beyond four quarters need annual statement data.
+4. Sector-relative values need peer data. Peers are available for the Thailand (SET) and United States regions.
+5. Enterprise value calculations need debt and cash from the balance sheet.
+6. Graham Number and other derived values are calculated from other fields.
+
+---
+
+## v1 Feature Requirements
+
+### 1. Stock Selection and Comparison
+
+**Priority:** High
+**Status:** Required for v1
+
+- Select stocks by ticker symbol
+- Multi-stock comparison view
+- Import stock data from a JSON file
+
+### 2. Dashboard Views
+
+**Priority:** High
+**Status:** Required for v1
+
+- **Overview:** Health score, grade, recommendation, category performance, metric rankings, all metrics
+- **Health:** Health checks, score history, sector peers
+- **Financials:** Profitability and cash flow metrics
+- **Valuation:** Relative value metrics
+- **Growth:** Growth and price momentum metrics
+
+### 3. Data Visualization
+
+**Priority:** High
+**Status:** Required for v1
+
+- Interactive charts (category performance, health history)
+- Metric cards and tables with color-coded ratings
+- Expandable per-metric calculation detail
+
+### 4. Search and Filter
+
+**Priority:** Medium
+**Status:** Stretch goal
+
+- Search stocks by symbol or name
+- Filter by market cap, sector, industry
+- Sort metrics by value or category
+
+### 5. Export Functionality
+
+**Priority:** Low
+**Status:** Stretch goal
+
+- Export dashboard data to CSV
+- Export charts as PNG
+- Export full report to PDF
+
+---
+
+## Out of Scope
+
+1. **Trading Functionality:** order execution, portfolio management, trade history, account balance display
+2. **Advanced Analytics:** machine learning predictions, sentiment analysis, options pricing, implied volatility surfaces
+3. **Social Features:** user profiles, social feeds, chat, commentary sharing
+4. **Enterprise Features:** multi-user access, role-based permissions, institutional API access, white-label branding
+5. **Data Sources:** alternative data feeds, news sentiment, ESG scoring, supply chain analysis
+6. **Technical Features:** backtesting engine, strategy testing, algorithmic trading, custom indicators
+
+---
+
+## Data Source Integration
+
+### Yahoo Finance
+
+**Priority:** High
+**Status:** Primary data source
+
+Accessed through the local Express server, which caches responses in SQLite:
+
+- Stock quotes and price history (chart endpoint)
+- Quote summary modules (financial data, key statistics, profile)
+- Income statements, balance sheets, and cash flow statements
+- Analyst targets
+- FX rates for non-USD financials
+- Sector peer lists
+
+| Endpoint | Description |
+|---|---|
+| `GET /api/stock/:symbol` | Basic stock data |
+| `GET /api/stock/:symbol/quotes` | Quotes |
+| `GET /api/stock/:symbol/summary` | Summary |
+| `GET /api/stock/:symbol/financials` | Financial statements |
+| `GET /api/stock/:symbol/profile` | Company profile |
+| `GET /api/stock/:symbol/full` | Combined data used by the dashboard |
+| `GET /api/stock/:symbol/sector` | Sector information and peers |
+| `GET /api/stock/:symbol/snapshots` | Stored daily score snapshots |
+
+### Additional Data Sources (Future)
+
+- Alpha Vantage (alternative quotes)
+- Financial Modeling Prep (additional metrics)
+
+---
+
+## Performance Requirements
+
+### 1. Load Times
+
+- Dashboard load: < 2 seconds (cached data)
+- Chart rendering: < 1 second
+- Data refresh: < 5 seconds
+
+### 2. Browser Compatibility
+
+- Chrome (latest 2 versions)
+- Firefox (latest 2 versions)
+- Safari (latest 2 versions)
+- Edge (latest 2 versions)
+
+### 3. Mobile Performance
+
+- Touch interactions: < 100ms response
+- Page scrolling: smooth 60fps
+- Image loading: optimized compression
+
+---
+
+## Security Requirements
+
+### 1. Data Security
+
+- HTTPS for all upstream API calls
+- No storage of sensitive personal data
+- Rate limiting for API requests
+
+### 2. Access Control
+
+- Public access (no authentication required)
+- Configuration in `.env`, which is git-ignored
+
+### 3. Privacy
+
+- No user tracking or analytics
+- No personal data collection
+- Transparent data sources
+
+---
+
+## Maintenance Requirements
+
+### 1. Documentation
+
+- API documentation (this document and README)
+- Metric calculation audit (`docs/metric-self-calc-audit.md`)
+- User guides
+
+### 2. Monitoring
+
+- API error tracking
+- Data freshness checks
+
+### 3. Updates
+
+- Quarterly metric updates
+- Annual schema reviews
+- Version changelog
+
+---
+
+## Success Criteria
+
+1. Dashboard loads and displays data correctly
+2. All v1 metrics are available and accurate
+3. Responsive design works on mobile and desktop
+4. Charts render without errors
+5. Compare and import functions work
+6. Data refreshes without page reload
+
+---
+
+## References
+
+- Yahoo Finance data
+- Stock market data standards
+- Financial metric definitions
+- HTML/CSS/JS best practices

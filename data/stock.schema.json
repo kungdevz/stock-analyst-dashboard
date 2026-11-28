@@ -1,0 +1,475 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://stock-analyst-dashboard/data/stock.schema.json",
+  "title": "Stock Dashboard Data Schema",
+  "description": "Schema for stock analysis dashboard data model",
+  "type": "object",
+  "required": ["symbol", "price", "fairValue", "overallHealth", "categories"],
+  "properties": {
+    "symbol": {
+      "type": "string",
+      "description": "Stock ticker symbol",
+      "example": "TSLA"
+    },
+    "name": {
+      "type": "string",
+      "description": "Company name",
+      "example": "Tesla, Inc."
+    },
+    "exchange": {
+      "type": "string",
+      "description": "Exchange where stock is traded",
+      "example": "NASDAQ"
+    },
+    "currency": {
+      "type": "string",
+      "description": "Currency code",
+      "default": "USD",
+      "example": "USD"
+    },
+    "lastUpdated": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 timestamp of last data update",
+      "example": "2026-10-29T20:00:00Z"
+    },
+    "price": {
+      "type": "object",
+      "description": "Current price data",
+      "required": ["current", "previousClose", "change", "changePercent", "marketCap"],
+      "properties": {
+        "current": {
+          "type": "number",
+          "description": "Current stock price",
+          "minimum": 0,
+          "example": 250.75
+        },
+        "previousClose": {
+          "type": "number",
+          "description": "Previous trading day's closing price",
+          "minimum": 0,
+          "example": 248.50
+        },
+        "change": {
+          "type": "number",
+          "description": "Price change from previous close",
+          "example": 2.25
+        },
+        "changePercent": {
+          "type": "number",
+          "description": "Price change percentage",
+          "example": 0.905
+        },
+        "marketCap": {
+          "type": "number",
+          "description": "Market capitalization in currency units",
+          "minimum": 0,
+          "example": 785000000000
+        },
+        "open": {
+          "type": "number",
+          "description": "Today's opening price",
+          "minimum": 0,
+          "example": 247.00
+        },
+        "high": {
+          "type": "number",
+          "description": "Today's high price",
+          "minimum": 0,
+          "example": 252.30
+        },
+        "low": {
+          "type": "number",
+          "description": "Today's low price",
+          "minimum": 0,
+          "example": 246.50
+        },
+        "volume": {
+          "type": "integer",
+          "description": "Today's trading volume",
+          "minimum": 0,
+          "example": 52000000
+        },
+        "avgVolume": {
+          "type": "integer",
+          "description": "Average daily volume (10-day)",
+          "minimum": 0,
+          "example": 48000000
+        },
+        "fiftyTwoWeekHigh": {
+          "type": "number",
+          "description": "52-week high price",
+          "minimum": 0,
+          "example": 305.78
+        },
+        "fiftyTwoWeekLow": {
+          "type": "number",
+          "description": "52-week low price",
+          "minimum": 0,
+          "example": 102.23
+        }
+      }
+    },
+    "fairValue": {
+      "type": "number",
+      "description": "Calculated fair value per share",
+      "minimum": 0,
+      "example": 280.50
+    },
+    "fairValueDiscount": {
+      "type": "number",
+      "description": "Discount/premium to fair value",
+      "example": -10.6
+    },
+    "overallHealth": {
+      "type": "object",
+      "description": "Overall stock health assessment",
+      "required": ["score", "grade", "rating"],
+      "properties": {
+        "score": {
+          "type": "number",
+          "description": "Overall health score (0-100)",
+          "minimum": 0,
+          "maximum": 100,
+          "example": 72.5
+        },
+        "grade": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D", "F"],
+          "description": "Letter grade for overall health",
+          "example": "B"
+        },
+        "rating": {
+          "type": "string",
+          "enum": ["Strong Buy", "Buy", "Hold", "Sell", "Strong Sell"],
+          "description": "Analyst consensus rating",
+          "example": "Buy"
+        }
+      }
+    },
+    "categories": {
+      "type": "object",
+      "description": "Financial metrics organized by category",
+      "required": ["priceMomentum", "profitability", "cashFlow", "growth", "relativeValue"],
+      "properties": {
+        "priceMomentum": {
+          "type": "object",
+          "description": "Price momentum and technical analysis metrics",
+          "properties": {
+            "metrics": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["key", "value", "rating"],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "Metric key identifier"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Metric display name"
+                  },
+                  "value": {
+                    "oneOf": [
+                      { "type": "number" },
+                      { "type": "string" }
+                    ],
+                    "description": "Metric value"
+                  },
+                  "unit": {
+                    "type": "string",
+                    "description": "Metric unit"
+                  },
+                  "rating": {
+                    "type": "string",
+                    "enum": ["Poor", "Weak", "Fair", "Good", "Great"],
+                    "description": "Rating category"
+                  },
+                  "trend": {
+                    "type": "string",
+                    "enum": ["up", "down", "stable"],
+                    "description": "Trend indicator"
+                  },
+                  "change": {
+                    "type": "number",
+                    "description": "Change from previous period"
+                  }
+                }
+              }
+            },
+            "categoryScore": {
+              "type": "number",
+              "description": "Category score (0-100)",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "categoryGrade": {
+              "type": "string",
+              "enum": ["A", "B", "C", "D", "F"]
+            }
+          }
+        },
+        "profitability": {
+          "type": "object",
+          "description": "Profitability metrics",
+          "properties": {
+            "metrics": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["key", "value", "rating"],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "Metric key identifier"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Metric display name"
+                  },
+                  "value": {
+                    "oneOf": [
+                      { "type": "number" },
+                      { "type": "string" }
+                    ],
+                    "description": "Metric value"
+                  },
+                  "unit": {
+                    "type": "string",
+                    "description": "Metric unit"
+                  },
+                  "rating": {
+                    "type": "string",
+                    "enum": ["Poor", "Weak", "Fair", "Good", "Great"],
+                    "description": "Rating category"
+                  },
+                  "trend": {
+                    "type": "string",
+                    "enum": ["up", "down", "stable"],
+                    "description": "Trend indicator"
+                  },
+                  "change": {
+                    "type": "number",
+                    "description": "Change from previous period"
+                  }
+                }
+              }
+            },
+            "categoryScore": {
+              "type": "number",
+              "description": "Category score (0-100)",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "categoryGrade": {
+              "type": "string",
+              "enum": ["A", "B", "C", "D", "F"]
+            }
+          }
+        },
+        "cashFlow": {
+          "type": "object",
+          "description": "Cash flow metrics",
+          "properties": {
+            "metrics": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["key", "value", "rating"],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "Metric key identifier"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Metric display name"
+                  },
+                  "value": {
+                    "oneOf": [
+                      { "type": "number" },
+                      { "type": "string" }
+                    ],
+                    "description": "Metric value"
+                  },
+                  "unit": {
+                    "type": "string",
+                    "description": "Metric unit"
+                  },
+                  "rating": {
+                    "type": "string",
+                    "enum": ["Poor", "Weak", "Fair", "Good", "Great"],
+                    "description": "Rating category"
+                  },
+                  "trend": {
+                    "type": "string",
+                    "enum": ["up", "down", "stable"],
+                    "description": "Trend indicator"
+                  },
+                  "change": {
+                    "type": "number",
+                    "description": "Change from previous period"
+                  }
+                }
+              }
+            },
+            "categoryScore": {
+              "type": "number",
+              "description": "Category score (0-100)",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "categoryGrade": {
+              "type": "string",
+              "enum": ["A", "B", "C", "D", "F"]
+            }
+          }
+        },
+        "growth": {
+          "type": "object",
+          "description": "Growth metrics",
+          "properties": {
+            "metrics": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["key", "value", "rating"],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "Metric key identifier"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Metric display name"
+                  },
+                  "value": {
+                    "oneOf": [
+                      { "type": "number" },
+                      { "type": "string" }
+                    ],
+                    "description": "Metric value"
+                  },
+                  "unit": {
+                    "type": "string",
+                    "description": "Metric unit"
+                  },
+                  "rating": {
+                    "type": "string",
+                    "enum": ["Poor", "Weak", "Fair", "Good", "Great"],
+                    "description": "Rating category"
+                  },
+                  "trend": {
+                    "type": "string",
+                    "enum": ["up", "down", "stable"],
+                    "description": "Trend indicator"
+                  },
+                  "change": {
+                    "type": "number",
+                    "description": "Change from previous period"
+                  }
+                }
+              }
+            },
+            "categoryScore": {
+              "type": "number",
+              "description": "Category score (0-100)",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "categoryGrade": {
+              "type": "string",
+              "enum": ["A", "B", "C", "D", "F"]
+            }
+          }
+        },
+        "relativeValue": {
+          "type": "object",
+          "description": "Relative value metrics",
+          "properties": {
+            "metrics": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["key", "value", "rating"],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "Metric key identifier"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Metric display name"
+                  },
+                  "value": {
+                    "oneOf": [
+                      { "type": "number" },
+                      { "type": "string" }
+                    ],
+                    "description": "Metric value"
+                  },
+                  "unit": {
+                    "type": "string",
+                    "description": "Metric unit"
+                  },
+                  "rating": {
+                    "type": "string",
+                    "enum": ["Poor", "Weak", "Fair", "Good", "Great"],
+                    "description": "Rating category"
+                  },
+                  "trend": {
+                    "type": "string",
+                    "enum": ["up", "down", "stable"],
+                    "description": "Trend indicator"
+                  },
+                  "change": {
+                    "type": "number",
+                    "description": "Change from previous period"
+                  }
+                }
+              }
+            },
+            "categoryScore": {
+              "type": "number",
+              "description": "Category score (0-100)",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "categoryGrade": {
+              "type": "string",
+              "enum": ["A", "B", "C", "D", "F"]
+            }
+          }
+        }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Additional stock metadata",
+      "properties": {
+        "sector": {
+          "type": "string",
+          "description": "Sector classification"
+        },
+        "industry": {
+          "type": "string",
+          "description": "Industry classification"
+        },
+        "marketCapCategory": {
+          "type": "string",
+          "enum": ["Mega", "Large", "Mid", "Small", "Micro"],
+          "description": "Market cap size category"
+        },
+        "volumeRank": {
+          "type": "integer",
+          "description": "Volume rank among all stocks"
+        },
+        "priceRank": {
+          "type": "integer",
+          "description": "Price change rank among all stocks"
+        }
+      }
+    }
+  }
+}

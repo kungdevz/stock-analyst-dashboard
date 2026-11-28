@@ -1,0 +1,12 @@
+{
+  "stocks": [
+    {
+      "symbol": "TSLA",
+      "file": "TSLA.json"
+    },
+    {
+      "symbol": "UNKNOWN2",
+      "file": "UNKNOWN2.json"
+    }
+  ]
+}

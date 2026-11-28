@@ -1,0 +1,2307 @@
+{
+  "version": "1.0.0",
+  "lastUpdated": "2026-11-29",
+  "categories": [
+    {
+      "id": "price-momentum",
+      "name": "Price Momentum",
+      "description": "Metrics related to price trends, momentum indicators, and technical analysis",
+      "metrics": [
+        {
+          "key": "priceChange1Day",
+          "name": "Price Change (1-Day)",
+          "category": "price-momentum",
+          "unit": "%",
+          "tooltip": "Daily price change percentage",
+          "ratingLabels": {
+            "Poor": -5,
+            "Weak": -2,
+            "Fair": 0,
+            "Good": 2,
+            "Great": 5
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          },
+          "aliases": [
+            "momentum_1d",
+            "momentum_1day"
+          ]
+        },
+        {
+          "key": "priceChange5Day",
+          "name": "Price Change (5-Day)",
+          "category": "price-momentum",
+          "unit": "%",
+          "tooltip": "5-day price change percentage",
+          "ratingLabels": {
+            "Poor": -10,
+            "Weak": -5,
+            "Fair": 0,
+            "Good": 5,
+            "Great": 10
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          },
+          "aliases": [
+            "momentum_5day",
+            "momentum_5d"
+          ]
+        },
+        {
+          "key": "priceChange1Month",
+          "name": "Price Change (1-Month)",
+          "category": "price-momentum",
+          "unit": "%",
+          "tooltip": "1-month price change percentage",
+          "ratingLabels": {
+            "Poor": -15,
+            "Weak": -8,
+            "Fair": 0,
+            "Good": 8,
+            "Great": 15
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          },
+          "aliases": [
+            "momentum_1month",
+            "momentum_1m"
+          ]
+        },
+        {
+          "key": "priceChange3Month",
+          "name": "Price Change (3-Month)",
+          "category": "price-momentum",
+          "unit": "%",
+          "tooltip": "3-month price change percentage",
+          "ratingLabels": {
+            "Poor": -20,
+            "Weak": -10,
+            "Fair": 0,
+            "Good": 10,
+            "Great": 20
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          },
+          "aliases": [
+            "momentum_3month",
+            "momentum_3m"
+          ]
+        },
+        {
+          "key": "priceChangeYTD",
+          "name": "Price Change (YTD)",
+          "category": "price-momentum",
+          "unit": "%",
+          "tooltip": "Year-to-date price change percentage",
+          "ratingLabels": {
+            "Poor": -25,
+            "Weak": -12,
+            "Fair": 0,
+            "Good": 12,
+            "Great": 25
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          },
+          "aliases": [
+            "momentum_ytd"
+          ]
+        },
+        {
+          "key": "priceChange1Year",
+          "name": "Price Change (1-Year)",
+          "category": "price-momentum",
+          "unit": "%",
+          "tooltip": "1-year price change percentage",
+          "ratingLabels": {
+            "Poor": -30,
+            "Weak": -15,
+            "Fair": 0,
+            "Good": 15,
+            "Great": 30
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          },
+          "aliases": [
+            "momentum_1year",
+            "momentum_1y"
+          ]
+        },
+        {
+          "key": "relativeStrength1Year",
+          "name": "Relative Strength (1-Year)",
+          "category": "price-momentum",
+          "unit": "%",
+          "tooltip": "vs. market index",
+          "ratingLabels": {
+            "Poor": -20,
+            "Weak": -10,
+            "Fair": 0,
+            "Good": 10,
+            "Great": 20
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          },
+          "aliases": [
+            "relativeStrength_1y",
+            "relativeStrength_1year"
+          ]
+        },
+        {
+          "key": "movingAverage50Day",
+          "name": "Moving Average (50-Day)",
+          "category": "price-momentum",
+          "unit": "$",
+          "tooltip": "50-day SMA price relationship",
+          "ratingLabels": {
+            "Poor": "below",
+            "Weak": "near",
+            "Fair": "near",
+            "Good": "above",
+            "Great": "well-above"
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          },
+          "aliases": [
+            "movingAverage_50d",
+            "movingAverage_50day"
+          ]
+        },
+        {
+          "key": "movingAverage200Day",
+          "name": "Moving Average (200-Day)",
+          "category": "price-momentum",
+          "unit": "$",
+          "tooltip": "200-day SMA price relationship",
+          "ratingLabels": {
+            "Poor": "below",
+            "Weak": "near",
+            "Fair": "near",
+            "Good": "above",
+            "Great": "well-above"
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          },
+          "aliases": [
+            "movingAverage_200day",
+            "movingAverage_200d"
+          ]
+        },
+        {
+          "key": "rsi14Day",
+          "name": "RSI (14-Day)",
+          "category": "price-momentum",
+          "unit": "",
+          "tooltip": "Relative Strength Index",
+          "aliases": [
+            "rsi_14d",
+            "rsi14day"
+          ],
+          "ratingLabels": {
+            "Poor": "30-40",
+            "Weak": "40-50",
+            "Fair": "50-60",
+            "Good": "60-70",
+            "Great": "70-80"
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "macdLine",
+          "name": "MACD Line",
+          "category": "price-momentum",
+          "unit": "",
+          "tooltip": "Moving Average Convergence Divergence",
+          "ratingLabels": {
+            "Poor": "negative",
+            "Weak": "weak-positive",
+            "Fair": "neutral",
+            "Good": "positive",
+            "Great": "strong-positive"
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "volumeChange",
+          "name": "Volume Change",
+          "category": "price-momentum",
+          "unit": "%",
+          "tooltip": "Volume vs. 30-day average",
+          "ratingLabels": {
+            "Poor": "-50",
+            "Weak": "-20",
+            "Fair": "0",
+            "Good": "20",
+            "Great": "50"
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        }
+      ]
+    },
+    {
+      "id": "profitability",
+      "name": "Profitability",
+      "description": "Metrics related to profitability, margins, and earnings quality",
+      "metrics": [
+        {
+          "key": "grossMargin",
+          "name": "Gross Margin",
+          "category": "profitability",
+          "unit": "%",
+          "tooltip": "Gross profit / Revenue",
+          "ratingLabels": {
+            "Poor": 20,
+            "Weak": 40,
+            "Fair": 50,
+            "Good": 60,
+            "Great": 70
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "operatingMargin",
+          "name": "Operating Margin",
+          "category": "profitability",
+          "unit": "%",
+          "tooltip": "Operating income / Revenue",
+          "ratingLabels": {
+            "Poor": 5,
+            "Weak": 10,
+            "Fair": 15,
+            "Good": 20,
+            "Great": 25
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "netProfitMargin",
+          "name": "Net Profit Margin",
+          "category": "profitability",
+          "unit": "%",
+          "tooltip": "Net income / Revenue",
+          "ratingLabels": {
+            "Poor": 2,
+            "Weak": 5,
+            "Fair": 10,
+            "Good": 15,
+            "Great": 20
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "ebitdaMargin",
+          "name": "EBITDA Margin",
+          "category": "profitability",
+          "unit": "%",
+          "tooltip": "EBITDA / Revenue",
+          "ratingLabels": {
+            "Poor": 10,
+            "Weak": 20,
+            "Fair": 25,
+            "Good": 30,
+            "Great": 35
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "returnOnEquity",
+          "name": "Return on Equity (ROE)",
+          "category": "profitability",
+          "unit": "%",
+          "tooltip": "Net income / Shareholder equity",
+          "ratingLabels": {
+            "Poor": 5,
+            "Weak": 10,
+            "Fair": 15,
+            "Good": 20,
+            "Great": 25
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "returnOnAssets",
+          "name": "Return on Assets (ROA)",
+          "category": "profitability",
+          "unit": "%",
+          "tooltip": "Net income / Total assets",
+          "ratingLabels": {
+            "Poor": 2,
+            "Weak": 5,
+            "Fair": 8,
+            "Good": 10,
+            "Great": 12
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "returnOnInvestedCapital",
+          "name": "Return on Invested Capital (ROIC)",
+          "category": "profitability",
+          "unit": "%",
+          "tooltip": "NOPAT / Invested capital",
+          "ratingLabels": {
+            "Poor": 5,
+            "Weak": 10,
+            "Fair": 15,
+            "Good": 20,
+            "Great": 25
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "operatingROIC",
+          "name": "Operating ROIC",
+          "category": "profitability",
+          "unit": "%",
+          "tooltip": "Operating income / Invested capital",
+          "ratingLabels": {
+            "Poor": 5,
+            "Weak": 10,
+            "Fair": 15,
+            "Good": 20,
+            "Great": 25
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "epsBasic",
+          "name": "EPS (Basic)",
+          "category": "profitability",
+          "unit": "$",
+          "tooltip": "Earnings per share (basic)",
+          "ratingLabels": {
+            "Poor": 0.5,
+            "Weak": 1,
+            "Fair": 2,
+            "Good": 3,
+            "Great": 4
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "epsDiluted",
+          "name": "EPS (Diluted)",
+          "category": "profitability",
+          "unit": "$",
+          "tooltip": "Earnings per share (diluted)",
+          "ratingLabels": {
+            "Poor": 0.5,
+            "Weak": 1,
+            "Fair": 2,
+            "Good": 3,
+            "Great": 4
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "epsGrowthYoY",
+          "name": "EPS Growth (YoY)",
+          "category": "profitability",
+          "unit": "%",
+          "tooltip": "Year-over-year EPS growth",
+          "ratingLabels": {
+            "Poor": -20,
+            "Weak": -10,
+            "Fair": 0,
+            "Good": 10,
+            "Great": 20
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "netIncomeGrowthYoY",
+          "name": "Net Income Growth (YoY)",
+          "category": "profitability",
+          "unit": "%",
+          "tooltip": "Year-over-year net income growth",
+          "ratingLabels": {
+            "Poor": -25,
+            "Weak": -10,
+            "Fair": 0,
+            "Good": 10,
+            "Great": 25
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "revenueGrowthYoY",
+          "name": "Revenue Growth (YoY)",
+          "category": "profitability",
+          "unit": "%",
+          "tooltip": "Year-over-year revenue growth",
+          "ratingLabels": {
+            "Poor": -15,
+            "Weak": -5,
+            "Fair": 0,
+            "Good": 5,
+            "Great": 15
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "ebitdaGrowthYoY",
+          "name": "EBITDA Growth (YoY)",
+          "category": "profitability",
+          "unit": "%",
+          "tooltip": "Year-over-year EBITDA growth",
+          "ratingLabels": {
+            "Poor": -20,
+            "Weak": -10,
+            "Fair": 0,
+            "Good": 10,
+            "Great": 20
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "profitMarginTrend",
+          "name": "Profit Margin Trend",
+          "category": "profitability",
+          "unit": "%",
+          "tooltip": "5-year profit margin trend",
+          "ratingLabels": {
+            "Poor": "declining",
+            "Weak": "stable",
+            "Fair": "stable",
+            "Good": "improving",
+            "Great": "strongly-improving"
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "roeTrend",
+          "name": "ROE Trend",
+          "category": "profitability",
+          "unit": "%",
+          "tooltip": "5-year ROE trend",
+          "ratingLabels": {
+            "Poor": "declining",
+            "Weak": "stable",
+            "Fair": "stable",
+            "Good": "improving",
+            "Great": "strongly-improving"
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "debtToEquity",
+          "name": "Debt-to-Equity Ratio",
+          "category": "profitability",
+          "unit": "",
+          "tooltip": "Total debt / Shareholder equity",
+          "ratingLabels": {
+            "Poor": 3,
+            "Weak": 2,
+            "Fair": 1.5,
+            "Good": 1,
+            "Great": 0.5
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "currentRatio",
+          "name": "Current Ratio",
+          "category": "profitability",
+          "unit": "",
+          "tooltip": "Current assets / Current liabilities",
+          "ratingLabels": {
+            "Poor": 0.5,
+            "Weak": 1,
+            "Fair": 1.5,
+            "Good": 2,
+            "Great": 2.5
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "quickRatio",
+          "name": "Quick Ratio",
+          "category": "profitability",
+          "unit": "",
+          "tooltip": "(Current assets - Inventory) / Current liabilities",
+          "ratingLabels": {
+            "Poor": 0.2,
+            "Weak": 0.5,
+            "Fair": 1,
+            "Good": 1.5,
+            "Great": 2
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "interestCoverage",
+          "name": "Interest Coverage Ratio",
+          "category": "profitability",
+          "unit": "",
+          "tooltip": "EBIT / Interest expense",
+          "ratingLabels": {
+            "Poor": 1.5,
+            "Weak": 2.5,
+            "Fair": 3.5,
+            "Good": 5,
+            "Great": 7
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "dividendPayoutRatio",
+          "name": "Dividend Payout Ratio",
+          "category": "profitability",
+          "unit": "%",
+          "tooltip": "Dividends / Net income",
+          "ratingLabels": {
+            "Poor": 80,
+            "Weak": 70,
+            "Fair": 60,
+            "Good": 50,
+            "Great": 40
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "freeCashFlowMargin",
+          "name": "Free Cash Flow Margin",
+          "category": "profitability",
+          "unit": "%",
+          "tooltip": "Free cash flow / Revenue",
+          "ratingLabels": {
+            "Poor": 3,
+            "Weak": 5,
+            "Fair": 8,
+            "Good": 12,
+            "Great": 15
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "operatingCashFlowMargin",
+          "name": "Operating Cash Flow Margin",
+          "category": "profitability",
+          "unit": "%",
+          "tooltip": "Operating cash flow / Revenue",
+          "ratingLabels": {
+            "Poor": 5,
+            "Weak": 8,
+            "Fair": 12,
+            "Good": 15,
+            "Great": 18
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "qualityOfEarnings",
+          "name": "Quality of Earnings",
+          "category": "profitability",
+          "unit": "%",
+          "tooltip": "Operating cash flow / Net income",
+          "ratingLabels": {
+            "Poor": 0.6,
+            "Weak": 0.8,
+            "Fair": 0.9,
+            "Good": 1,
+            "Great": 1.1
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cash-flow",
+      "name": "Cash Flow",
+      "description": "Metrics related to operating, investing, and financing cash flows",
+      "metrics": [
+        {
+          "key": "operatingCashFlow",
+          "name": "Operating Cash Flow (OCF)",
+          "category": "cash-flow",
+          "unit": "$",
+          "tooltip": "Net cash from operating activities",
+          "ratingLabels": {
+            "Poor": 100000000,
+            "Weak": 500000000,
+            "Fair": 1000000000,
+            "Good": 2000000000,
+            "Great": 3000000000
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "investingCashFlow",
+          "name": "Investing Cash Flow (ICF)",
+          "category": "cash-flow",
+          "unit": "$",
+          "tooltip": "Net cash from investing activities",
+          "ratingLabels": {
+            "Poor": -3000000000,
+            "Weak": -2000000000,
+            "Fair": -1500000000,
+            "Good": -1000000000,
+            "Great": -500000000
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "financingCashFlow",
+          "name": "Financing Cash Flow (FCF)",
+          "category": "cash-flow",
+          "unit": "$",
+          "tooltip": "Net cash from financing activities",
+          "ratingLabels": {
+            "Poor": -1000000000,
+            "Weak": -500000000,
+            "Fair": -250000000,
+            "Good": -100000000,
+            "Great": 0
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "freeCashFlow",
+          "name": "Free Cash Flow (FCF)",
+          "category": "cash-flow",
+          "unit": "$",
+          "tooltip": "OCF - Capital expenditures",
+          "ratingLabels": {
+            "Poor": 50000000,
+            "Weak": 250000000,
+            "Fair": 500000000,
+            "Good": 1000000000,
+            "Great": 1500000000
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "fcfMargin",
+          "name": "FCF Margin",
+          "category": "cash-flow",
+          "unit": "%",
+          "tooltip": "Free cash flow / Revenue",
+          "ratingLabels": {
+            "Poor": 2,
+            "Weak": 4,
+            "Fair": 6,
+            "Good": 10,
+            "Great": 12
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "ocfGrowthYoY",
+          "name": "OCF Growth (YoY)",
+          "category": "cash-flow",
+          "unit": "%",
+          "tooltip": "Year-over-year operating cash flow growth",
+          "ratingLabels": {
+            "Poor": -25,
+            "Weak": -10,
+            "Fair": 0,
+            "Good": 10,
+            "Great": 25
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "fcfGrowthYoY",
+          "name": "FCF Growth (YoY)",
+          "category": "cash-flow",
+          "unit": "%",
+          "tooltip": "Year-over-year free cash flow growth",
+          "ratingLabels": {
+            "Poor": -30,
+            "Weak": -15,
+            "Fair": 0,
+            "Good": 15,
+            "Great": 30
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "capex",
+          "name": "CapEx",
+          "category": "cash-flow",
+          "unit": "$",
+          "tooltip": "Capital expenditures",
+          "ratingLabels": {
+            "Poor": 500000000,
+            "Weak": 300000000,
+            "Fair": 200000000,
+            "Good": 150000000,
+            "Great": 100000000
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "capexRevenueRatio",
+          "name": "CapEx as % of Revenue",
+          "category": "cash-flow",
+          "unit": "%",
+          "tooltip": "Capital expenditures / Revenue",
+          "ratingLabels": {
+            "Poor": 15,
+            "Weak": 10,
+            "Fair": 8,
+            "Good": 6,
+            "Great": 4
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "capexOcfRatio",
+          "name": "CapEx as % of OCF",
+          "category": "cash-flow",
+          "unit": "%",
+          "tooltip": "Capital expenditures / Operating cash flow",
+          "ratingLabels": {
+            "Poor": 40,
+            "Weak": 30,
+            "Fair": 25,
+            "Good": 20,
+            "Great": 15
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "debtRepayment",
+          "name": "Debt Repayment",
+          "category": "cash-flow",
+          "unit": "$",
+          "tooltip": "Principal debt repayments",
+          "ratingLabels": {
+            "Poor": 200000000,
+            "Weak": 150000000,
+            "Fair": 100000000,
+            "Good": 75000000,
+            "Great": 50000000
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "dividendsPaid",
+          "name": "Dividends Paid",
+          "category": "cash-flow",
+          "unit": "$",
+          "tooltip": "Dividend distributions",
+          "ratingLabels": {
+            "Poor": 100000000,
+            "Weak": 75000000,
+            "Fair": 50000000,
+            "Good": 30000000,
+            "Great": 15000000
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "stockIssuanceRepurchase",
+          "name": "Stock Issuance/Repurchase",
+          "category": "cash-flow",
+          "unit": "$",
+          "tooltip": "Net stock issuance or repurchase",
+          "ratingLabels": {
+            "Poor": 200000000,
+            "Weak": 100000000,
+            "Fair": 0,
+            "Good": -50000000,
+            "Great": -150000000
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "netChangeInCash",
+          "name": "Net Change in Cash",
+          "category": "cash-flow",
+          "unit": "$",
+          "tooltip": "Net increase/(decrease) in cash",
+          "ratingLabels": {
+            "Poor": -200000000,
+            "Weak": -100000000,
+            "Fair": 0,
+            "Good": 50000000,
+            "Great": 150000000
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "ocfCoverage",
+          "name": "Operating Cash Flow Coverage",
+          "category": "cash-flow",
+          "unit": "",
+          "tooltip": "OCF / Total debt",
+          "ratingLabels": {
+            "Poor": 0.1,
+            "Weak": 0.2,
+            "Fair": 0.3,
+            "Good": 0.4,
+            "Great": 0.5
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "fcfCoverage",
+          "name": "FCF Coverage",
+          "category": "cash-flow",
+          "unit": "",
+          "tooltip": "FCF / Total debt",
+          "ratingLabels": {
+            "Poor": 0.05,
+            "Weak": 0.1,
+            "Fair": 0.15,
+            "Good": 0.2,
+            "Great": 0.25
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "cashConversionCycle",
+          "name": "Cash Conversion Cycle",
+          "category": "cash-flow",
+          "unit": "days",
+          "tooltip": "Days inventory + Days receivable - Days payable",
+          "ratingLabels": {
+            "Poor": 90,
+            "Weak": 60,
+            "Fair": 45,
+            "Good": 30,
+            "Great": 15
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "daysSalesOutstanding",
+          "name": "Days Sales Outstanding (DSO)",
+          "category": "cash-flow",
+          "unit": "days",
+          "tooltip": "Average collection period",
+          "ratingLabels": {
+            "Poor": 60,
+            "Weak": 45,
+            "Fair": 35,
+            "Good": 30,
+            "Great": 25
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "daysInventoryOutstanding",
+          "name": "Days Inventory Outstanding (DIO)",
+          "category": "cash-flow",
+          "unit": "days",
+          "tooltip": "Average inventory period",
+          "ratingLabels": {
+            "Poor": 90,
+            "Weak": 60,
+            "Fair": 45,
+            "Good": 30,
+            "Great": 20
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "daysPayableOutstanding",
+          "name": "Days Payable Outstanding (DPO)",
+          "category": "cash-flow",
+          "unit": "days",
+          "tooltip": "Average payment period",
+          "ratingLabels": {
+            "Poor": 30,
+            "Weak": 45,
+            "Fair": 60,
+            "Good": 75,
+            "Great": 90
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        }
+      ]
+    },
+    {
+      "id": "growth",
+      "name": "Growth",
+      "description": "Metrics related to revenue, earnings, and asset growth rates",
+      "metrics": [
+        {
+          "key": "revenueGrowthYoY",
+          "name": "Revenue Growth (YoY)",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "Year-over-year revenue percentage change",
+          "ratingLabels": {
+            "Poor": -10,
+            "Weak": -5,
+            "Fair": 0,
+            "Good": 5,
+            "Great": 15
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "revenueGrowthQoQ",
+          "name": "Revenue Growth (QoQ)",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "Quarter-over-quarter revenue percentage change",
+          "ratingLabels": {
+            "Poor": -5,
+            "Weak": -2,
+            "Fair": 0,
+            "Good": 2,
+            "Great": 8
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "epsGrowthYoY",
+          "name": "EPS Growth (YoY)",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "Year-over-year earnings per share growth",
+          "ratingLabels": {
+            "Poor": -20,
+            "Weak": -10,
+            "Fair": 0,
+            "Good": 10,
+            "Great": 25
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "epsGrowthQoQ",
+          "name": "EPS Growth (QoQ)",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "Quarter-over-quarter EPS growth",
+          "ratingLabels": {
+            "Poor": -10,
+            "Weak": -5,
+            "Fair": 0,
+            "Good": 5,
+            "Great": 15
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "netIncomeGrowthYoY",
+          "name": "Net Income Growth (YoY)",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "Year-over-year net income growth",
+          "ratingLabels": {
+            "Poor": -30,
+            "Weak": -15,
+            "Fair": 0,
+            "Good": 15,
+            "Great": 40
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "netIncomeGrowthQoQ",
+          "name": "Net Income Growth (QoQ)",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "Quarter-over-quarter net income growth",
+          "ratingLabels": {
+            "Poor": -15,
+            "Weak": -5,
+            "Fair": 0,
+            "Good": 5,
+            "Great": 20
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "ebitdaGrowthYoY",
+          "name": "EBITDA Growth (YoY)",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "Year-over-year EBITDA growth",
+          "ratingLabels": {
+            "Poor": -20,
+            "Weak": -10,
+            "Fair": 0,
+            "Good": 10,
+            "Great": 30
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "ebitdaGrowthQoQ",
+          "name": "EBITDA Growth (QoQ)",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "Quarter-over-quarter EBITDA growth",
+          "ratingLabels": {
+            "Poor": -10,
+            "Weak": -5,
+            "Fair": 0,
+            "Good": 5,
+            "Great": 15
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "operatingIncomeGrowthYoY",
+          "name": "Operating Income Growth (YoY)",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "Year-over-year operating income growth",
+          "ratingLabels": {
+            "Poor": -25,
+            "Weak": -10,
+            "Fair": 0,
+            "Good": 10,
+            "Great": 35
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "grossProfitGrowthYoY",
+          "name": "Gross Profit Growth (YoY)",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "Year-over-year gross profit growth",
+          "ratingLabels": {
+            "Poor": -15,
+            "Weak": -5,
+            "Fair": 0,
+            "Good": 5,
+            "Great": 25
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "freeCashFlowGrowthYoY",
+          "name": "Free Cash Flow Growth (YoY)",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "Year-over-year free cash flow growth",
+          "ratingLabels": {
+            "Poor": -30,
+            "Weak": -15,
+            "Fair": 0,
+            "Good": 15,
+            "Great": 40
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "freeCashFlowGrowthQoQ",
+          "name": "Free Cash Flow Growth (QoQ)",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "Quarter-over-quarter FCF growth",
+          "ratingLabels": {
+            "Poor": -20,
+            "Weak": -10,
+            "Fair": 0,
+            "Good": 10,
+            "Great": 30
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "totalAssetsGrowthYoY",
+          "name": "Total Assets Growth (YoY)",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "Year-over-year total assets growth",
+          "ratingLabels": {
+            "Poor": -5,
+            "Weak": 0,
+            "Fair": 5,
+            "Good": 10,
+            "Great": 15
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "bookValueGrowthYoY",
+          "name": "Book Value Growth (YoY)",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "Year-over-year book value growth",
+          "ratingLabels": {
+            "Poor": -3,
+            "Weak": 0,
+            "Fair": 3,
+            "Good": 6,
+            "Great": 10
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "dividendGrowthYoY",
+          "name": "Dividend Growth (YoY)",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "Year-over-year dividend growth",
+          "ratingLabels": {
+            "Poor": -5,
+            "Weak": 0,
+            "Fair": 3,
+            "Good": 5,
+            "Great": 10
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "averageRevenueGrowth3Year",
+          "name": "Average Revenue Growth (3-Year)",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "3-year average revenue growth",
+          "ratingLabels": {
+            "Poor": -5,
+            "Weak": 0,
+            "Fair": 5,
+            "Good": 10,
+            "Great": 15
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          },
+          "aliases": [
+            "avgRevenueGrowth3Y"
+          ]
+        },
+        {
+          "key": "averageEpsGrowth3Year",
+          "name": "Average EPS Growth (3-Year)",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "3-year average EPS growth",
+          "ratingLabels": {
+            "Poor": -10,
+            "Weak": -5,
+            "Fair": 0,
+            "Good": 10,
+            "Great": 20
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          },
+          "aliases": [
+            "avgEpsGrowth3Y"
+          ]
+        },
+        {
+          "key": "averageNetIncomeGrowth3Year",
+          "name": "Average Net Income Growth (3-Year)",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "3-year average net income growth",
+          "ratingLabels": {
+            "Poor": -15,
+            "Weak": -5,
+            "Fair": 0,
+            "Good": 10,
+            "Great": 25
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          },
+          "aliases": [
+            "avgNetIncomeGrowth3Y"
+          ]
+        },
+        {
+          "key": "revenueCAGR5Year",
+          "name": "Revenue CAGR (5-Year)",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "5-year compound annual growth rate",
+          "ratingLabels": {
+            "Poor": -5,
+            "Weak": 0,
+            "Fair": 5,
+            "Good": 10,
+            "Great": 15
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          },
+          "aliases": [
+            "revenueCAGR5Y"
+          ]
+        },
+        {
+          "key": "epsCAGR5Year",
+          "name": "EPS CAGR (5-Year)",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "5-year EPS compound annual growth rate",
+          "ratingLabels": {
+            "Poor": -10,
+            "Weak": -5,
+            "Fair": 0,
+            "Good": 10,
+            "Great": 20
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          },
+          "aliases": [
+            "epsCAGR5Y"
+          ]
+        },
+        {
+          "key": "operatingIncomeCAGR5Year",
+          "name": "Operating Income CAGR (5-Year)",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "5-year operating income CAGR",
+          "ratingLabels": {
+            "Poor": -10,
+            "Weak": -5,
+            "Fair": 0,
+            "Good": 10,
+            "Great": 20
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          },
+          "aliases": [
+            "operatingIncomeCAGR5Y"
+          ]
+        },
+        {
+          "key": "assetGrowthRate",
+          "name": "Asset Growth Rate",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "Current period assets vs. prior period",
+          "ratingLabels": {
+            "Poor": -5,
+            "Weak": 0,
+            "Fair": 5,
+            "Good": 10,
+            "Great": 15
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "workingCapitalGrowth",
+          "name": "Working Capital Growth",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "Change in working capital",
+          "ratingLabels": {
+            "Poor": -10,
+            "Weak": -5,
+            "Fair": 0,
+            "Good": 5,
+            "Great": 10
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "shareholderEquityGrowth",
+          "name": "Shareholder Equity Growth",
+          "category": "growth",
+          "unit": "%",
+          "tooltip": "Year-over-year equity growth",
+          "ratingLabels": {
+            "Poor": -3,
+            "Weak": 0,
+            "Fair": 3,
+            "Good": 6,
+            "Great": 10
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        }
+      ]
+    },
+    {
+      "id": "relative-value",
+      "name": "Relative Value",
+      "description": "Metrics related to valuation multiples and comparative analysis",
+      "metrics": [
+        {
+          "key": "peRatioTTM",
+          "name": "P/E Ratio (TTM)",
+          "category": "relative-value",
+          "unit": "",
+          "tooltip": "Price to Earnings (Trailing Twelve Months)",
+          "ratingLabels": {
+            "Poor": 40,
+            "Weak": 30,
+            "Fair": 25,
+            "Good": 20,
+            "Great": 15
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "peRatioForward",
+          "name": "P/E Ratio (Forward)",
+          "category": "relative-value",
+          "unit": "",
+          "tooltip": "Forward Price to Earnings",
+          "ratingLabels": {
+            "Poor": 40,
+            "Weak": 30,
+            "Fair": 25,
+            "Good": 20,
+            "Great": 15
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "peRatioNTM",
+          "name": "P/E Ratio (NTM)",
+          "category": "relative-value",
+          "unit": "",
+          "tooltip": "Next Twelve Months P/E",
+          "ratingLabels": {
+            "Poor": 40,
+            "Weak": 30,
+            "Fair": 25,
+            "Good": 20,
+            "Great": 15
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "psRatioTTM",
+          "name": "P/S Ratio (TTM)",
+          "category": "relative-value",
+          "unit": "",
+          "tooltip": "Price to Sales",
+          "ratingLabels": {
+            "Poor": 10,
+            "Weak": 8,
+            "Fair": 6,
+            "Good": 4,
+            "Great": 2
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "pbRatio",
+          "name": "P/B Ratio",
+          "category": "relative-value",
+          "unit": "",
+          "tooltip": "Price to Book Value",
+          "ratingLabels": {
+            "Poor": 5,
+            "Weak": 4,
+            "Fair": 3,
+            "Good": 2,
+            "Great": 1.5
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "pcRatio",
+          "name": "P/C Ratio",
+          "category": "relative-value",
+          "unit": "",
+          "tooltip": "Price to Cash Flow",
+          "ratingLabels": {
+            "Poor": 20,
+            "Weak": 15,
+            "Fair": 12,
+            "Good": 10,
+            "Great": 8
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "evToEbitda",
+          "name": "EV/EBITDA",
+          "category": "relative-value",
+          "unit": "",
+          "tooltip": "Enterprise Value to EBITDA",
+          "ratingLabels": {
+            "Poor": 20,
+            "Weak": 15,
+            "Fair": 12,
+            "Good": 10,
+            "Great": 8
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "evToRevenue",
+          "name": "EV/Revenue",
+          "category": "relative-value",
+          "unit": "",
+          "tooltip": "Enterprise Value to Revenue",
+          "ratingLabels": {
+            "Poor": 10,
+            "Weak": 8,
+            "Fair": 6,
+            "Good": 4,
+            "Great": 2
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "evToFcf",
+          "name": "EV/FCF",
+          "category": "relative-value",
+          "unit": "",
+          "tooltip": "Enterprise Value to Free Cash Flow",
+          "ratingLabels": {
+            "Poor": 20,
+            "Weak": 15,
+            "Fair": 12,
+            "Good": 10,
+            "Great": 8
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "evToInvestedCapital",
+          "name": "EV/Invested Capital",
+          "category": "relative-value",
+          "unit": "",
+          "tooltip": "EV to Invested Capital",
+          "ratingLabels": {
+            "Poor": 15,
+            "Weak": 12,
+            "Fair": 10,
+            "Good": 8,
+            "Great": 6
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "pegRatio",
+          "name": "PEG Ratio",
+          "category": "relative-value",
+          "unit": "",
+          "tooltip": "P/E to Growth ratio",
+          "ratingLabels": {
+            "Poor": 2.5,
+            "Weak": 2,
+            "Fair": 1.5,
+            "Good": 1,
+            "Great": 0.8
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "pegRatio5Year",
+          "name": "PEG Ratio (5-Year)",
+          "category": "relative-value",
+          "unit": "",
+          "tooltip": "5-year PEG ratio",
+          "ratingLabels": {
+            "Poor": 2.5,
+            "Weak": 2,
+            "Fair": 1.5,
+            "Good": 1,
+            "Great": 0.8
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          },
+          "aliases": [
+            "pegRatio5Y"
+          ]
+        },
+        {
+          "key": "priceToTangibleBook",
+          "name": "Price-to-Tangible Book",
+          "category": "relative-value",
+          "unit": "",
+          "tooltip": "Price to Tangible Book Value",
+          "ratingLabels": {
+            "Poor": 5,
+            "Weak": 4,
+            "Fair": 3,
+            "Good": 2,
+            "Great": 1.5
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "priceToOperatingCashFlow",
+          "name": "Price-to-Operating Cash Flow",
+          "category": "relative-value",
+          "unit": "",
+          "tooltip": "Price to Operating Cash Flow",
+          "ratingLabels": {
+            "Poor": 20,
+            "Weak": 15,
+            "Fair": 12,
+            "Good": 10,
+            "Great": 8
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "priceToFreeCashFlow",
+          "name": "Price-to-Free Cash Flow",
+          "category": "relative-value",
+          "unit": "",
+          "tooltip": "Price to Free Cash Flow",
+          "ratingLabels": {
+            "Poor": 20,
+            "Weak": 15,
+            "Fair": 12,
+            "Good": 10,
+            "Great": 8
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "evMultiple",
+          "name": "Enterprise Value Multiple",
+          "category": "relative-value",
+          "unit": "",
+          "tooltip": "EV / (EBITDA - Interest)",
+          "ratingLabels": {
+            "Poor": 20,
+            "Weak": 15,
+            "Fair": 12,
+            "Good": 10,
+            "Great": 8
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "dividendYield",
+          "name": "Dividend Yield",
+          "category": "relative-value",
+          "unit": "%",
+          "tooltip": "Annual dividend / Stock price",
+          "ratingLabels": {
+            "Poor": 0.5,
+            "Weak": 1,
+            "Fair": 2,
+            "Good": 3,
+            "Great": 4
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "dividendPayoutRatio",
+          "name": "Dividend Payout Ratio",
+          "category": "relative-value",
+          "unit": "%",
+          "tooltip": "Dividends / Net Income",
+          "ratingLabels": {
+            "Poor": 80,
+            "Weak": 70,
+            "Fair": 60,
+            "Good": 50,
+            "Great": 40
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "fcfYield",
+          "name": "FCF Yield",
+          "category": "relative-value",
+          "unit": "%",
+          "tooltip": "Free Cash Flow / Market Cap",
+          "ratingLabels": {
+            "Poor": 1,
+            "Weak": 2,
+            "Fair": 3,
+            "Good": 4,
+            "Great": 5
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "fcfYieldEnterprise",
+          "name": "FCF Yield (Enterprise)",
+          "category": "relative-value",
+          "unit": "%",
+          "tooltip": "FCF / Enterprise Value",
+          "ratingLabels": {
+            "Poor": 3,
+            "Weak": 5,
+            "Fair": 8,
+            "Good": 10,
+            "Great": 12
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "roeBasedPe",
+          "name": "ROE-based P/E",
+          "category": "relative-value",
+          "unit": "",
+          "tooltip": "P/E adjusted for ROE",
+          "ratingLabels": {
+            "Poor": 30,
+            "Weak": 25,
+            "Fair": 20,
+            "Good": 15,
+            "Great": 10
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "roicBasedPe",
+          "name": "ROIC-based P/E",
+          "category": "relative-value",
+          "unit": "",
+          "tooltip": "P/E adjusted for ROIC",
+          "ratingLabels": {
+            "Poor": 30,
+            "Weak": 25,
+            "Fair": 20,
+            "Good": 15,
+            "Great": 10
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "grahamNumber",
+          "name": "Graham Number",
+          "category": "relative-value",
+          "unit": "$",
+          "tooltip": "Intrinsic value measure",
+          "ratingLabels": {
+            "Poor": 50,
+            "Weak": 75,
+            "Fair": 100,
+            "Good": 125,
+            "Great": 150
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "relativePeVsSector",
+          "name": "Relative PE vs Sector",
+          "category": "relative-value",
+          "unit": "",
+          "tooltip": "P/E ratio vs. sector average",
+          "ratingLabels": {
+            "Poor": 1.5,
+            "Weak": 1.2,
+            "Fair": 1,
+            "Good": 0.9,
+            "Great": 0.7
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        }
+      ]
+    }
+  ],
+  "ratingLabels": {
+    "Poor": {
+      "threshold": "negative/low",
+      "color": "#ef4444"
+    },
+    "Weak": {
+      "threshold": "slightly-positive/moderate",
+      "color": "#f97316"
+    },
+    "Fair": {
+      "threshold": "neutral/average",
+      "color": "#eab308"
+    },
+    "Good": {
+      "threshold": "positive/good",
+      "color": "#22c55e"
+    },
+    "Great": {
+      "threshold": "excellent/high",
+      "color": "#16a34a"
+    }
+  }
+}

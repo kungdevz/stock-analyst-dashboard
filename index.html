@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stock Analyst Dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="dashboard-header">
+    <div class="header-content">
+      <div class="symbol-input-container">
+        <label for="symbol-input" class="visually-hidden">Stock Symbol</label>
+        <input 
+          type="text" 
+          id="symbol-input" 
+          class="symbol-input" 
+          placeholder="Symbol (e.g. KBANK, PTT.BK, TSLA)" 
+          maxlength="15"
+        />
+        <button id="load-btn" class="btn-primary">Load</button>
+      </div>
+      
+      <div class="header-actions">
+        <button id="compare-btn" class="btn-secondary">Compare</button>
+        <button id="refresh-btn" class="btn-secondary">Refresh</button>
+        <div class="import-container">
+          <input type="file" id="json-import" accept=".json" class="file-input hidden">
+          <button id="import-btn" class="btn-secondary">Import JSON</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="dashboard-main">
+    <!-- Import Feedback -->
+    <div id="import-feedback" class="import-feedback hidden" role="alert" aria-live="polite">
+      <div class="feedback-content">
+        <span id="feedback-icon" class="feedback-icon"></span>
+        <span id="feedback-message" class="feedback-message"></span>
+      </div>
+    </div>
+
+    <!-- Error Panel -->
+    <div id="error-panel" class="error-panel hidden" role="alert" aria-live="assertive">
+      <div class="error-icon">⚠️</div>
+      <div class="error-content">
+        <h3 class="error-title">Error Loading Data</h3>
+        <p id="error-message">Unable to load stock data. Please try again.</p>
+        <button id="retry-btn" class="btn-primary">Retry</button>
+      </div>
+      <button id="close-error" class="error-close" aria-label="Close error message">
+        <span aria-hidden="true">&times;</span>
+      </button>
+    </div>
+
+    <!-- Loading State -->
+    <div id="loading-panel" class="loading-panel hidden" role="status">
+      <div class="loader"></div>
+      <p class="loading-text">Loading stock data...</p>
+    </div>
+    
+    <!-- No Data State -->
+    <div id="no-data-panel" class="loading-panel" role="status">
+      <div class="loader" style="border-color: var(--text-secondary); border-top-color: var(--accent-blue);"></div>
+      <p class="loading-text">Waiting for stock symbol input...</p>
+    </div>
+
+    <!-- Health Section (5 Key Metrics) -->
+    <section id="health-section" class="health-section hidden">
+      <h2 class="section-title">Stock Health</h2>
+      <div id="health-content"></div>
+    </section>
+
+    <!-- Stock Overview Section -->
+    <section class="stock-overview hidden">
+      <div class="stock-header">
+        <div class="stock-info">
+          <h1 id="stock-symbol" class="stock-symbol">TSLA</h1>
+          <p id="stock-name" class="stock-name">Tesla, Inc.</p>
+          <p id="stock-exchange" class="stock-exchange">NASDAQ</p>
+        </div>
+        
+        <div class="price-display">
+          <div class="current-price">
+            <span class="price-label">Current Price</span>
+            <span id="price-value" class="price-value">$0.00</span>
+          </div>
+          
+          <div class="price-change">
+            <span id="price-change-value" class="price-change-value">+0.00</span>
+            <span id="price-change-percent" class="price-change-percent">(+0.00%)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stock-details">
+        <div class="detail-item">
+          <span class="detail-label">After Hours</span>
+          <span class="detail-value" id="after-hours-price">$0.00</span>
+          <span class="detail-change" id="after-hours-change">+0.00%</span>
+        </div>
+        
+        <div class="detail-item">
+          <span class="detail-label">Analyst Target (mean)</span>
+          <span class="detail-value" id="fair-value">$0.00</span>
+          <span class="detail-change" id="fair-value-discount">+0.00%</span>
+        </div>
+        
+        <div class="detail-item">
+          <span class="detail-label">Market Cap</span>
+          <span class="detail-value" id="market-cap">0.00B</span>
+        </div>
+        
+        <div class="detail-item">
+          <span class="detail-label">Volume</span>
+          <span class="detail-value" id="volume">0.00M</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dashboard Tabs -->
+    <div class="dashboard-tabs hidden" id="dashboard-tabs">
+      <button class="tab-btn active" data-tab="overview">Overview</button>
+      <button class="tab-btn" data-tab="health">Health</button>
+      <button class="tab-btn" data-tab="financials">Financials</button>
+      <button class="tab-btn" data-tab="valuation">Valuation</button>
+      <button class="tab-btn" data-tab="growth">Growth</button>
+    </div>
+
+    <!-- Main Content Area -->
+    <div class="dashboard-content hidden" id="dashboard-content">
+      <!-- Overview Tab Content -->
+      <div class="tab-content active" id="tab-overview">
+        <!-- Health Metrics Grid (5 Key Metrics) -->
+        <section class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-header">
+              <h3 class="metric-title">Health Score</h3>
+              <span class="metric-rating great" id="health-score-rating">Great</span>
+            </div>
+            <div class="metric-value" id="health-score-value">4.5 / 5</div>
+          </div>
+          
+          <div class="metric-card">
+            <div class="metric-header">
+              <h3 class="metric-title">Overall Grade</h3>
+              <span class="metric-rating great" id="health-grade-rating">A</span>
+            </div>
+            <div class="metric-value" id="health-grade-value">A</div>
+          </div>
+          
+          <div class="metric-card">
+            <div class="metric-header">
+              <h3 class="metric-title">Recommendation</h3>
+              <span class="metric-rating good" id="health-recommendation-rating">Buy</span>
+            </div>
+            <div class="metric-value" id="health-recommendation-value">Buy</div>
+            <div class="metric-sub" id="analyst-consensus"></div>
+          </div>
+          
+          <div class="metric-card">
+            <div class="metric-header">
+              <h3 class="metric-title">Growth Score</h3>
+              <span class="metric-rating fair" id="health-growth-rating">Fair</span>
+            </div>
+            <div class="metric-value" id="health-growth-value">3.2 / 5</div>
+          </div>
+          
+          <div class="metric-card">
+            <div class="metric-header">
+              <h3 class="metric-title">Value Score</h3>
+              <span class="metric-rating good" id="health-value-rating">Good</span>
+            </div>
+            <div class="metric-value" id="health-value-value">3.8 / 5</div>
+          </div>
+        </section>
+
+        <!-- Radar Chart Section -->
+        <section class="chart-section">
+          <h2 class="section-title">Category Performance</h2>
+          <div class="chart-container">
+            <canvas id="category-chart"></canvas>
+          </div>
+        </section>
+
+        <!-- Top/Bottom Panels Section -->
+        <div id="top-bottom-container" class="top-bottom-container">
+          <h2 class="section-title">Metric Rankings</h2>
+          <div class="top-bottom-section">
+            <div class="top-bottom-grid">
+              <div class="top-panel">
+                <h4>Top 5 (Highest Score)</h4>
+                <div id="top-metrics-list"></div>
+              </div>
+              <div class="bottom-panel">
+                <h4>Bottom 5 (Lowest Score)</h4>
+                <div id="bottom-metrics-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Every metric from data/metrics-catalog.json -->
+        <section class="all-metrics-section">
+          <h2 class="section-title">All Metrics <span id="metrics-coverage" class="metrics-coverage"></span></h2>
+          <div id="all-metrics-content"></div>
+        </section>
+      </div>
+
+      <!-- Health Tab: history of the 5 category scores + sector rank -->
+      <div class="tab-content" id="tab-health">
+        <section class="health-card">
+          <h2 class="health-card-title">Health Checks</h2>
+          <div class="history-chart-container"><canvas id="history-chart"></canvas></div>
+          <div id="history-legend" class="legend-pills"></div>
+          <p id="history-note" class="health-note"></p>
+        </section>
+        <section class="health-card">
+          <div id="sector-rank-content"></div>
+        </section>
+        <section class="health-card">
+          <h2 class="health-card-title">Sector Peers</h2>
+          <div id="sector-peers-content"></div>
+        </section>
+      </div>
+
+      <!-- Financials Tab Content -->
+      <div class="tab-content" id="tab-financials">
+        <div id="financials-content"></div>
+      </div>
+
+      <!-- Valuation Tab Content -->
+      <div class="tab-content" id="tab-valuation">
+        <div id="valuation-content"></div>
+      </div>
+
+      <!-- Growth Tab Content -->
+      <div class="tab-content" id="tab-growth">
+        <div id="growth-content"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="dashboard-footer">
+    <p class="footer-text">Data provided by Yahoo Finance API | Last updated: <span id="last-updated">-</span></p>
+  </footer>
+
+  <!-- Chart.js from CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
+  <!-- Application Scripts -->
+  <script type="module" src="src/dashboard.js"></script>
+  <script type="module" src="src/charts.js"></script>
+</body>
+</html>

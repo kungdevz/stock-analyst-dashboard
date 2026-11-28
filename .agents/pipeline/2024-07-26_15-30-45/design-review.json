@@ -1,0 +1,65 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "findings": [
+    {
+      "severity": "HIGH",
+      "issue": "`server.js` `/api/stock/:symbol` does NOT implement real Yahoo Finance data parsing",
+      "location": "server.js, lines 90-180",
+      "fix": "Replace hardcoded categories block (lines 130-162) with actual calculation logic that uses `meta.regularMarketPrice`, `meta.previousClose`, `meta.fiftyTwoWeekHigh`, and `meta.fiftyTwoWeekLow` to derive scores. Integrate the provided calculation functions into `server.js`."
+    },
+    {
+      "severity": "HIGH",
+      "issue": "`src/state.js` contains local JSON file loading code that violates FR-2 (No intermediate JSON file storage)",
+      "location": "src/state.js, lines 44-74 and 115-140",
+      "fix": "Remove `loadAllStocks()` function entirely. In `fetchStock()`, remove the fallback to local files (lines 124-140) so it only calls `fetchStockFromServer()` and returns null on failure."
+    },
+    {
+      "severity": "HIGH",
+      "issue": "`src/dashboard.js` fetches directly from Yahoo Finance instead of using the Node.js server API",
+      "location": "src/dashboard.js, lines 76-104",
+      "fix": "Replace lines 76-104 to call `fetch('http://localhost:3000/api/stock/${symbol}')` instead of the Yahoo Finance v8/chart URL directly."
+    },
+    {
+      "severity": "HIGH",
+      "issue": "`index.html` footer still references \"Webull API\" instead of \"Yahoo Finance API\"",
+      "location": "index.html, line 185",
+      "fix": "Change line 185 from `Data provided by Webull API` to `Data provided by Yahoo Finance API`."
+    },
+    {
+      "severity": "MEDIUM",
+      "issue": "`src/state.js` exports `loadStockWithFallback` but design claims it is removed",
+      "location": "src/state.js, line 213 and export statement",
+      "fix": "Either remove the function entirely or update it to remove local file fallback and only use server data."
+    },
+    {
+      "severity": "MEDIUM",
+      "issue": "Symbol validation is only in frontend, not server",
+      "location": "server.js, `/api/stock/:symbol` route",
+      "fix": "Add validation at start of `/api/stock/:symbol` route handler: `if (!symbol || !/^[A-Z0-9.]{1,8}$/.test(symbol)) { return res.status(400).json({ error: 'Invalid symbol format. Use 1-8 alphanumeric characters.' }); }`"
+    },
+    {
+      "severity": "MEDIUM",
+      "issue": "Health score calculation functions exist in design but are NOT in `server.js`",
+      "location": "server.js, entire file",
+      "fix": "Add all six functions (`calculateHealthScore`, `calculateGrade`, `calculateRecommendation`, `buildCategories`, `calculateGrowthScore`, `calculateValueScore`) to `server.js` and replace hardcoded categories with actual calculations."
+    },
+    {
+      "severity": "MEDIUM",
+      "issue": "Thai symbol support is unverified in actual Yahoo Finance endpoint",
+      "location": "server.js, line 95 and `src/dashboard.js`, line 81",
+      "fix": "Test with `curl http://localhost:3000/api/stock/KBANK` to confirm it returns valid Thai market data. If error, append `.BK` suffix in both `server.js` and `src/dashboard.js`."
+    },
+    {
+      "severity": "NIT",
+      "issue": "Health score rating labels are inconsistent in design vs implementation",
+      "location": "02-design.md and `src/dashboard.js`, line 237",
+      "fix": "Choose one set of labels consistently across design and implementation (e.g., \"Great/Good/Fair/Poor\" or \"Excellent/Good/Fair/Poor\")."
+    },
+    {
+      "severity": "NIT",
+      "issue": "Port 3000 is hardcoded in design but `package.json` start scripts use port 8080",
+      "location": "package.json, lines 7-8",
+      "fix": "Update `package.json` start script to `\"start\": \"node server.js\"` so `npm start` runs the Node.js server on port 3000."
+    }
+  ]
+}
