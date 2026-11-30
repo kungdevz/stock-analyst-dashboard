@@ -4,9 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Stock Analyst Dashboard</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="auth-pending">
   <header class="dashboard-header">
     <div class="header-content">
       <div class="symbol-input-container">
@@ -76,7 +77,10 @@
     <section class="stock-overview hidden">
       <div class="stock-header">
         <div class="stock-info">
-          <h1 id="stock-symbol" class="stock-symbol">TSLA</h1>
+          <div class="symbol-line">
+            <h1 id="stock-symbol" class="stock-symbol">TSLA</h1>
+            <button id="watch-star" class="watch-star" type="button" aria-pressed="false" aria-label="Add to watchlist" title="Add to watchlist">&#9734;</button>
+          </div>
           <p id="stock-name" class="stock-name">Tesla, Inc.</p>
           <p id="stock-exchange" class="stock-exchange">NASDAQ</p>
         </div>
@@ -132,6 +136,30 @@
     <div class="dashboard-content hidden" id="dashboard-content">
       <!-- Overview Tab Content -->
       <div class="tab-content active" id="tab-overview">
+        <!-- Company: Description, Upcoming Events, Recent Events (loaded from /events after the scores) -->
+        <div class="company-panels">
+          <section class="company-card" id="company-profile">
+            <h2 class="company-card-title">Description</h2>
+            <div class="company-body"><p class="company-muted">Loading…</p></div>
+          </section>
+          <section class="company-card" id="upcoming-events">
+            <h2 class="company-card-title">Upcoming Events</h2>
+            <div class="company-body"><p class="company-muted">Loading…</p></div>
+          </section>
+          <section class="company-card company-card-wide" id="recent-events">
+            <div class="company-card-head">
+              <h2 class="company-card-title">Recent Events</h2>
+              <div class="event-filters" role="group" aria-label="Filter recent events">
+                <button class="event-filter active" data-filter="all">All</button>
+                <button class="event-filter" data-filter="earnings">Earnings</button>
+                <button class="event-filter" data-filter="dividend">Dividends</button>
+                <button class="event-filter" data-filter="news">News</button>
+              </div>
+            </div>
+            <div class="company-body"><p class="company-muted">Loading…</p></div>
+          </section>
+        </div>
+
         <!-- Health Metrics Grid (5 Key Metrics) -->
         <section class="metrics-grid">
           <div class="metric-card">
@@ -250,6 +278,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   
   <!-- Application Scripts -->
+  <script type="module" src="src/auth.js"></script>
   <script type="module" src="src/dashboard.js"></script>
   <script type="module" src="src/charts.js"></script>
 </body>

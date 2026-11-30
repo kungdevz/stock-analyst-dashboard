@@ -1,0 +1,194 @@
+{
+ "savedAt": 1795946928,
+ "symbol": "KBANK.BK",
+ "name": "Kasikornbank Public Company Limited",
+ "priceCurrency": "THB",
+ "financialCurrency": "THB",
+ "profile": {
+  "description": "Kasikornbank Public Company Limited, together with its subsidiaries, provides commercial banking products and services in Thailand and internationally. The company operates through four segments: Corporate Business; Retail Business; Treasury and Investment, Capital Markets Business and World Business Group; and Muang Thai Group Holding Business. It offers e-savings, savings, fixed deposit, current, and foreign currency deposit accounts; debit and credit cards, as well as Xpress cash; personal, home, and auto loans, as well as property for sale; mutual funds, stocks, debentures/bonds, and derivatives/futures exchange; accident, health, critical illness, travel, savings, retirement and endowment, life insurance and inheritance, car, insurance for tax deduction, and other insurance products; digital banking and e-wallet; bill payment, money and global money transfers, and PromptPay; cash management, including cheques and drafts, as well as foreign exchange; alert services; and other financial services. The company also provides working capital, commercial loan, and letter of indemnity; international trade finance, international guarantee, and green solutions; payment, collection, liquidity management, and online merchant solutions; electronic payment application; e-tax invoice and receipt; import and export service solutions; various channels in overseas; corporate finance, securities, and investment; business accounts and cards; life, non-life, and group insurance; electronic service solution; fx and derivatives; and other related services. In addition, it engages in funding; centralized risk management; liquid assets investments; financial instruments; and foreign currency exchange, as well as brokerage business. The company was formerly known as Thai Farmers Bank Public Company Limited and changed its name to Kasikornbank Public Company Limited in April 2003. Kasikornbank Public Company Limited was founded in 1945 and is headquartered in Bangkok, Thailand.",
+  "sector": "Financial Services",
+  "industry": "Banks - Regional",
+  "website": "https://www.kasikornbank.com",
+  "employees": null,
+  "city": "Bangkok",
+  "country": "Thailand"
+ },
+ "calendar": {
+  "earningsDates": [
+   1800437400
+  ],
+  "earningsDateIsEstimate": true,
+  "epsAverage": 4.59979,
+  "epsLow": 4.39958,
+  "epsHigh": 4.8,
+  "revenueAverage": 48234398000,
+  "revenueLow": 48234398000,
+  "revenueHigh": 48234398000,
+  "exDividendDate": 1788912000,
+  "dividendDate": null,
+  "earningsHistory": [
+   {
+    "quarterEnd": 1767139200,
+    "epsActual": 4.34,
+    "epsEstimate": 4.64841,
+    "surprisePercent": -0.066300005
+   },
+   {
+    "quarterEnd": 1774915200,
+    "epsActual": 6.24,
+    "epsEstimate": 4.89486,
+    "surprisePercent": 0.2748
+   },
+   {
+    "quarterEnd": 1782777600,
+    "epsActual": 5.63,
+    "epsEstimate": 5.41609,
+    "surprisePercent": 0.0395
+   },
+   {
+    "quarterEnd": 1790726400,
+    "epsActual": 5.41,
+    "epsEstimate": 5.18704,
+    "surprisePercent": 0.043
+   }
+  ]
+ },
+ "dividends": [
+  {
+   "date": 1788922800,
+   "amount": 2
+  },
+  {
+   "date": 1776740400,
+   "amount": 12
+  },
+  {
+   "date": 1757473200,
+   "amount": 2
+  },
+  {
+   "date": 1747278000,
+   "amount": 2.5
+  },
+  {
+   "date": 1744858800,
+   "amount": 8
+  },
+  {
+   "date": 1726023600,
+   "amount": 1.5
+  },
+  {
+   "date": 1713754800,
+   "amount": 6
+  },
+  {
+   "date": 1694574000,
+   "amount": 0.5
+  },
+  {
+   "date": 1681700400,
+   "amount": 3.5
+  },
+  {
+   "date": 1662519600,
+   "amount": 0.5
+  },
+  {
+   "date": 1650250800,
+   "amount": 2.75
+  },
+  {
+   "date": 1631070000,
+   "amount": 0.5
+  },
+  {
+   "date": 1618887600,
+   "amount": 2.5
+  },
+  {
+   "date": 1586401200,
+   "amount": 4.5
+  },
+  {
+   "date": 1568170800,
+   "amount": 0.5
+  },
+  {
+   "date": 1554951600,
+   "amount": 3.5
+  },
+  {
+   "date": 1536721200,
+   "amount": 0.5
+  },
+  {
+   "date": 1523415600,
+   "amount": 3.5
+  },
+  {
+   "date": 1505185200,
+   "amount": 0.5
+  },
+  {
+   "date": 1491534000,
+   "amount": 3.5
+  }
+ ],
+ "splits": [],
+ "news": {
+  "query": "Kasikornbank",
+  "items": [
+   {
+    "title": "YeePay Showcases One-Stop Payment Network and Expands Strategic Partnerships at Singapore FinTech Festival 2026",
+    "publisher": "PR Newswire",
+    "link": "https://finance.yahoo.com/markets/currencies/articles/yeepay-showcases-one-stop-payment-030600154.html",
+    "time": 1795403160,
+    "relatedTickers": [
+     "KBANK.BK"
+    ]
+   },
+   {
+    "title": "YeePay and KBank Announce Strategic Partnership to Strengthen Cross-Border Payments",
+    "publisher": "PR Newswire",
+    "link": "https://finance.yahoo.com/economy/policy/articles/yeepay-kbank-announce-strategic-partnership-010000214.html",
+    "time": 1795136400,
+    "relatedTickers": [
+     "KBANK.BK"
+    ]
+   },
+   {
+    "title": "‘45 is the new 60’: Thailand’s Kasikornbank paid staff to retire early as it prepares for AI",
+    "publisher": "Fortune",
+    "link": "https://finance.yahoo.com/technology/ai/articles/45-60-thailand-kasikornbank-paying-080000734.html",
+    "time": 1795075200,
+    "relatedTickers": [
+     "KBANK.BK"
+    ]
+   },
+   {
+    "title": "Kasikornbank Public Co Ltd's Dividend Analysis",
+    "publisher": "GuruFocus.com",
+    "link": "https://finance.yahoo.com/markets/stocks/articles/kasikornbank-public-co-ltds-dividend-110817809.html",
+    "time": 1789038497,
+    "relatedTickers": [
+     "KPCPY"
+    ]
+   }
+  ]
+ },
+ "quarterEnds": [
+  "2025-09-30",
+  "2025-12-31",
+  "2026-03-31",
+  "2026-06-30",
+  "2026-09-30"
+ ],
+ "fiscalYearEnds": [
+  "2022-12-31",
+  "2023-12-31",
+  "2024-12-31",
+  "2025-12-31"
+ ],
+ "warnings": []
+}

@@ -1,0 +1,10 @@
+version = 0.1
+
+# Phase 2 only: used for `sam deploy --config-env prod`. Not used by local dev.
+[prod.deploy.parameters]
+stack_name = "stock-dashboard-prod"
+region = "ap-southeast-7"
+profile = "my-aws-account"
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+parameter_overrides = "Stage=prod"

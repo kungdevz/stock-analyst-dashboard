@@ -3,6 +3,12 @@
 // Metrics: every entry in data/metrics-catalog.json, computed in ./metrics.js.
 import { buildStockData, buildHistory, fmtMoney, pointsFor } from './metrics.js';
 import { getMetricDoc, sourceLinks, resolveInputs } from './metric-docs.js';
+import { buildProfile, buildUpcoming, buildRecent } from './events.js';
+
+const RECENT_PAGE = 10;
+const fmtDay = (t) => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const isoDay = (t) => new Date(t * 1000).toISOString().slice(0, 10);
+const extLink = (url, text) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>`;
 
 // Health tab: order, titles and colours follow the reference design
 const HEALTH_SERIES = [
@@ -76,6 +82,23 @@ class StockDashboard {
       btn.addEventListener('click', () => this.showTab(btn.dataset.tab));
     });
 
+    // Overview company panels: description toggle, event filters, show more
+    document.addEventListener('click', (e) => {
+      const t = e.target;
+      if (t.closest('#desc-toggle')) {
+        const p = this.$('company-desc');
+        const open = p.classList.toggle('expanded');
+        t.closest('#desc-toggle').textContent = open ? 'View less' : 'View more';
+      } else if (t.closest('.event-filter')) {
+        this.recentFilter = t.closest('.event-filter').dataset.filter;
+        this.recentShown = RECENT_PAGE;
+        this.renderRecent();
+      } else if (t.closest('#events-more')) {
+        this.recentShown += RECENT_PAGE;
+        this.renderRecent();
+      }
+    });
+
     // Click a metric row to show how it is calculated + links to check the data
     document.addEventListener('click', (e) => {
       if (e.target.closest('a')) return;
@@ -131,11 +154,14 @@ class StockDashboard {
       const data = buildStockData(full, catalog);
       this.currentStockData = data;
       this.render(data);
+      document.dispatchEvent(new CustomEvent('stock:loaded', { detail: { symbol: data.symbol } }));  // watchlist star (src/auth.js)
       this.renderHistory(buildHistory(full, catalog), data);
       this.renderSectorRank(data, null);   // placeholder while peers load
       this.loadSector(data, seq);
+      this.loadEvents(data, seq);
     } catch (error) {
       if (seq !== this.requestSeq) return;
+      if (error.message === 'signin required') return; // src/auth.js shows the sign-in screen
       console.error('Error loading stock data:', error);
       this.showError(error.message || 'Failed to load stock data.');
     } finally {
@@ -356,6 +382,156 @@ class StockDashboard {
       `Price Momentum moves monthly.${first ? ` History starts ${first.date}.` : ''} Last point is today.`;
   }
 
+  // ------------------------------------------------------------ Overview company panels
+  setCompanyBody(id, html) {
+    const el = this.$(id)?.querySelector('.company-body');
+    if (el) el.innerHTML = html;
+  }
+
+  async loadEvents(data, seq) {
+    const loading = '<p class="company-muted">Loading…</p>';
+    ['company-profile', 'upcoming-events', 'recent-events'].forEach((id) => this.setCompanyBody(id, loading));
+    this.recent = null;
+    try {
+      const r = await fetch(`/api/stock/${encodeURIComponent(data.symbol)}/events`);
+      const ev = await r.json();
+      if (seq !== this.requestSeq) return;
+      if (!r.ok) throw new Error(ev.error || `HTTP ${r.status}`);
+      const now = Math.floor(Date.now() / 1000);
+      this.renderProfile(buildProfile(ev));
+      this.renderUpcoming(buildUpcoming(ev, now));
+      this.recent = buildRecent(ev, now);
+      this.recentFilter = 'all';
+      this.recentShown = RECENT_PAGE;
+      this.renderRecent();
+    } catch (e) {
+      if (seq !== this.requestSeq) return;
+      const msg = `<p class="company-muted">Company events unavailable (${esc(e.message)}).</p>`;
+      ['company-profile', 'upcoming-events', 'recent-events'].forEach((id) => this.setCompanyBody(id, msg));
+    }
+  }
+
+  renderProfile(p) {
+    const na = '<span class="na-text">Not reported</span>';
+    const desc = p.description
+      ? `<p class="company-desc" id="company-desc">${esc(p.description)}</p><button class="link-btn" id="desc-toggle" type="button">View more</button>`
+      : `<p class="company-muted">Description not reported by Yahoo for ${esc(p.name)}.</p>`;
+    this.setCompanyBody('company-profile', `
+      ${desc}
+      <dl class="company-facts">
+        <div><dt>Sector</dt><dd>${p.sector ? esc(p.sector) : na}</dd></div>
+        <div><dt>Industry</dt><dd>${p.industry ? esc(p.industry) : na}</dd></div>
+        <div><dt>Website</dt><dd>${p.website ? extLink(p.website, p.website.replace(/^https:\/\/(www\.)?/i, '').replace(/\/$/, '')) : na}</dd></div>
+        <div><dt>Employees</dt><dd>${p.employees != null ? esc(p.employees.toLocaleString('en-US')) : na}</dd></div>
+      </dl>
+      <div class="company-links">Check: ${p.links.map((l) => extLink(l.url, `${l.label} ↗`)).join('')}</div>`);
+  }
+
+  renderUpcoming(u) {
+    const BADGE = { confirmed: 'Confirmed', 'yahoo-estimate': 'Yahoo estimate', estimated: 'Estimated' };
+    const days = (n) => (n === 0 ? 'today' : n === 1 ? 'in 1 day' : `in ${n} days`);
+    const range = (x, money) => {
+      if (!x) return null;
+      const f = (v) => (money ? fmtMoney(v, x.currency) : `${v.toFixed(2)} ${x.currency}`);
+      const lowHigh = Number.isFinite(x.low) && Number.isFinite(x.high) && f(x.low) !== f(x.high) ? ` (range ${f(x.low)} – ${f(x.high)})` : '';
+      return `${f(x.avg)}${lowHigh}`;
+    };
+    const items = [];
+    const e = u.earnings;
+    if (e) {
+      const eps = range(e.eps, false), rev = range(e.revenue, true);
+      items.push(`
+        <div class="upcoming-item" data-type="earnings" data-date="${isoDay(e.date)}" data-status="${esc(e.status)}">
+          <div class="upcoming-top">
+            <span class="upcoming-label">Earnings report${e.forQuarterEnd ? ` <span class="company-muted">· period ending ${esc(e.forQuarterEnd)}</span>` : ''}</span>
+            <span class="event-badge ${esc(e.status)}" title="${esc(e.rule)}">${esc(BADGE[e.status] || e.status)}</span>
+          </div>
+          <div class="upcoming-date">${esc(fmtDay(e.date))}${e.dateEnd ? ` – ${esc(fmtDay(e.dateEnd))}` : ''} <span class="company-muted">(${esc(days(e.daysAway))})</span></div>
+          <div class="upcoming-meta">
+            <span>EPS estimate: ${eps ? `<b>${esc(eps)}</b>` : '<span class="na-text">Not reported</span>'}</span>
+            <span>Revenue estimate: ${rev ? `<b>${esc(rev)}</b>` : '<span class="na-text">Not reported</span>'}</span>
+          </div>
+          ${e.status !== 'confirmed' ? `<div class="upcoming-rule">${esc(e.rule)}</div>` : ''}
+        </div>`);
+    }
+    for (const d of u.dividends) {
+      items.push(`
+        <div class="upcoming-item" data-type="${esc(d.type)}" data-date="${isoDay(d.date)}">
+          <div class="upcoming-top">
+            <span class="upcoming-label">${d.type === 'exDividend' ? 'Ex-dividend date' : 'Dividend payment date'}</span>
+            <span class="event-badge confirmed" title="From the Yahoo Finance calendar">Announced</span>
+          </div>
+          <div class="upcoming-date">${esc(fmtDay(d.date))} <span class="company-muted">(${esc(days(d.daysAway))})</span></div>
+        </div>`);
+    }
+    if (!u.dividends.length) {
+      items.push(`
+        <div class="upcoming-item" data-type="no-dividend">
+          <div class="upcoming-top"><span class="upcoming-label">Dividend</span></div>
+          <div class="upcoming-meta"><span class="na-text">No upcoming dividend date announced.</span>
+            ${u.lastDividend ? `<span>Last dividend: <b>${esc(u.lastDividend.amount.toFixed(2))} ${esc(u.lastDividend.currency)}</b>, ex-date ${esc(fmtDay(u.lastDividend.date))}</span>` : ''}</div>
+        </div>`);
+    }
+    this.setCompanyBody('upcoming-events', `
+      ${items.length ? `<div class="upcoming-list">${items.join('')}</div>` : '<p class="company-muted">No upcoming events reported.</p>'}
+      ${!u.calendarAvailable ? '<p class="company-muted">Yahoo earnings calendar unavailable; dates above are estimates only.</p>' : ''}
+      <div class="company-links">Check dates: ${u.links.map((l) => extLink(l.url, `${l.label} ↗`)).join('')}</div>`);
+  }
+
+  renderRecent() {
+    const r = this.recent;
+    const card = this.$('recent-events');
+    card.querySelectorAll('.event-filter').forEach((b) => b.classList.toggle('active', b.dataset.filter === (this.recentFilter || 'all')));
+    if (!r) return;
+    const TAG = { earnings: 'Earnings', dividend: 'Dividend', split: 'Split', news: 'News' };
+    const f = this.recentFilter || 'all';
+    // "Dividends" filter also shows splits (both are corporate actions).
+    // "All" keeps only the 4 newest headlines so results and dividends are not pushed off the list.
+    const NEWS_IN_ALL = 4;
+    let newsSeen = 0;
+    const list = r.items.filter((i) => {
+      if (f === 'all') return i.type !== 'news' || ++newsSeen <= NEWS_IN_ALL;
+      return i.type === f || (f === 'dividend' && i.type === 'split');
+    });
+    const hiddenNews = f === 'all' ? Math.max(0, r.counts.news - NEWS_IN_ALL) : 0;
+    const shown = list.slice(0, this.recentShown);
+    const row = (i) => {
+      let title = esc(i.title), detail = '';
+      if (i.type === 'earnings') {
+        const v = (x) => (x == null ? 'n/a' : `${x.toFixed(2)}`);
+        const s = i.surprise == null ? '' : ` · surprise <span class="${i.beat ? 'beat' : 'miss'}">${i.surprise >= 0 ? '+' : ''}${i.surprise.toFixed(1)}% ${i.beat ? 'beat' : 'miss'}</span>`;
+        detail = `${esc(i.dateLabel)} · EPS actual <b>${esc(v(i.epsActual))}</b> vs estimate ${esc(v(i.epsEstimate))} ${esc(i.currency)}${s}`;
+      } else if (i.type === 'dividend') {
+        // up to 4 decimals for small payouts, without trailing zeros (0.38, not 0.3800)
+        const amt = i.amount.toFixed(i.amount < 1 ? 4 : 2).replace(/(\.\d\d\d*?)0+$/, '$1');
+        title = `Dividend ${esc(amt)} ${esc(i.currency)} per share`;
+        detail = esc(i.dateLabel);
+      } else if (i.type === 'split') {
+        detail = 'Share count changed; past prices are adjusted';
+      } else if (i.type === 'news') {
+        title = extLink(i.link, i.title);
+        detail = esc(i.publisher || 'Yahoo Finance');
+      }
+      return `<li class="event-item" data-type="${esc(i.type)}" data-date="${isoDay(i.date)}">
+          <span class="event-date">${esc(fmtDay(i.date))}</span>
+          <span class="event-tag ${esc(i.type)}">${esc(TAG[i.type])}</span>
+          <div><div class="event-title">${title}</div><div class="event-detail">${detail}</div></div>
+        </li>`;
+    };
+    const notes = [];
+    if (!r.earningsAvailable) notes.push('Earnings results not reported by Yahoo.');
+    if (!r.dividendsAvailable) notes.push('Dividend history unavailable.');
+    if ((f === 'all' || f === 'news') && r.counts.news === 0) {
+      notes.push(r.newsAvailable ? `No recent news on Yahoo Finance${r.newsQuery ? ` (searched “${esc(r.newsQuery)}”)` : ''}.` : 'News unavailable.');
+    }
+    this.setCompanyBody('recent-events', `
+      ${shown.length ? `<ul class="event-list">${shown.map(row).join('')}</ul>` : '<p class="company-muted" style="margin-top:0.8rem">No events in this category.</p>'}
+      ${list.length > shown.length ? `<button class="link-btn event-more" id="events-more" type="button">Show more (${list.length - shown.length})</button>` : ''}
+      ${hiddenNews ? `<p class="company-muted" style="margin-top:0.4rem">${hiddenNews} more headline${hiddenNews > 1 ? 's' : ''} under <b>News</b>.</p>` : ''}
+      ${notes.length ? `<p class="company-muted" style="margin-top:0.6rem">${notes.join(' ')}</p>` : ''}
+      <p class="company-muted" style="margin-top:0.4rem;font-size:0.76rem">Earnings results: last 4 quarters (dated by quarter end). Dividends: last 12 months. Splits: last 10 years. News: latest Yahoo Finance headlines.</p>`);
+  }
+
   async loadSector(data, seq) {
     try {
       const r = await fetch(`/api/stock/${encodeURIComponent(data.symbol)}/sector`);
@@ -435,6 +611,7 @@ class StockDashboard {
           <li><b>Category score</b> = average score of the category's metrics that have data (N/A rows are skipped, not counted as 0).</li>
           <li><b>Health Score</b> = average of the 5 category scores. <b>Grade</b>: A ≥ 4.5 · A- ≥ 4.0 · B+ ≥ 3.5 · B ≥ 3.0 · C+ ≥ 2.5 · C ≥ 2.0 · D ≥ 1.5 · F. <b>Recommendation</b>: Strong Buy ≥ 4.0 · Buy ≥ 3.5 · Hold ≥ 2.5 · Sell ≥ 1.5 · Strong Sell. <b>Growth Score</b> = Growth category, <b>Value Score</b> = Relative Value category.</li>
           ${fxLine}
+          <li><b>Company panels</b> (Description, Upcoming Events, Recent Events) come from Yahoo Finance: company profile, earnings calendar and analyst estimates, earnings history, 10 years of dividends and splits, and Yahoo news. They are shown for information and are not part of the scores. When Yahoo has no upcoming earnings date, the date is estimated from the legal filing deadline and labelled “Estimated”.</li>
           <li>The recommendation comes from this scoring model only. It is not investment advice; compare it with the analyst consensus shown under the card.</li>
         </ol>
         <div class="calc-links">Check ${esc(data.symbol)} data: ${sourceLinks(data.symbol, ['P', 'IS', 'BS', 'CF', 'KS', 'AN'], this.full?.index?.symbol)

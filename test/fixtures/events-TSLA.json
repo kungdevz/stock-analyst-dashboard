@@ -1,0 +1,206 @@
+{
+ "savedAt": 1795946930,
+ "symbol": "TSLA",
+ "name": "Tesla, Inc.",
+ "priceCurrency": "USD",
+ "financialCurrency": "USD",
+ "profile": {
+  "description": "Tesla, Inc. designs, develops, manufactures, leases, and sells electric vehicles, and energy generation and storage systems in the United States, China, and internationally. The company operates in two segments, Automotive; and Energy Generation and Storage. The company offers electric vehicles, as well as sells automotive regulatory credits; and non-warranty maintenance services and collision, automotive insurance services, as well as part sales and retail merchandise sale. It also provides sedans and sport utility vehicles through direct and used vehicle sales, a network of Tesla Superchargers, and in-app upgrades; purchase financing and leasing services; services for electric vehicles through its company-owned service locations and Tesla mobile service technicians; and vehicle limited warranties and extended service plans. In addition, the company engages in the design, manufacture, installation, sale, and leasing of solar energy generation and energy storage products, and related services to residential, commercial, and industrial customers and utilities through its website, stores, and galleries, as well as through a network of channel partners. Further, it provides services and repairs to its energy product customers, including under warranty and extended service plans; and various financing options to its residential customers; lithium-ion battery energy storage products, such as Powerwall and Megapack; energy generation products, including solar panels and solar roof; self-driving development and artificial intelligence software, vehicle control and infotainment software, and battery and powertrain. The company was formerly known as Tesla Motors, Inc. and changed its name to Tesla, Inc. in February 2017. Tesla, Inc. was incorporated in 2003 and is headquartered in Austin, Texas.",
+  "sector": "Consumer Cyclical",
+  "industry": "Auto Manufacturers",
+  "website": "https://www.tesla.com",
+  "employees": 134785,
+  "city": "Austin",
+  "country": "United States"
+ },
+ "calendar": {
+  "earningsDates": [
+   1801083600
+  ],
+  "earningsDateIsEstimate": true,
+  "epsAverage": 0.50473,
+  "epsLow": 0.36,
+  "epsHigh": 0.88,
+  "revenueAverage": 29284898640,
+  "revenueLow": 26676000000,
+  "revenueHigh": 35449624740,
+  "exDividendDate": null,
+  "dividendDate": null,
+  "earningsHistory": [
+   {
+    "quarterEnd": 1767139200,
+    "epsActual": 0.5,
+    "epsEstimate": 0.45061,
+    "surprisePercent": 0.1096
+   },
+   {
+    "quarterEnd": 1774915200,
+    "epsActual": 0.41,
+    "epsEstimate": 0.34999,
+    "surprisePercent": 0.1715
+   },
+   {
+    "quarterEnd": 1782777600,
+    "epsActual": 0.33,
+    "epsEstimate": 0.54236,
+    "surprisePercent": -0.39150003
+   },
+   {
+    "quarterEnd": 1790726400,
+    "epsActual": 0.48,
+    "epsEstimate": 0.45114,
+    "surprisePercent": 0.064
+   }
+  ]
+ },
+ "dividends": [],
+ "splits": [
+  {
+   "date": 1661434200,
+   "numerator": 3,
+   "denominator": 1,
+   "ratio": "3:1"
+  },
+  {
+   "date": 1598880600,
+   "numerator": 5,
+   "denominator": 1,
+   "ratio": "5:1"
+  }
+ ],
+ "news": {
+  "query": "TSLA",
+  "items": [
+   {
+    "title": "Billionaire Izzy Englander’s Millennium Cut Its SpaceX Shares 89% to 1.9 Million",
+    "publisher": "24/7 Wall St.",
+    "link": "https://finance.yahoo.com/markets/stocks/articles/billionaire-izzy-englander-millennium-cut-200729535.html",
+    "time": 1795896449,
+    "relatedTickers": [
+     "SPCX",
+     "TSLA"
+    ]
+   },
+   {
+    "title": "Tesla Stock Price Prediction: Is a 30% Rally Possible in 2027?",
+    "publisher": "24/7 Wall St.",
+    "link": "https://finance.yahoo.com/markets/stocks/articles/tesla-stock-price-prediction-30-173326545.html",
+    "time": 1795887206,
+    "relatedTickers": [
+     "TSLA",
+     "SPCX",
+     "BCS"
+    ]
+   },
+   {
+    "title": "Elon Musk’s SpaceX Could Fall Below $100 on Tesla Merger, Former Goldman Sachs CIO Warn",
+    "publisher": "24/7 Wall St.",
+    "link": "https://finance.yahoo.com/markets/stocks/articles/elon-musk-spacex-could-fall-160148826.html",
+    "time": 1795881708,
+    "relatedTickers": [
+     "SPCX",
+     "TSLA"
+    ]
+   },
+   {
+    "title": "Tesla Full Self-Driving V15 Rollout: What the December Update Could Mean for TSLA Stock",
+    "publisher": "Barchart",
+    "link": "https://finance.yahoo.com/markets/stocks/articles/tesla-full-self-driving-v15-160002067.html",
+    "time": 1795881602,
+    "relatedTickers": [
+     "TSLA"
+    ]
+   },
+   {
+    "title": "Stellantis vs. Tesla: Which Automaker Giant Stock Is a Better Buy for 2027?",
+    "publisher": "Motley Fool",
+    "link": "https://finance.yahoo.com/markets/stocks/articles/stellantis-vs-tesla-automaker-giant-150202684.html",
+    "time": 1795878122,
+    "relatedTickers": [
+     "TSLA",
+     "STLA"
+    ]
+   },
+   {
+    "title": "Dow Jones Futures: What To Do After Big Market Move; Nvidia's Jensen Huang Heads To Capitol Hill",
+    "publisher": "Investor's Business Daily",
+    "link": "https://finance.yahoo.com/m/5b917298-e5b5-3d87-b1fa-f7cad345af64/dow-jones-futures%3A-what-to-do.html",
+    "time": 1795875180,
+    "relatedTickers": [
+     "^DJI",
+     "NVDA",
+     "TSLA",
+     "DOCU",
+     "NTSK",
+     "OKTA",
+     "^GSPC",
+     "^IXIC",
+     "DG",
+     "CRM",
+     "RBRK",
+     "ELF",
+     "WELL",
+     "ANT",
+     "CDNA",
+     "TOST",
+     "CHYM",
+     "ETON"
+    ]
+   },
+   {
+    "title": "3 EV Stocks To Own In November 2026",
+    "publisher": "Simply Wall St.",
+    "link": "https://finance.yahoo.com/markets/stocks/articles/3-ev-stocks-own-november-140835379.html",
+    "time": 1795874915,
+    "relatedTickers": [
+     "VFS",
+     "LFUS",
+     "TSLA"
+    ]
+   },
+   {
+    "title": "Tesla Files to Buy German Machine Maker EMAG’s Assets to Build Optimus Robots",
+    "publisher": "24/7 Wall St.",
+    "link": "https://finance.yahoo.com/markets/stocks/articles/tesla-files-buy-german-machine-135345708.html",
+    "time": 1795874025,
+    "relatedTickers": [
+     "TSLA"
+    ]
+   },
+   {
+    "title": "History Says What Tesla Stock Does After Its Annual Meeting. This Year's Is Dec. 3.",
+    "publisher": "Motley Fool",
+    "link": "https://finance.yahoo.com/markets/stocks/articles/history-says-tesla-stock-does-114302466.html",
+    "time": 1795866182,
+    "relatedTickers": [
+     "TSLA",
+     "NVDA"
+    ]
+   },
+   {
+    "title": "Are Goldman Sachs and Morgan Stanley “Over Earning” on the AI Boom? Both Fell 20%+ in 3 Months",
+    "publisher": "TIKR",
+    "link": "https://finance.yahoo.com/markets/stocks/articles/goldman-sachs-morgan-stanley-over-064505270.html",
+    "time": 1795848305,
+    "relatedTickers": [
+     "GS",
+     "TSLA"
+    ]
+   }
+  ]
+ },
+ "quarterEnds": [
+  "2025-09-30",
+  "2025-12-31",
+  "2026-03-31",
+  "2026-06-30",
+  "2026-09-30"
+ ],
+ "fiscalYearEnds": [
+  "2022-12-31",
+  "2023-12-31",
+  "2024-12-31",
+  "2025-12-31"
+ ],
+ "warnings": []
+}

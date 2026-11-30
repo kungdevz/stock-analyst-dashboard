@@ -1,0 +1,148 @@
+{
+ "savedAt": 1795946928,
+ "symbol": "AH.BK",
+ "name": "AAPICO Hitech Public Company Limited",
+ "priceCurrency": "THB",
+ "financialCurrency": "THB",
+ "profile": {
+  "description": "AAPICO Hitech Public Company Limited engages in the manufacture and distribution of automobile parts, dies, and jigs in Thailand, China, Malaysia, and Portugal. It operates through three segments: Manufacture of Auto Parts; Sales of Automobiles and Provision of Automobiles Repair Service; and Others. The company offers pressed and stamped body parts, including floor parts, cross members, side sills, brackets, clips, and sub-assembly parts; chassis frame components; banjo type housing axles; plastic parts; and plastic fuel tanks and windshield washer systems. It also provides forged and machined parts for transmission systems, power train systems, steering and suspension systems, engine parts, shafts, wheel hubs, link shafts, companion flanges, and other parts, as well as casting parts and machining parts, assembly jigs, and stamping dies. In addition, the company is involved in the sale of automobiles; venture capital business; investment in other companies; and import and export of vehicles and parts. Further, it offers automobile repair, training, technical support, and information technology consulting and advisory services; car navigation systems and its derivatives; Oracle ERP consultancy; and car accessories. AAPICO Hitech Public Company Limited was founded in 1985 and is headquartered in Phra Nakhon Si Ayutthaya, Thailand.",
+  "sector": "Consumer Cyclical",
+  "industry": "Auto Parts",
+  "website": "https://www.aapico.com",
+  "employees": null,
+  "city": "Phra Nakhon Si Ayutthaya",
+  "country": "Thailand"
+ },
+ "calendar": {
+  "earningsDates": [],
+  "earningsDateIsEstimate": true,
+  "epsAverage": null,
+  "epsLow": null,
+  "epsHigh": null,
+  "revenueAverage": null,
+  "revenueLow": null,
+  "revenueHigh": null,
+  "exDividendDate": 1787788800,
+  "dividendDate": null,
+  "earningsHistory": [
+   {
+    "quarterEnd": 1774915200,
+    "epsActual": 0.94,
+    "epsEstimate": 0.9,
+    "surprisePercent": 0.0444
+   },
+   {
+    "quarterEnd": 1782777600,
+    "epsActual": 0.58,
+    "epsEstimate": 0.44,
+    "surprisePercent": 0.3182
+   },
+   {
+    "quarterEnd": 1790726400,
+    "epsActual": 0.74,
+    "epsEstimate": 0.66,
+    "surprisePercent": 0.121199995
+   }
+  ]
+ },
+ "dividends": [
+  {
+   "date": 1787799600,
+   "amount": 0.38
+  },
+  {
+   "date": 1773284400,
+   "amount": 0.48
+  },
+  {
+   "date": 1756263600,
+   "amount": 0.31
+  },
+  {
+   "date": 1741834800,
+   "amount": 0.48
+  },
+  {
+   "date": 1724727600,
+   "amount": 0.3
+  },
+  {
+   "date": 1710385200,
+   "amount": 0.95
+  },
+  {
+   "date": 1693278000,
+   "amount": 0.7
+  },
+  {
+   "date": 1678762800,
+   "amount": 0.96
+  },
+  {
+   "date": 1661742000,
+   "amount": 0.58
+  },
+  {
+   "date": 1647226800,
+   "amount": 0.47
+  },
+  {
+   "date": 1630292400,
+   "amount": 0.47
+  },
+  {
+   "date": 1615777200,
+   "amount": 0.15
+  },
+  {
+   "date": 1566961200,
+   "amount": 0.327273
+  },
+  {
+   "date": 1552532400,
+   "amount": 0.545455
+  },
+  {
+   "date": 1535511600,
+   "amount": 0.636364
+  },
+  {
+   "date": 1520910000,
+   "amount": 0.545455
+  },
+  {
+   "date": 1503889200,
+   "amount": 0.545455
+  },
+  {
+   "date": 1489374000,
+   "amount": 0.3
+  }
+ ],
+ "splits": [
+  {
+   "date": 1615777200,
+   "numerator": 11,
+   "denominator": 10,
+   "ratio": "11:10"
+  }
+ ],
+ "news": {
+  "query": "AAPICO Hitech Public Company",
+  "items": []
+ },
+ "quarterEnds": [
+  "2025-09-30",
+  "2025-12-31",
+  "2026-03-31",
+  "2026-06-30",
+  "2026-09-30"
+ ],
+ "fiscalYearEnds": [
+  "2022-12-31",
+  "2023-12-31",
+  "2024-12-31",
+  "2025-12-31"
+ ],
+ "warnings": []
+}

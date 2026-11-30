@@ -4,6 +4,9 @@
 // Writes docs/metric-self-calc-audit.md
 import fs from 'node:fs';
 import { computeMetrics, pointsFor, scoreAgainst } from '../src/metrics.js';
+import { installFetchCookie } from './lib/session.mjs';
+// Every /api/stock route needs a signed-in session
+await installFetchCookie(process.env.BASE_URL || 'http://localhost:3000');
 
 const catalog = JSON.parse(fs.readFileSync(new URL('../data/metrics-catalog.json', import.meta.url), 'utf8'));
 const SYMS = process.argv.slice(2).length ? process.argv.slice(2) : ['KBANK.BK', 'PTT.BK', 'CPALL.BK', 'TSLA', 'AAPL', 'MSFT'];
@@ -59,7 +62,7 @@ const rows = {}; // key -> { def, cat, per: {sym: {live, self, lv, sv}} }
 for (const cat of catalog.categories) for (const def of cat.metrics) rows[`${cat.id}:${def.key}`] = { def, cat: cat.name, per: {} };
 
 for (const sym of SYMS) {
-  const r = await fetch(`http://localhost:3000/api/stock/${sym}/full`);
+  const r = await fetch(`${process.env.BASE_URL || 'http://localhost:3000'}/api/stock/${sym}/full`);
   if (!r.ok) { console.log('skip', sym, r.status); continue; }
   const full = await r.json();
   const live = computeMetrics(full);

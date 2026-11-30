@@ -1,6 +1,16 @@
+report/
 node_modules/
+images-investing/
 .env
 .env.*
 *.log
 .DS_Store
-images-investing/
+
+# Local data and build output (not source)
+data/stock-cache.db
+.aws-sam/
+test/screenshot-*.png
+# Local auth settings from scripts/seed-auth.mjs (includes the local app client secret)
+env.auth.local.json
+# Test suite user (password + cached session cookie), see test/lib/session.mjs
+env.test-user.local.json

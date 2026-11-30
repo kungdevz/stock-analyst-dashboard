@@ -1,0 +1,46 @@
+# Local stack (Podman). `npm run dev` starts dynamodb and the API; or by hand:
+#   $env:DOCKER_HOST = 'npipe:////./pipe/docker_engine'; docker-compose up --detach dynamodb aws-emulator
+# or, once your Windows session has the Hyper-V Administrators group: podman compose up --detach dynamodb aws-emulator
+name: stock-dashboard
+
+services:
+  # Cache and snapshot tables. Data is kept on disk (named volume), so it survives restarts.
+  dynamodb:
+    image: docker.io/amazon/dynamodb-local:latest
+    # -sharedDb: one database for all credentials/regions; data kept in a named volume
+    command: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-dbPath", "/home/dynamodblocal/data"]
+    working_dir: /home/dynamodblocal
+    user: root            # the named volume is root-owned
+    ports:
+      - "8000:8000"
+    volumes:
+      - ddb-data:/home/dynamodblocal/data
+    restart: unless-stopped
+
+  # Official AWS Emulator. LOCAL ONLY. Used for Cognito, KMS and SQS (user accounts) and by
+  # `npm run check:template`, which deploys template.yaml into it. It does not serve the stock API:
+  # its Lambda runtime has no internet access (Yahoo unreachable) and is not real Node.js.
+  # State is in memory and its keys change on every start. After each start:
+  #   1. the owner copies its files out of the container (ASCII, not PowerShell `>`):
+  #        $d = "$env:USERPROFILE\.aws\emulator\9297"; New-Item -ItemType Directory -Force $d | Out-Null
+  #        podman exec aws-emulator cat /home/emulator/.aws/emulator/9297/ca.pem | Set-Content -Encoding ascii "$d\ca.pem"
+  #        podman exec aws-emulator cat /home/emulator/.aws/emulator/9297/emulator_credentials | Set-Content -Encoding ascii "$d\emulator_credentials"
+  #   2. npm run seed:auth   (recreates the user pool, admin invite, app client; writes env.auth.local.json)
+  # Mounting ~/.aws/emulator as a volume fails under Podman ("Operation not permitted"), hence the copy.
+  aws-emulator:
+    build: ./infra/aws-emulator
+    image: localhost/aws-emulator:latest
+    container_name: aws-emulator
+    command: ["-p", "9297", "-t", "off"]
+    ports:
+      - "127.0.0.1:9297:9297"
+    mem_limit: 1g
+    memswap_limit: 1g
+    restart: "no"
+
+volumes:
+  ddb-data:
+
+networks:
+  default:
+    name: stock-dashboard

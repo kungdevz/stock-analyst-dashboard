@@ -1,0 +1,356 @@
+{
+ "savedAt": 1795946930,
+ "symbol": "AAPL",
+ "name": "Apple Inc.",
+ "priceCurrency": "USD",
+ "financialCurrency": "USD",
+ "profile": {
+  "description": "Apple Inc. designs, manufactures, and markets smartphones, personal computers, tablets, wearables, and accessories. The company offers iPhone, a line of smartphones; Mac, a line of personal computers; iPad, a line of multi-purpose tablets; and wearables, home, and accessories, including Apple Watch, AirPods, Beats products, Apple Vision Pro, Apple TV 4K, HomePod, and Apple HomeView, as well as Apple branded and third-party accessories. It also provides advertising services comprising third-party licensing arrangements and own advertising platforms; AppleCare and cloud services; and payment services, including Apple Card and Apple Pay. In addition, the company operates App Store that allow customers to discover and download applications and digital content, such as books, music, video, games, and podcasts. Further, it provides digital content through subscription-based services, including Apple Arcade, a game service; Apple Fitness+, a personalized fitness service; Apple Music, which offers users a curated listening experience; Apple News+, a news and magazine service; and Apple TV, which offers original content and live sports. The company sells its products and resells third-party products through its retail and online stores, and direct sales force; its services through its various service platforms; and third-party cellular network carriers and other resellers. It serves consumer, small and mid-sized business, education, enterprise, and government markets. The company operates in North and South America, European countries, India, the Middle East, Africa, China mainland, Hong Kong, Taiwan, Japan, Australia, New Zealand, and rest of Asia. The company was formerly known as Apple Computer, Inc. and changed its name to Apple Inc. in January 2007. Apple Inc. was founded in 1976 and is headquartered in Cupertino, California.",
+  "sector": "Technology",
+  "industry": "Consumer Electronics",
+  "website": "https://www.apple.com",
+  "employees": 167000,
+  "city": "Cupertino",
+  "country": "United States"
+ },
+ "calendar": {
+  "earningsDates": [
+   1801170000
+  ],
+  "earningsDateIsEstimate": false,
+  "epsAverage": 2.91057,
+  "epsLow": 2.83,
+  "epsHigh": 3.18,
+  "revenueAverage": 156429989490,
+  "revenueLow": 154257600000,
+  "revenueHigh": 158132000000,
+  "exDividendDate": 1794441600,
+  "dividendDate": 1794787200,
+  "earningsHistory": [
+   {
+    "quarterEnd": 1767139200,
+    "epsActual": 2.84,
+    "epsEstimate": 2.6708,
+    "surprisePercent": 0.0634
+   },
+   {
+    "quarterEnd": 1774915200,
+    "epsActual": 2.01,
+    "epsEstimate": 1.94275,
+    "surprisePercent": 0.0346
+   },
+   {
+    "quarterEnd": 1782777600,
+    "epsActual": 2.02,
+    "epsEstimate": 1.89243,
+    "surprisePercent": 0.0674
+   },
+   {
+    "quarterEnd": 1790726400,
+    "epsActual": 2.1,
+    "epsEstimate": 1.98483,
+    "surprisePercent": 0.058000002
+   }
+  ]
+ },
+ "dividends": [
+  {
+   "date": 1794493800,
+   "amount": 0.27
+  },
+  {
+   "date": 1786368600,
+   "amount": 0.27
+  },
+  {
+   "date": 1778506200,
+   "amount": 0.27
+  },
+  {
+   "date": 1770647400,
+   "amount": 0.26
+  },
+  {
+   "date": 1762785000,
+   "amount": 0.26
+  },
+  {
+   "date": 1754919000,
+   "amount": 0.26
+  },
+  {
+   "date": 1747056600,
+   "amount": 0.26
+  },
+  {
+   "date": 1739197800,
+   "amount": 0.25
+  },
+  {
+   "date": 1731076200,
+   "amount": 0.25
+  },
+  {
+   "date": 1723469400,
+   "amount": 0.25
+  },
+  {
+   "date": 1715347800,
+   "amount": 0.25
+  },
+  {
+   "date": 1707489000,
+   "amount": 0.24
+  },
+  {
+   "date": 1699626600,
+   "amount": 0.24
+  },
+  {
+   "date": 1691760600,
+   "amount": 0.24
+  },
+  {
+   "date": 1683898200,
+   "amount": 0.24
+  },
+  {
+   "date": 1676039400,
+   "amount": 0.23
+  },
+  {
+   "date": 1667568600,
+   "amount": 0.23
+  },
+  {
+   "date": 1659706200,
+   "amount": 0.23
+  },
+  {
+   "date": 1651843800,
+   "amount": 0.23
+  },
+  {
+   "date": 1643985000,
+   "amount": 0.22
+  },
+  {
+   "date": 1636119000,
+   "amount": 0.22
+  },
+  {
+   "date": 1628256600,
+   "amount": 0.22
+  },
+  {
+   "date": 1620394200,
+   "amount": 0.22
+  },
+  {
+   "date": 1612535400,
+   "amount": 0.205
+  },
+  {
+   "date": 1604673000,
+   "amount": 0.205
+  },
+  {
+   "date": 1596807000,
+   "amount": 0.205
+  },
+  {
+   "date": 1588944600,
+   "amount": 0.205
+  },
+  {
+   "date": 1581085800,
+   "amount": 0.1925
+  },
+  {
+   "date": 1573137000,
+   "amount": 0.1925
+  },
+  {
+   "date": 1565357400,
+   "amount": 0.1925
+  },
+  {
+   "date": 1557495000,
+   "amount": 0.1925
+  },
+  {
+   "date": 1549636200,
+   "amount": 0.1825
+  },
+  {
+   "date": 1541687400,
+   "amount": 0.1825
+  },
+  {
+   "date": 1533907800,
+   "amount": 0.1825
+  },
+  {
+   "date": 1526045400,
+   "amount": 0.1825
+  },
+  {
+   "date": 1518186600,
+   "amount": 0.1575
+  },
+  {
+   "date": 1510324200,
+   "amount": 0.1575
+  },
+  {
+   "date": 1502371800,
+   "amount": 0.1575
+  },
+  {
+   "date": 1494509400,
+   "amount": 0.1575
+  },
+  {
+   "date": 1486650600,
+   "amount": 0.1425
+  }
+ ],
+ "splits": [
+  {
+   "date": 1598880600,
+   "numerator": 4,
+   "denominator": 1,
+   "ratio": "4:1"
+  }
+ ],
+ "news": {
+  "query": "AAPL",
+  "items": [
+   {
+    "title": "Apple Just Closed at a Record High. The 700 Shares a 66-Year-Old Bought 10 Years Ago Are Now Worth $1 Million and Pay Him $252 a Month. Selling It All at Once Would Cost $183,000 in Federal Tax",
+    "publisher": "24/7 Wall St.",
+    "link": "https://finance.yahoo.com/markets/stocks/articles/apple-just-closed-record-high-042300719.html",
+    "time": 1795926180,
+    "relatedTickers": [
+     "AAPL"
+    ]
+   },
+   {
+    "title": "OpenAI Countersues Apple, Saying It Pushed Suppliers to Shun Its Jony Ive Devices. Here’s What’s at Stake",
+    "publisher": "TIKR",
+    "link": "https://finance.yahoo.com/markets/stocks/articles/openai-countersues-apple-saying-pushed-041240092.html",
+    "time": 1795925560,
+    "relatedTickers": [
+     "OPAI.PVT",
+     "AAPL",
+     "AVGO",
+     "QCOM"
+    ]
+   },
+   {
+    "title": "Apple (AAPL) Faces Trade Secret And Supplier Interference Countersuit",
+    "publisher": "Simply Wall St.",
+    "link": "https://finance.yahoo.com/technology/ai/articles/apple-aapl-faces-trade-secret-220807321.html",
+    "time": 1795903687,
+    "relatedTickers": [
+     "AAPL"
+    ]
+   },
+   {
+    "title": "The Big Long? Michael Burry Closes Nasdaq-100 Short, Says His Portfolio Is Now Almost Entirely Long",
+    "publisher": "24/7 Wall St.",
+    "link": "https://finance.yahoo.com/markets/stocks/articles/big-long-michael-burry-closes-155502144.html",
+    "time": 1795881302,
+    "relatedTickers": [
+     "AAPL",
+     "NVDA",
+     "PLTR",
+     "MELI",
+     "JD",
+     "FNMA",
+     "FMCC",
+     "JD"
+    ]
+   },
+   {
+    "title": "Apple, Amgen Lead 5 Dow Jones Stocks Near Buy Points",
+    "publisher": "Investor's Business Daily",
+    "link": "https://finance.yahoo.com/m/b0aceaba-ba67-31c1-ae38-35e1ddf65e44/apple%2C-amgen-lead-5-dow-jones.html",
+    "time": 1795870843,
+    "relatedTickers": [
+     "AAPL",
+     "AMGN",
+     "MCD",
+     "HD",
+     "TRV"
+    ]
+   },
+   {
+    "title": "OpenAI Countersues Apple, Accusing It of “Coercing and Threatening” Suppliers",
+    "publisher": "24/7 Wall St.",
+    "link": "https://finance.yahoo.com/markets/stocks/articles/openai-countersues-apple-accusing-coercing-125741956.html",
+    "time": 1795870661,
+    "relatedTickers": [
+     "AAPL"
+    ]
+   },
+   {
+    "title": "Apple’s COO Has Now Filed to Sell $39 Million of Stock in 3 Days",
+    "publisher": "24/7 Wall St.",
+    "link": "https://finance.yahoo.com/markets/stocks/articles/apple-coo-now-filed-sell-121837915.html",
+    "time": 1795868317,
+    "relatedTickers": [
+     "AAPL"
+    ]
+   },
+   {
+    "title": "Apple Is Beating the Rest of the \"Magnificent Seven\" in 2026. Can It Do It Again in 2027?",
+    "publisher": "Motley Fool",
+    "link": "https://finance.yahoo.com/markets/stocks/articles/apple-beating-rest-magnificent-seven-011910841.html",
+    "time": 1795828750,
+    "relatedTickers": [
+     "AAPL",
+     "NVDA"
+    ]
+   },
+   {
+    "title": "Vanguard's Growth ETF Has 3 Stocks Making Up More Than a Third of It. Only 1 Has Held Up in the Tech Sell-Off.",
+    "publisher": "Motley Fool",
+    "link": "https://finance.yahoo.com/markets/stocks/articles/vanguards-growth-etf-3-stocks-010902414.html",
+    "time": 1795828142,
+    "relatedTickers": [
+     "NVDA",
+     "MSFT",
+     "AAPL",
+     "^GSPC",
+     "^IXIC",
+     "VUG"
+    ]
+   },
+   {
+    "title": "OpenAI says a spy handed Apple secret plans for AI devices that could 'outcompete' the iPhone maker on its 'own turf'",
+    "publisher": "Moneywise",
+    "link": "https://finance.yahoo.com/technology/ai/articles/openai-says-spy-handed-apple-010000370.html",
+    "time": 1795827600,
+    "relatedTickers": [
+     "AAPL",
+     "OPAI.PVT"
+    ]
+   }
+  ]
+ },
+ "quarterEnds": [
+  "2025-09-30",
+  "2025-12-31",
+  "2026-03-31",
+  "2026-06-30",
+  "2026-09-30"
+ ],
+ "fiscalYearEnds": [
+  "2023-09-30",
+  "2024-09-30",
+  "2025-09-30",
+  "2026-09-30"
+ ],
+ "warnings": []
+}

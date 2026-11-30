@@ -2,9 +2,12 @@
 import fs from 'node:fs';
 import { getMetricDoc, sourceLinks, resolveInputs } from '../src/metric-docs.js';
 import { computeMetrics } from '../src/metrics.js';
+import { installFetchCookie } from './lib/session.mjs';
+// Every /api/stock route needs a signed-in session
+await installFetchCookie(process.env.BASE_URL || 'http://localhost:3000');
 
 const catalog = JSON.parse(fs.readFileSync(new URL('../data/metrics-catalog.json', import.meta.url), 'utf8'));
-const serverSrc = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+const serverSrc = ['../server.js', '../lib/api.js'].map((p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8')).join('\n');
 const tsTypes = new Set([...serverSrc.matchAll(/'([A-Z][A-Za-z]+)'/g)].map((m) => m[1]));
 let fail = 0;
 const ok = (c, m) => { if (!c) { console.log('FAIL', m); fail++; } };
@@ -20,7 +23,7 @@ for (const cat of catalog.categories) for (const def of cat.metrics) {
 }
 
 for (const sym of ['KBANK.BK', 'TSLA']) {
-  const full = await (await fetch(`http://localhost:3000/api/stock/${sym}/full`)).json();
+  const full = await (await fetch(`${process.env.BASE_URL || 'http://localhost:3000'}/api/stock/${sym}/full`)).json();
   const R = computeMetrics(full);
   const val = (key, label) => resolveInputs(full, getMetricDoc(key).inputs).find((x) => x.label === label)?.value;
   // recompute from the displayed inputs; must equal the metric value

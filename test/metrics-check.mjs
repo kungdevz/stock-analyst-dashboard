@@ -1,6 +1,9 @@
 // Fetch live /full data, run src/metrics.js, print every catalog metric and sanity-check it.
 import fs from 'node:fs';
 import { buildStockData } from '../src/metrics.js';
+import { installFetchCookie } from './lib/session.mjs';
+// Every /api/stock route needs a signed-in session
+await installFetchCookie(process.env.BASE_URL || 'http://localhost:3000');
 
 const catalog = JSON.parse(fs.readFileSync(new URL('../data/metrics-catalog.json', import.meta.url), 'utf8'));
 const syms = process.argv.slice(2).length ? process.argv.slice(2) : ['KBANK.BK', 'TSLA', 'AAPL', 'PTT.BK', 'CPALL.BK', 'MSFT'];
@@ -9,7 +12,7 @@ let fail = 0;
 const ok = (c, m) => { if (!c) { console.log('FAIL', m); fail++; } };
 
 for (const sym of syms) {
-  const r = await fetch(`http://localhost:3000/api/stock/${sym}/full`);
+  const r = await fetch(`${process.env.BASE_URL || 'http://localhost:3000'}/api/stock/${sym}/full`);
   if (!r.ok) { console.log('FAIL fetch', sym, r.status); fail++; continue; }
   const d = buildStockData(await r.json(), catalog);
   const total = catalog.categories.reduce((a, c) => a + c.metrics.length, 0);

@@ -1,0 +1,325 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "2.2 Move the Yahoo client, `buildFull`, sector, events and snapshot logic into `lib/api.js` (`createApi({ store, fetchImpl })`), returning `{ status, body }`; keep `validSymbol` and the 400/404/502 mapping there.": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021728126
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021741096
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021862339
+      }
+    ],
+    "2.3 Rewrite `server.js` as a thin Express wrapper using DynamoDB Local.": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021728289
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021865965
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021944239
+      }
+    ],
+    "2.4 Add `lambda/handler.js` (HTTP API v2 → `api[route]` → `{ statusCode, headers, body }`).": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021728488
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021948199
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021992605
+      }
+    ],
+    "2.5 Write `test/handler-check.mjs`: 200, 400, 404, unknown route, JSON + `no-store` headers, second call from DynamoDB Local; Yahoo replaced by fixtures (offline).": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021728617
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021996450
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796022074487
+      }
+    ],
+    "2.6 Make all existing tests read `BASE_URL` (default `http://localhost:3000`) and `CHROME_PATH`.": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021728733
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796022079456
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796022137090
+      }
+    ],
+    "2.7 Run every existing suite against local quick mode (Express + DynamoDB Local): e2e, metrics, docs, history, events, browser.": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021728860
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796022143114
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796022263051
+      }
+    ],
+    "3. SAM template and local AWS-shaped stack": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021728952
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796023247470
+      }
+    ],
+    "3.1 Write `template.yaml` (Stage + Architecture parameters, ApiFunction, log group 30 days, HttpApi, CacheTable with TTL, SnapshotsTable, SiteBucket + OAC, Distribution, tags, outputs).": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021729123
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796022276805
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796022357326
+      }
+    ],
+    "3.2 Write `samconfig.toml` with one `prod` profile (`ap-southeast-7`, `my-aws-account`), used only in Phase 2.": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021729237
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796022283160
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796022358138
+      }
+    ],
+    "3.3 Add the `web` (nginx) service and `nginx.conf` (`/api/` → `host.containers.internal:3001`); add `env.local.json` (local endpoint, dummy credentials, table names).": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021729401
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796022283427
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796022359264
+      }
+    ],
+    "3.4 Add `scripts/dev-aws.mjs` (starts the Podman machine, sets `DOCKER_HOST` to Podman's Docker-compatible endpoint, runs compose, `sam build`, `sam local start-api`) and npm scripts `dev` and `dev:aws`.": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021729530
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796022365686
+      }
+    ],
+    "3.5 `sam validate --lint` (offline) and `sam build`.": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021729682
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796022682886
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796022782389
+      }
+    ],
+    "3.6 Run `browser-check.mjs` with `BASE_URL=http://localhost:8080` for KBANK and TSLA, plus `e2e-check.mjs`.": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021729810
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796022782682
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796023038972
+      }
+    ],
+    "3.7 Confirm no AWS calls were made: run the stack with the AWS profile unset and network access to AWS endpoints not needed.": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021729924
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796023039584
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796023236251
+      }
+    ],
+    "5.1 Write `.github/workflows/ci.yml`: Node 22, `npm ci`, `events-check`, `store-check` (DynamoDB Local service container), `handler-check`, `sam validate --lint`; `permissions: contents: read`, no AWS credentials.": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021730024
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796023252944
+      },
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796023398180
+      }
+    ],
+    "5.2 Open a test pull request on `kungdevz/stock-analyst-dashboard` with a deliberately failing test to confirm CI fails, then fix it.": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021730126
+      },
+      {
+        "executionId": "0789ea2a-2659-4b9d-9c37-4406eb2b3c8c",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796023924746
+      }
+    ],
+    "6. Yahoo-from-AWS probe (first step): `infra/probe/`, deploy to ap-southeast-7, measure, record in `docs/aws-probe-result.md`, delete. Also confirm ap-southeast-7 is enabled for the account and whether Lambda arm64 is available there. _Req 7_": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021730227
+      }
+    ],
+    "7. First deploy of `prod` (after the change passes in local AWS mode): `sam deploy --config-env prod`, `scripts/upload-frontend.mjs`, timing checks, sector background scoring only if needed, smoke tests on the prod URL. _Req 8_": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021730342
+      }
+    ],
+    "8. GitHub OIDC role (`infra/github-oidc.yaml`, trusted for the `prod` environment only) and `deploy.yml` (tests on `main`, prod after approval). _Req 9_": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021730458
+      }
+    ],
+    "9. Budget alarm (`infra/account.yaml`, US$10/month unless changed, emails to kungdev.s@gmail.com) and `docs/deploy.md`. _Req 10_": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021730565
+      }
+    ],
+    "10. Local auth mode: `AUTH_MODE=local` provider (scrypt, 6-digit codes, 3-minute expiry, 5 attempts), Mailpit container, `/api/auth/*` and `/api/me` routes, Users and Sessions tables in DynamoDB Local, sign-in UI entry point. _Req 11.1–11.9_": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021730676
+      }
+    ],
+    "11. Cognito resources in `template.yaml`: user pool (Essentials, email sign-in, MFA required with EMAIL_OTP), confidential app client (PKCE, rotation, revocation), managed login domain, SES identity in ap-southeast-1 with sending policy, SSM SecureString for the client secret, KMS key for refresh tokens. _Req 11_": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021730785
+      }
+    ],
+    "12. SES production access request in ap-southeast-1, then end-to-end sign-up / OTP / forgot password / sign-out tests in `prod` with sign-in behind `AUTH_ENABLED` until they pass. _Req 11_": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796021730904
+      }
+    ],
+    "2. Shared route code and Lambda handler": [
+      {
+        "executionId": "8dc69c6e-ff35-43b3-bbfa-5c1102da67f7",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796022263162
+      }
+    ],
+    "5. GitHub CI tests (no AWS)": [
+      {
+        "executionId": "0789ea2a-2659-4b9d-9c37-4406eb2b3c8c",
+        "chatSessionId": "sess_7f9f647d-1401-4918-91cc-278d0fcce328",
+        "timestamp": 1796023925008
+      }
+    ]
+  }
+}
