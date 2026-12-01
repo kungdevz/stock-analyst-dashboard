@@ -19,6 +19,7 @@ app.disable('x-powered-by');
 const path = require('path');
 const file = (f) => (req, res) => res.sendFile(path.join(__dirname, f));
 app.get(['/', '/index.html'], file('index.html'));
+app.get('/glossary.html', file('glossary.html'));
 app.get('/styles.css', file('styles.css'));
 app.get('/data/metrics-catalog.json', file('data/metrics-catalog.json'));
 app.use('/src', express.static(path.join(__dirname, 'src'), { dotfiles: 'ignore', index: false }));

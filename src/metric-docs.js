@@ -62,8 +62,8 @@ const D = {
   returnOnAssets: { f: 'Net income ÷ total assets at fiscal year end × 100', inputs: ['A:NetIncome', 'A:TotalAssets'], src: ['IS', 'BS'] },
   returnOnInvestedCapital: { f: 'NOPAT ÷ invested capital × 100, where NOPAT = operating income × (1 − tax rate). Operating income falls back to EBIT, then pretax income + interest expense (banks). Tax rate = Yahoo "tax rate for calcs", else tax provision ÷ pretax income, else 21%', inputs: ['A:OperatingIncome', 'A:EBIT', 'A:PretaxIncome', 'A:InterestExpense', 'A:TaxRateForCalcs', 'A:InvestedCapital'], src: ['IS', 'BS'] },
   operatingROIC: { f: 'Operating income (or EBIT) ÷ invested capital × 100, before tax', inputs: ['A:OperatingIncome', 'A:EBIT', 'A:InvestedCapital'], src: ['IS', 'BS'] },
-  epsBasic: { f: 'Basic EPS from the income statement. Catalog thresholds are in USD, so the value is converted at the live FX rate before scoring', inputs: ['A:BasicEPS'], src: ['IS'] },
-  epsDiluted: { f: 'Diluted EPS from the income statement, converted to USD for scoring', inputs: ['A:DilutedEPS'], src: ['IS'] },
+  epsBasic: { f: 'Basic EPS from the income statement (shown for information, not scored)', inputs: ['A:BasicEPS'], src: ['IS'] },
+  epsDiluted: { f: 'Diluted EPS from the income statement (shown for information, not scored)', inputs: ['A:DilutedEPS'], src: ['IS'] },
   epsGrowthYoY: { f: '(Diluted EPS this FY − last FY) ÷ |last FY| × 100', inputs: ['A:DilutedEPS', 'A1:DilutedEPS'], src: ['IS'] },
   netIncomeGrowthYoY: { f: '(Net income this FY − last FY) ÷ |last FY| × 100', inputs: ['A:NetIncome', 'A1:NetIncome'], src: ['IS'] },
   revenueGrowthYoY: { f: '(Revenue this FY − last FY) ÷ |last FY| × 100', inputs: ['A:TotalRevenue', 'A1:TotalRevenue'], src: ['IS'] },
@@ -80,20 +80,20 @@ const D = {
   qualityOfEarnings: { f: 'Operating cash flow ÷ net income (ratio; above 1 means profits are backed by cash)', inputs: ['A:OperatingCashFlow', 'A:NetIncome'], src: ['CF', 'IS'] },
 
   // ---------------- Cash Flow
-  operatingCashFlow: { f: 'Net cash from operating activities (latest FY). Catalog thresholds are USD amounts, so it is converted at the live FX rate before scoring', inputs: ['A:OperatingCashFlow'], src: ['CF'] },
-  investingCashFlow: { f: 'Net cash from investing activities (negative = spending), scored in USD', inputs: ['A:InvestingCashFlow'], src: ['CF'] },
-  financingCashFlow: { f: 'Net cash from financing activities, scored in USD', inputs: ['A:FinancingCashFlow'], src: ['CF'] },
-  freeCashFlow: { f: 'Operating cash flow + capital expenditure (capex is negative), scored in USD', inputs: ['A:FreeCashFlow', 'A:OperatingCashFlow', 'A:CapitalExpenditure'], src: ['CF'] },
+  operatingCashFlow: { f: 'Net cash from operating activities (latest FY)', inputs: ['A:OperatingCashFlow'], src: ['CF'] },
+  investingCashFlow: { f: 'Net cash from investing activities (negative = spending)', inputs: ['A:InvestingCashFlow'], src: ['CF'] },
+  financingCashFlow: { f: 'Net cash from financing activities', inputs: ['A:FinancingCashFlow'], src: ['CF'] },
+  freeCashFlow: { f: 'Operating cash flow + capital expenditure (capex is negative)', inputs: ['A:FreeCashFlow', 'A:OperatingCashFlow', 'A:CapitalExpenditure'], src: ['CF'] },
   fcfMargin: { f: 'Free cash flow ÷ total revenue × 100', inputs: ['A:FreeCashFlow', 'A:TotalRevenue'], src: ['CF', 'IS'] },
   ocfGrowthYoY: { f: '(Operating cash flow this FY − last FY) ÷ |last FY| × 100', inputs: ['A:OperatingCashFlow', 'A1:OperatingCashFlow'], src: ['CF'] },
   fcfGrowthYoY: { f: '(Free cash flow this FY − last FY) ÷ |last FY| × 100', inputs: ['A:FreeCashFlow', 'A1:FreeCashFlow'], src: ['CF'] },
-  capex: { f: '|Capital expenditure|, scored in USD (lower is better in the catalog)', inputs: ['A:CapitalExpenditure'], src: ['CF'] },
+  capex: { f: '|Capital expenditure|', inputs: ['A:CapitalExpenditure'], src: ['CF'] },
   capexRevenueRatio: { f: '|Capital expenditure| ÷ total revenue × 100', inputs: ['A:CapitalExpenditure', 'A:TotalRevenue'], src: ['CF', 'IS'] },
   capexOcfRatio: { f: '|Capital expenditure| ÷ operating cash flow × 100 (needs positive OCF)', inputs: ['A:CapitalExpenditure', 'A:OperatingCashFlow'], src: ['CF'] },
-  debtRepayment: { f: '|Repayment of debt| (0 if none reported), scored in USD', inputs: ['A:RepaymentOfDebt'], src: ['CF'] },
-  dividendsPaid: { f: '|Cash dividends paid| (0 if the company pays none), scored in USD', inputs: ['A:CashDividendsPaid'], src: ['CF'] },
-  stockIssuanceRepurchase: { f: 'Issuance of capital stock + repurchase of capital stock (repurchases are negative, so negative = net buyback), scored in USD', inputs: ['A:IssuanceOfCapitalStock', 'A:RepurchaseOfCapitalStock'], src: ['CF'] },
-  netChangeInCash: { f: 'Net increase/(decrease) in cash for the fiscal year, scored in USD', inputs: ['A:ChangesInCash'], src: ['CF'] },
+  debtRepayment: { f: '|Repayment of debt| (0 if none reported)', inputs: ['A:RepaymentOfDebt'], src: ['CF'] },
+  dividendsPaid: { f: '|Cash dividends paid| (0 if the company pays none)', inputs: ['A:CashDividendsPaid'], src: ['CF'] },
+  stockIssuanceRepurchase: { f: 'Issuance of capital stock + repurchase of capital stock (repurchases are negative, so negative = net buyback)', inputs: ['A:IssuanceOfCapitalStock', 'A:RepurchaseOfCapitalStock'], src: ['CF'] },
+  netChangeInCash: { f: 'Net increase/(decrease) in cash for the fiscal year', inputs: ['A:ChangesInCash'], src: ['CF'] },
   ocfCoverage: { f: 'Operating cash flow ÷ total debt', inputs: ['A:OperatingCashFlow', 'A:TotalDebt'], src: ['CF', 'BS'] },
   fcfCoverage: { f: 'Free cash flow ÷ total debt', inputs: ['A:FreeCashFlow', 'A:TotalDebt'], src: ['CF', 'BS'] },
   cashConversionCycle: { f: 'DIO + DSO − DPO (days)', inputs: ['A:Inventory', 'A:AccountsReceivable', 'A:AccountsPayable', 'A:CostOfRevenue', 'A:TotalRevenue'], src: ['BS', 'IS'] },
@@ -152,6 +152,20 @@ const D = {
 export function getMetricDoc(key) {
   return D[key] || { f: 'See src/metrics.js', src: [] };
 }
+
+// Human-readable input list for the glossary: "Basic EPS (latest fiscal year)", ...
+const WHEN = { A: 'latest fiscal year', A1: 'prior fiscal year', Q: 'latest quarter', Q1: 'prior quarter', S: 'Yahoo key statistics' };
+export function describeInputs(inputs) {
+  return (inputs || []).map((spec) => {
+    const [kind, field] = spec.split(':');
+    return `${LABELS[field] || field} (${WHEN[kind] || kind})`;
+  });
+}
+export const SOURCE_NAMES = {
+  P: 'Yahoo daily price history (5 years)', IDX: 'market index price history (^GSPC for US, TDEX.BK for SET)',
+  IS: 'Yahoo income statement (4 fiscal years, 5 quarters)', BS: 'Yahoo balance sheet', CF: 'Yahoo cash flow statement',
+  KS: 'Yahoo key statistics', AN: 'Yahoo analyst estimates', PEERS: 'Yahoo screener (largest companies in the sector)'
+};
 
 // ---- source pages a person can open to check the numbers
 export function sourceLinks(symbol, srcKeys, indexSymbol) {

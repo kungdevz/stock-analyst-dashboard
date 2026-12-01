@@ -131,6 +131,30 @@ function rsi(closes, n = 14) {
   return l === 0 ? 100 : 100 - 100 / (1 + g / l);
 }
 
+// ---------------------------------------------------------------- TTM
+
+// True when each ISO date is the next fiscal quarter after the previous one (about 3 months apart).
+export function isConsecutive(dates) {
+  if (!Array.isArray(dates) || dates.length < 2) return Array.isArray(dates) && dates.length === 1;
+  for (let i = 1; i < dates.length; i++) {
+    const days = (Date.parse(dates[i]) - Date.parse(dates[i - 1])) / 86400000;
+    if (!(days >= 75 && days <= 110)) return false;
+  }
+  return true;
+}
+
+// Flow item: sum of the last 4 consecutive quarters; otherwise the latest fiscal year ("FY, not TTM").
+export function ttm(ts, name) {
+  const qs = (ts?.[name]?.quarterly || []).filter((x) => num(x.value) != null).slice(-4);
+  if (qs.length === 4 && isConsecutive(qs.map((x) => x.date))) {
+    return { value: qs.reduce((a, x) => a + x.value, 0), label: `TTM ${qs[0].date}..${qs[3].date}`, fellBackToFY: false };
+  }
+  const fyRow = (ts?.[name]?.annual || []).filter((x) => num(x.value) != null).at(-1);
+  return fyRow
+    ? { value: fyRow.value, label: 'FY, not TTM', fellBackToFY: true }
+    : { value: null, label: '', fellBackToFY: false };
+}
+
 // ---------------------------------------------------------------- metrics
 
 // Point-in-time views of the data (used for the Health Checks history chart)
@@ -272,6 +296,22 @@ export function computeMetrics(full, opts = {}) {
   const nopat = (k = 0) => (oi(k) != null ? oi(k) * (1 - (taxRate(k) ?? 0.21)) : null);
   const debt = fy('TotalDebt');
 
+  // TTM flow items (last 4 consecutive quarters, else latest fiscal year). Balance-sheet items use q(...) ?? fy(...).
+  const T = {
+    rev: ttm(ts, 'TotalRevenue'),
+    ni: ttm(ts, 'NetIncome').value != null ? ttm(ts, 'NetIncome') : ttm(ts, 'NetIncomeCommonStockholders'),
+    eps: ttm(ts, 'DilutedEPS'),
+    ebitda: ttm(ts, 'EBITDA'),
+    oi: ttm(ts, 'OperatingIncome'),
+    ocf: ttm(ts, 'OperatingCashFlow'),
+    fcf: ttm(ts, 'FreeCashFlow'),
+    divPaid: ttm(ts, 'CashDividendsPaid')
+  };
+  if (T.fcf.value == null) {
+    const cx = ttm(ts, 'CapitalExpenditure');
+    if (T.ocf.value != null && cx.value != null) T.fcf = { value: T.ocf.value + cx.value, label: T.ocf.label, fellBackToFY: T.ocf.fellBackToFY };
+  }
+
   // oldest-first values across available fiscal years
   const overYears = (fn) => fyDates.map((_, i) => fn(fyDates.length - 1 - i));
   const nYears = fyDates.length;
@@ -297,17 +337,18 @@ export function computeMetrics(full, opts = {}) {
   // ---- profitability
   put('grossMargin', div(fy('GrossProfit'), rev()) != null ? div(fy('GrossProfit'), rev()) * 100 : fdPct('grossMargins'),
     F.pct, fy('GrossProfit') != null ? FY : 'TTM', { reason: 'Not reported (e.g. banks have no cost of goods)' });
-  put('operatingMargin', fy('OperatingIncome') != null && rev() ? (fy('OperatingIncome') / rev()) * 100 : fdPct('operatingMargins'),
-    F.pct, fy('OperatingIncome') != null ? FY : 'TTM');
-  put('netProfitMargin', ni() != null && rev() ? (ni() / rev()) * 100 : fdPct('profitMargins'), F.pct, ni() != null ? FY : 'TTM');
-  put('ebitdaMargin', fy('EBITDA') != null && rev() ? (fy('EBITDA') / rev()) * 100 : fdPct('ebitdaMargins'),
-    F.pct, fy('EBITDA') != null ? FY : 'TTM', { reason: 'EBITDA not reported (e.g. banks)' });
+  put('operatingMargin', T.oi.value != null && T.rev.value ? (T.oi.value / T.rev.value) * 100 : fdPct('operatingMargins'),
+    F.pct, T.oi.value != null ? T.oi.label : 'TTM');
+  put('netProfitMargin', T.ni.value != null && T.rev.value ? (T.ni.value / T.rev.value) * 100 : fdPct('profitMargins'),
+    F.pct, T.ni.value != null ? T.ni.label : 'TTM');
+  put('ebitdaMargin', T.ebitda.value != null && T.rev.value ? (T.ebitda.value / T.rev.value) * 100 : fdPct('ebitdaMargins'),
+    F.pct, T.ebitda.value != null ? T.ebitda.label : 'TTM', { reason: 'EBITDA not reported (e.g. banks)' });
   put('returnOnEquity', ni() != null && equity() ? (ni() / equity()) * 100 : fdPct('returnOnEquity'), F.pct, ni() != null ? FY : 'TTM');
   put('returnOnAssets', ni() != null && fy('TotalAssets') ? (ni() / fy('TotalAssets')) * 100 : fdPct('returnOnAssets'), F.pct, ni() != null ? FY : 'TTM');
   put('returnOnInvestedCapital', div(nopat(), fy('InvestedCapital')) != null ? div(nopat(), fy('InvestedCapital')) * 100 : null,
     F.pct, `${FY}, NOPAT at ${round1((taxRate() ?? 0.21) * 100)}% tax`);
   put('operatingROIC', div(oi(), fy('InvestedCapital')) != null ? div(oi(), fy('InvestedCapital')) * 100 : null, F.pct, FY);
-  const epsNote = finCur !== 'USD' ? `${FY}; scored in USD @ ${fxFin ?? '?'}` : FY;
+  const epsNote = FY; // info only: not scored
   put('epsBasic', fy('BasicEPS'), F.price(finCur), epsNote, { scoreValue: usd(fy('BasicEPS')) });
   put('epsDiluted', fy('DilutedEPS'), F.price(finCur), epsNote, { scoreValue: usd(fy('DilutedEPS')) });
   put('epsGrowthYoY', pct(fy('DilutedEPS'), fy('DilutedEPS', 1)), F.chg, YOY);
@@ -332,13 +373,13 @@ export function computeMetrics(full, opts = {}) {
     : (divPaidFY ?? 0) > 0;
   const payoutPct = payoutLive != null ? payoutLive * 100 : (divPaidFY != null && ni() > 0 ? (divPaidFY / ni()) * 100 : null);
   put('dividendPayoutRatio', paysDividend ? payoutPct : null, F.pct, payoutLive != null ? 'TTM' : `${FY}, dividends / net income`, { reason: 'Company pays no dividend' });
-  put('freeCashFlowMargin', div(fcf(), rev()) != null ? div(fcf(), rev()) * 100 : null, F.pct, FY);
-  put('operatingCashFlowMargin', div(ocf(), rev()) != null ? div(ocf(), rev()) * 100 : null, F.pct, FY);
+  put('freeCashFlowMargin', div(T.fcf.value, T.rev.value) != null ? div(T.fcf.value, T.rev.value) * 100 : null, F.pct, T.fcf.label || FY);
+  put('operatingCashFlowMargin', div(T.ocf.value, T.rev.value) != null ? div(T.ocf.value, T.rev.value) * 100 : null, F.pct, T.ocf.label || FY);
   put('qualityOfEarnings', div(ocf(), ni()), F.x, `${FY}, OCF / net income`);
 
   // ---- cash flow (money thresholds in the catalog are USD; scored after FX conversion)
   const M = F.money(finCur);
-  const fxNote = finCur !== 'USD' ? `${FY}; scored in USD @ ${fxFin ?? '?'}` : FY;
+  const fxNote = FY; // dollar amounts are info only: not scored
   put('operatingCashFlow', ocf(), M, fxNote, { scoreValue: usd(ocf()) });
   put('investingCashFlow', fy('InvestingCashFlow'), M, fxNote, { scoreValue: usd(fy('InvestingCashFlow')) });
   put('financingCashFlow', fy('FinancingCashFlow'), M, fxNote, { scoreValue: usd(fy('FinancingCashFlow')) });
@@ -469,25 +510,80 @@ export function gradeFromScore(s) {
   return { grade, rating };
 }
 
-export function buildStockData(full, catalog) {
+// ---------------------------------------------------------------- peer scoring
+// A metric is scored against peers when at least MIN_PEERS of them have a value for it.
+// The company's place among the peers sets one of five equal bands:
+//   better than 0–20% of peers = 1 Poor, 20–40% = 2 Weak, 40–60% = 3 Fair, 60–80% = 4 Good, 80–100% = 5 Great.
+// Ties count as half better. Direction (higher or lower is better) comes from the catalog thresholds.
+export const MIN_PEERS = 5;
+
+export const inHealthScore = (def) => def.inHealthScore !== false;
+
+export function higherIsBetter(def) {
+  const p = pointsFor(def);
+  return p ? p[4] >= p[0] : true;
+}
+
+export function peerBand(value, peerValues, higherBetter = true) {
+  const vals = (peerValues || []).filter(Number.isFinite);
+  if (value == null || !Number.isFinite(value) || vals.length < MIN_PEERS) return null;
+  let better = 0;
+  for (const p of vals) {
+    if (p === value) better += 0.5;
+    else if (higherBetter ? value > p : value < p) better += 1;
+  }
+  const share = better / vals.length;
+  return { score: Math.min(5, Math.floor(share * 5) + 1), better, of: vals.length, share };
+}
+
+// The value each metric is scored on (scoreValue where a metric scores a derived number)
+export function metricScoreValues(full) {
   const results = computeMetrics(full);
+  const out = {};
+  for (const [k, r] of Object.entries(results)) {
+    if (r.value == null) continue;
+    const sv = r.scoreValue !== undefined ? r.scoreValue : r.value;
+    if (Number.isFinite(sv)) out[k] = sv;
+  }
+  return out;
+}
+
+// opts.peers = { values: { metricKey: [peer score values] }, group: { type, name, count } }
+// Without peers (or with too few for a metric) the catalog thresholds are used: method 'fixed'.
+export function buildStockData(full, catalog, opts = {}) {
+  const results = computeMetrics(full);
+  const peerValues = opts.peers?.values || null;
   const categories = catalog.categories.map((cat) => {
     const metrics = cat.metrics.map((def) => {
       const r = results[def.key] || { value: null, display: 'N/A', period: 'Not calculated' };
       const sv = r.scoreValue !== undefined ? r.scoreValue : r.value;
-      const score = r.value == null ? null : round1(scoreAgainst(sv, pointsFor(def)));
+      let score = null, method = null, peer = null;
+      if (!inHealthScore(def)) {
+        method = 'info';
+      } else if (r.value != null) {
+        peer = peerValues ? peerBand(sv, peerValues[def.key], higherIsBetter(def)) : null;
+        if (peer) { score = peer.score; method = 'peer'; }
+        else { score = round1(scoreAgainst(sv, pointsFor(def))); method = score == null ? null : 'fixed'; }
+      }
       return {
         key: def.key, name: def.name, tooltip: def.tooltip || '', unit: def.unit,
-        value: r.value, display: r.display, period: r.period, score, rating: ratingFromScore(score)
+        value: r.value, display: r.display, period: r.period, score,
+        rating: method === 'info' ? 'Info' : ratingFromScore(score), method, peer
       };
     });
     const scored = metrics.filter((m) => m.score != null);
     return {
       id: cat.id, category: cat.name, description: cat.description,
       categoryScore: round1(avg(scored.map((m) => m.score))),
-      available: scored.length, total: metrics.length, metrics
+      available: scored.length, total: metrics.filter((m) => m.method !== 'info').length, metrics
     };
   });
+  const all = categories.flatMap((c) => c.metrics);
+  const methods = {
+    peer: all.filter((m) => m.method === 'peer').length,
+    fixed: all.filter((m) => m.method === 'fixed').length,
+    info: all.filter((m) => m.method === 'info').length
+  };
 
   const overall = round1(avg(categories.map((c) => c.categoryScore)));
   const meta = full.chart?.meta || {};
@@ -527,6 +623,8 @@ export function buildStockData(full, catalog) {
     },
     overallHealth: { score: overall, ...gradeFromScore(overall) },
     categories,
+    methods,
+    peerGroup: peerValues ? (opts.peers.group || null) : null,
     coverage: {
       available: categories.reduce((a, c) => a + c.available, 0),
       total: categories.reduce((a, c) => a + c.total, 0)
@@ -539,7 +637,8 @@ export function buildStockData(full, catalog) {
 
 function categoryScores(results, catalog) {
   return catalog.categories.map((cat) => {
-    const scores = cat.metrics.map((def) => {
+    // History always uses the fixed rules: past values of the peers are not available.
+    const scores = cat.metrics.filter(inHealthScore).map((def) => {
       const r = results[def.key];
       if (!r || r.value == null) return null;
       // rounded exactly like buildStockData so today's point matches the cards
@@ -547,7 +646,7 @@ function categoryScores(results, catalog) {
     });
     const valid = scores.filter((x) => x != null);
     // a category needs at least a quarter of its metrics to be plotted
-    return { category: cat.name, score: valid.length >= Math.ceil(cat.metrics.length / 4) ? round1(avg(valid)) : null };
+    return { category: cat.name, score: valid.length >= Math.ceil(scores.length / 4) ? round1(avg(valid)) : null };
   });
 }
 

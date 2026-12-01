@@ -69,9 +69,9 @@ Each task ends with a demo and tests.
 ## Phase 2: AWS deployment (deferred until the owner approves)
 
 - [x] 6. Yahoo-from-AWS probe (run 2026-11-30, all resources deleted): Yahoo works from Lambda in ap-southeast-7, 75/75 requests 200, no blocking; `sector` 1.2–2.4 s, so no `SectorWorker`; arm64 available; region enabled. Fixed `src/package.json` (`"type": "module"`, needed by Node 22 on Lambda) and `MemorySize: 512` (account limit). Account allows 10 concurrent executions. Details: `docs/aws-probe-result.md`. _Req 7_
-- [~] 7. First deploy of `prod` (after the local suites and `npm run check:template` pass): `sam deploy --config-env prod`, `scripts/upload-frontend.mjs`, timing checks, sector background scoring only if needed, smoke tests on the prod URL. _Req 8_
-- [~] 8. GitHub OIDC role (`infra/github-oidc.yaml`, trusted for the `prod` environment only) and `deploy.yml` (tests on `main`, prod after approval). _Req 9_
-- [~] 9. Budget alarm (`infra/account.yaml`, US$10/month unless changed, emails to kungdev.s@gmail.com) and `docs/deploy.md`. _Req 10_
+- [ ] 7. First deploy of `prod` (after the local suites and `npm run check:template` pass): `sam deploy --config-env prod`, `scripts/upload-frontend.mjs`, timing checks, sector background scoring only if needed, smoke tests on the prod URL. _Req 8_
+- [ ] 8. GitHub OIDC role (`infra/github-oidc.yaml`, trusted for the `prod` environment only) and `deploy.yml` (tests on `main`, prod after approval). _Req 9_
+- [ ] 9. Budget alarm (`infra/account.yaml`, US$10/month unless changed, emails to kungdev.s@gmail.com) and `docs/deploy.md`. _Req 10_
 
 ---
 
@@ -98,12 +98,13 @@ Local only, like Phase 1. Tasks 10–14 run against the AWS Emulator in Podman (
   - [x] 12.6 `server.js` serves only the frontend files (it used to serve the whole project folder, including `env.auth.local.json`); `cors()` removed (same-origin only).
   - Result: `auth-check` 80/80 (no session -> 401 on every route; invite; temporary password -> new password -> OTP; wrong step -> 409; wrong OTP, CSRF Origin, cookie flags; session stored under a SHA-256 of the cookie; refresh token KMS-encrypted; expired access token refreshed; profile validation; change password; sign-out; sign-out everywhere; forgot/reset; non-admin 403; disable ends sessions at once; enable; delete; admin cannot disable or delete self; no emails, codes, passwords or cookies in the server log). `handler-check` 29/29 with a stub sign-in module, including fail-closed 503 when sign-in is not configured. `check:template` 27/27, `sam validate --lint` OK.
   - _Requirements: 11.1–11.8, 11.10_
-- [ ] 13. Sign-in pages
-  - [ ] 13.1 `src/auth.js` views (sign in, OTP, new password on first sign-in, forgot, reset), header sign-out buttons, 401 handling.
-  - [ ] 13.2 Watchlist star button and list; Users page for admins.
-  - [ ] 13.3 `test/auth-ui-check.mjs` (puppeteer, full flow in Chrome).
+- [x] 13. Sign-in pages
+  - [x] 13.1 `src/auth.js` views (sign in, OTP, new password on first sign-in, forgot, reset), header sign-out buttons, 401 handling.
+  - [x] 13.2 Watchlist star button and list; Users page for admins; Account panel (display name, change password, sign out everywhere).
+  - [x] 13.3 `test/auth-ui-check.mjs` (puppeteer, full flow in Chrome; `SHOTS=1` saves screenshots).
+  - Result: `auth-ui-check` 46/46 in Chrome (about 20 s): sign-in screen only when signed out; wrong password, mismatched and weak new password, wrong code; first sign-in; HttpOnly cookie not readable by the page; watchlist star, list, reload, click to load; display name (< > refused); Users page invite, resend, disable (user sent to sign-in), delete; invited user has no Users button; session ended on the server sends the page to sign-in; forgot/reset; sign out; sign out everywhere; no page errors. `browser-check` still passes.
   - _Requirements: 11.1–11.6_
 - [x] 14. Existing suites signed in (done with task 12, so nothing stayed broken)
   - [x] 14.1 `test/lib/session.mjs`: one reusable test user (suite-user@example.com), password and session cookie cached in gitignored `env.test-user.local.json`; signs in again only when needed. e2e, docs, metrics, history, self-calc-audit (fetch) and browser (puppeteer cookie) use it. All 9 suites pass; `check:template` passes.
   - _Requirements: 6, 11.7_
-- [~] 15. Prod (after Phase 2 is approved): Cognito (invite only, no Lambda trigger), SES identity in ap-southeast-1 with sending policy, `scripts/bootstrap-admin.mjs` for kungdev.s@gmail.com, SSM SecureString, KMS key and IAM permissions in `template.yaml`; Lambda env `COGNITO_*`, `SESSION_KMS_KEY_ID` and **`SITE_ORIGIN`** (CloudFront does not forward the Host header, so without it every POST/PUT/DELETE is refused by the CSRF check); SES production access; re-check `MFA_SETUP` behaviour and OTP length on real Cognito. _Req 11_
+- [ ] 15. Prod (after Phase 2 is approved): Cognito (invite only, no Lambda trigger), SES identity in ap-southeast-1 with sending policy, `scripts/bootstrap-admin.mjs` for kungdev.s@gmail.com, SSM SecureString, KMS key and IAM permissions in `template.yaml`; Lambda env `COGNITO_*`, `SESSION_KMS_KEY_ID` and **`SITE_ORIGIN`** (CloudFront does not forward the Host header, so without it every POST/PUT/DELETE is refused by the CSRF check); SES production access; re-check `MFA_SETUP` behaviour and OTP length on real Cognito. _Req 11_

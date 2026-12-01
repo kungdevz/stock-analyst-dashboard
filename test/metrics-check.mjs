@@ -15,7 +15,8 @@ for (const sym of syms) {
   const r = await fetch(`${process.env.BASE_URL || 'http://localhost:3000'}/api/stock/${sym}/full`);
   if (!r.ok) { console.log('FAIL fetch', sym, r.status); fail++; continue; }
   const d = buildStockData(await r.json(), catalog);
-  const total = catalog.categories.reduce((a, c) => a + c.metrics.length, 0);
+  // info-only metrics (inHealthScore: false) are shown but not counted
+  const total = catalog.categories.reduce((a, c) => a + c.metrics.filter((m) => m.inHealthScore !== false).length, 0);
   console.log(`\n===== ${d.symbol} ${d.name} | ${d.price.current} ${d.currency} | Health ${d.overallHealth.score} ${d.overallHealth.grade} ${d.overallHealth.rating} | coverage ${d.coverage.available}/${d.coverage.total} | warnings ${JSON.stringify(d.warnings)}`);
   ok(d.coverage.total === total, `${sym} all ${total} catalog metrics present`);
   ok(d.overallHealth.score != null, `${sym} has health score`);
@@ -26,6 +27,7 @@ for (const sym of syms) {
       ok(!/NaN|undefined|Infinity/.test(m.display + m.period), `${sym} ${m.key} bad text: ${m.display} | ${m.period}`);
       ok(m.score == null || (m.score >= 0 && m.score <= 5), `${sym} ${m.key} score out of range ${m.score}`);
       ok((m.value == null) === (m.display === 'N/A'), `${sym} ${m.key} value/display mismatch`);
+      ok(m.method === 'info' ? m.score == null : (m.method === null || m.method === 'fixed'), `${sym} ${m.key} without peers the method is fixed or info (${m.method})`);
     }
   }
 }

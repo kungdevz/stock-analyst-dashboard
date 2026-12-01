@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Glossary · Stock Analyst Dashboard</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="glossary-page">
+  <header class="dashboard-header">
+    <div class="header-content">
+      <a href="./" class="btn-secondary">← Dashboard</a>
+      <h1 class="glossary-title">Glossary: where every number and rule comes from</h1>
+    </div>
+  </header>
+  <main class="glossary-main">
+    <nav class="glossary-toc" aria-label="Contents">
+      <a href="#data">Data sources</a>
+      <a href="#scoring">How scores work</a>
+      <a href="#thresholds">About the thresholds</a>
+      <span id="toc-categories"></span>
+    </nav>
+
+    <section id="data" class="glossary-section">
+      <h2>Data sources</h2>
+      <p>Every value comes from Yahoo Finance, fetched by the server (<code>lib/api.js</code>) and calculated by the same code in the browser and on the server (<code>src/metrics.js</code>). Nothing is typed in by hand. Each metric's detail on the dashboard has links to the Yahoo page (and SET page for Thai stocks) where you can check the raw numbers.</p>
+      <table class="glossary-table">
+        <thead><tr><th>Data</th><th>Yahoo source</th><th>Used for</th></tr></thead>
+        <tbody>
+          <tr><td>Daily prices, 5 years</td><td>chart API (<code>/v8/finance/chart</code>)</td><td>Price Momentum, market cap history, all history points</td></tr>
+          <tr><td>Market index</td><td>chart API: <code>^GSPC</code> (S&amp;P 500) for US stocks, <code>TDEX.BK</code> (SET50 index fund) for SET stocks, because Yahoo has no daily history for <code>^SET.BK</code></td><td>Relative strength</td></tr>
+          <tr><td>Income statement, balance sheet, cash flow: 4 fiscal years and 5 quarters</td><td>fundamentals timeseries API</td><td>Profitability, Cash Flow, Growth, valuation inputs</td></tr>
+          <tr><td>Key statistics, company profile, analyst data</td><td>quoteSummary API</td><td>P/E, P/B, EV, dividend yield, sector and industry, analyst target</td></tr>
+          <tr><td>Peer lists</td><td>screener API: largest companies by market cap with the same industry (or sector) and region</td><td>Peer scores, Peer Rank, relative P/E</td></tr>
+          <tr><td>Exchange rates</td><td>chart API (<code>THBUSD=X</code> etc.)</td><td>Showing dollar amounts in USD</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="scoring" class="glossary-section">
+      <h2>How scores work</h2>
+      <ol>
+        <li><b>Peer group.</b> The largest companies (up to 12, by market cap) in the same <b>industry</b> and region (SET or US). If the industry has fewer than 5 other companies, the <b>sector</b> is used instead. Stocks outside SET and the US have no peer group.</li>
+        <li><b>Peer score</b> <span class="m-method peer">peer</span>. For each metric, count how many peers the company beats (a tie counts as half). Better than 0–20% of peers = <b>1 Poor</b>, 20–40% = <b>2 Weak</b>, 40–60% = <b>3 Fair</b>, 60–80% = <b>4 Good</b>, 80–100% = <b>5 Great</b>. Whether higher or lower is better comes from the direction of the metric's fixed thresholds. Used when at least 5 peers have a value for that metric.</li>
+        <li><b>Fixed rule</b> <span class="m-method fixed">fixed rule</span>. When fewer than 5 peers have a value, or the stock has no peer group, the value is compared with the five thresholds listed below: the Poor threshold scores 1, Weak 2, Fair 3, Good 4, Great 5, straight-line in between; past Great stays 5, past Poor fades to 0. The dashboard shows fixed-rule scores first and switches to peer scores when the peers have loaded (about 1–2 seconds).</li>
+        <li><b>Info</b> <span class="m-method info">info</span>. Shown but not scored: short-term trading signals and dollar amounts that grow with company size (each one's reason is in the table).</li>
+        <li><b>Category score</b> = average of the category's scored metrics. Metrics without data are skipped, not counted as 0.</li>
+        <li><b>Health score</b> = average of the 5 category scores. Grade: A ≥ 4.5 · A- ≥ 4.0 · B+ ≥ 3.5 · B ≥ 3.0 · C+ ≥ 2.5 · C ≥ 2.0 · D ≥ 1.5 · F. These grade steps are dashboard choices.</li>
+        <li><b>History chart</b> (Health tab) always uses the fixed rules: it re-scores the stock at each month end from its own past data, and past values of the peers are not available.</li>
+        <li><b>Saved daily snapshots</b> made before peer scoring started are marked <code>"method": "old"</code>; new ones are marked <code>"peer"</code>. The two are not directly comparable.</li>
+      </ol>
+    </section>
+
+    <section id="thresholds" class="glossary-section">
+      <h2>About the thresholds</h2>
+      <p>There is no published standard that defines Poor-to-Great steps for these metrics. Where a step follows a well-known rule (for example Benjamin Graham's P/E of 15, or Peter Lynch's PEG of 1), the source is named in the table. Every other number is a <b>dashboard choice with no external source</b>. Peer scoring uses only the direction of these thresholds, not the numbers, so for most stocks the numbers matter only as a fallback.</p>
+      <p>Normal values differ a lot between industries (a bank always has high debt-to-equity), which is why scores are made against industry peers first.</p>
+    </section>
+
+    <div id="glossary-categories"><p class="panel-muted">Loading the metric catalog…</p></div>
+  </main>
+  <script type="module" src="src/glossary.js"></script>
+</body>
+</html>

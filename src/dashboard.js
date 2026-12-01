@@ -1,7 +1,7 @@
 // Stock Analyst Dashboard - main application script.
 // Data: GET /api/stock/:symbol/full (server.js proxies Yahoo Finance).
 // Metrics: every entry in data/metrics-catalog.json, computed in ./metrics.js.
-import { buildStockData, buildHistory, fmtMoney, pointsFor } from './metrics.js';
+import { buildStockData, buildHistory, fmtMoney, pointsFor, higherIsBetter } from './metrics.js';
 import { getMetricDoc, sourceLinks, resolveInputs } from './metric-docs.js';
 import { buildProfile, buildUpcoming, buildRecent } from './events.js';
 
@@ -153,6 +153,7 @@ class StockDashboard {
       this.full = full;
       const data = buildStockData(full, catalog);
       this.currentStockData = data;
+      this.peersPending = true;   // fixed-rule scores first; loadSector re-scores against peers
       this.render(data);
       document.dispatchEvent(new CustomEvent('stock:loaded', { detail: { symbol: data.symbol } }));  // watchlist star (src/auth.js)
       this.renderHistory(buildHistory(full, catalog), data);
@@ -177,7 +178,7 @@ class StockDashboard {
     this.renderTopBottom(data);
     this.$('all-metrics-content').innerHTML = this.scoringLegend(data) + this.categoryTables(data.categories);
     this.$('metrics-coverage').textContent =
-      `${data.coverage.available} of ${data.coverage.total} metrics available for ${data.symbol}`;
+      `${data.coverage.available} of ${data.coverage.total} metrics scored for ${data.symbol} · ${this.methodSummary(data)}`;
     for (const [tab, ids] of Object.entries(TAB_CATEGORIES)) {
       this.$(`${tab}-content`).innerHTML = this.scoringLegend(data, false) + this.categoryTables(data.categories.filter((c) => ids.includes(c.id)));
     }
@@ -186,6 +187,14 @@ class StockDashboard {
     this.$('dashboard-tabs').classList.remove('hidden');
     this.$('dashboard-content').classList.remove('hidden');
     if (this.chart) this.chart.resize();
+  }
+
+  // "62 against 12 industry peers (Banks - Regional), 20 by fixed rule" / "fixed rules (peer scores loading…)"
+  methodSummary(data) {
+    const m = data.methods || {};
+    const g = data.peerGroup;
+    if (!g) return this.peersPending ? 'fixed rules for now, peer scores loading…' : 'all by fixed rule (no peer group)';
+    return `${m.peer} against ${g.count} ${g.type} peers (${g.name}), ${m.fixed} by fixed rule`;
   }
 
   renderHeader(data) {
@@ -379,7 +388,8 @@ class StockDashboard {
       `Each point re-scores ${data.symbol} with the same ${data.coverage.total} catalog metrics as of that month end, ` +
       `using only prices up to that day and financial statements already published by then (annual reports counted 75 days after ` +
       `fiscal year end). Statement-based lines move once per fiscal year because Yahoo provides 4 fiscal years; ` +
-      `Price Momentum moves monthly.${first ? ` History starts ${first.date}.` : ''} Last point is today.`;
+      `Price Momentum moves monthly.${first ? ` History starts ${first.date}.` : ''} Last point is today. ` +
+      `The history always uses the fixed rules, because past values of the peers are not available, so it can differ from the peer scores above.`;
   }
 
   // ------------------------------------------------------------ Overview company panels
@@ -538,28 +548,38 @@ class StockDashboard {
       const sector = await r.json();
       if (seq !== this.requestSeq) return;
       if (!r.ok) throw new Error(sector.error || `HTTP ${r.status}`);
-      this.renderSectorRank(data, sector);
+      this.peersPending = false;
+      let scoredData = data;
+      if (sector.available && sector.peerValues) {
+        scoredData = buildStockData(this.full, this.catalog, { peers: { values: sector.peerValues, group: sector.group } });
+        this.currentStockData = scoredData;
+      }
+      this.render(scoredData);
+      this.renderSectorRank(scoredData, sector);
     } catch (e) {
       if (seq !== this.requestSeq) return;
-      this.renderSectorRank(data, { available: false, reason: `Sector peers unavailable (${e.message})` });
+      this.peersPending = false;
+      this.render(data);
+      this.renderSectorRank(data, { available: false, reason: `Peers unavailable (${e.message})` });
     }
   }
 
   renderSectorRank(data, sector) {
     const own = Object.fromEntries(data.categories.map((c) => [c.category, c.categoryScore]));
     const pos = (v) => `${Math.max(0, Math.min(5, v)) / 5 * 100}%`;
-    const where = sector?.available ? `${esc(sector.sector)} · ${esc(REGION_NAMES[sector.region] || sector.region)}` : '';
+    const g = sector?.group || { type: 'sector', name: sector?.sector };
+    const where = sector?.available ? `${esc(g.name)} (${esc(g.type)}) · ${esc(REGION_NAMES[sector.region] || sector.region)}` : '';
 
     this.$('sector-rank-content').innerHTML = HEALTH_SERIES.map((s) => {
       const score = own[s.category];
       const st = sector?.available ? sector.stats[s.category] : null;
       let sub, track, labels;
       if (!sector) {
-        sub = 'Sector Rank · loading sector peers…';
+        sub = 'Peer Rank · loading peers…';
       } else if (!sector.available || !st || st.count === 0) {
-        sub = `Sector Rank · ${esc(sector.reason || 'not available')}`;
+        sub = `Peer Rank · ${esc(sector.reason || 'not available')}`;
       } else {
-        sub = `Sector Rank · <b>#${st.rank ?? '–'} of ${st.count}</b> in ${where}`;
+        sub = `Peer Rank · <b>#${st.rank ?? '–'} of ${st.count}</b> in ${where}`;
       }
       const min = st?.min ?? null, max = st?.max ?? null;
       track = `<div class="rank-track">` +
@@ -577,12 +597,12 @@ class StockDashboard {
     }).join('');
 
     const peersEl = this.$('sector-peers-content');
-    if (!sector) { peersEl.innerHTML = '<p class="health-note">Scoring the largest companies in the same sector…</p>'; return; }
+    if (!sector) { peersEl.innerHTML = '<p class="health-note">Scoring the largest companies in the same industry or sector…</p>'; return; }
     if (!sector.available) { peersEl.innerHTML = `<p class="health-note">${esc(sector.reason)}</p>`; return; }
     const peers = [...sector.peers].sort((a, b) => (b.health ?? -1) - (a.health ?? -1));
     const cell = (v) => `<td class="num" style="color:${scoreColor(v)}">${v != null ? v.toFixed(1) : '–'}</td>`;
     peersEl.innerHTML = `
-      <p class="health-note" style="margin:0 0 0.75rem">${peers.length} largest ${where} companies by market cap, scored with the same catalog. Bar range above = lowest to highest peer score.</p>
+      <p class="health-note" style="margin:0 0 0.75rem">${peers.length} largest ${where} companies by market cap. Each is scored against the others (the peer group used for every score above). Bar range above = lowest to highest peer score. <a href="glossary.html#scoring" target="_blank" rel="noopener">How peer scoring works</a></p>
       <table class="metrics-table peers-table">
         <thead><tr><th>#</th><th>Symbol</th><th>Company</th><th class="num">Health</th>${HEALTH_SERIES.map((s) => `<th class="num">${esc(s.category)}</th>`).join('')}</tr></thead>
         <tbody>${peers.map((p, i) => `
@@ -599,14 +619,17 @@ class StockDashboard {
     const fx = this.full?.fx || {};
     const fin = this.full?.financialCurrency;
     const fxLine = fin && fin !== 'USD' && fx[fin]
-      ? `<li>Catalog thresholds written in dollars (cash-flow amounts, EPS) are compared after converting ${esc(fin)} to USD at ${fx[fin]} USD per ${esc(fin)} (live Yahoo FX).</li>` : '';
+      ? `<li>Dollar amounts are shown after converting ${esc(fin)} to USD at ${fx[fin]} USD per ${esc(fin)} (live Yahoo FX).</li>` : '';
     const band = (cls, txt) => `<span class="metric-rating ${cls}">${txt}</span>`;
     return `
       <details class="calc-legend" ${open ? 'open' : ''}>
         <summary>How the scores are calculated</summary>
         <ol>
           <li><b>Metric value</b> is computed from Yahoo Finance data: daily prices, the last 4 fiscal years and 5 quarters of income statement, balance sheet and cash flow, and Yahoo key statistics. Click any metric row for its formula, the raw numbers used and links to check them.</li>
-          <li><b>Metric score (0–5)</b> compares the value with that metric's thresholds in <code>data/metrics-catalog.json</code>: reaching the Poor threshold = 1, Weak = 2, Fair = 3, Good = 4, Great = 5, straight-line in between. Better than Great stays 5; worse than Poor fades to 0 over one threshold step. When thresholds go down (e.g. P/E 40 → 15), lower values are better.</li>
+          <li><b>Metric score (1–5), peer method</b> (label <span class="m-method peer">peer</span>): the company is compared with the largest companies in its industry (its sector when the industry has fewer than 5 others). Better than 0–20% of peers = 1 Poor, 20–40% = 2 Weak, 40–60% = 3 Fair, 60–80% = 4 Good, 80–100% = 5 Great. Used when at least 5 peers have a value.</li>
+          <li><b>Fixed rule</b> (label <span class="m-method fixed">fixed rule</span>): otherwise the value is compared with the metric's thresholds in <code>data/metrics-catalog.json</code>: Poor threshold = 1 … Great = 5, straight-line in between. Shown first while peers load, and always for the history chart.</li>
+          <li><b>Info</b> (label <span class="m-method info">info</span>): shown but not scored, e.g. 1-day price change, RSI and dollar amounts that grow with company size.</li>
+          <li>Where each rule and number comes from: <a href="glossary.html">Glossary</a>.</li>
           <li><b>Rating</b> from the score: ${band('great', 'Great ≥ 4.5')} ${band('good', 'Good ≥ 3.5')} ${band('fair', 'Fair ≥ 2.5')} ${band('weak', 'Weak ≥ 1.5')} ${band('poor', 'Poor < 1.5')} ${band('na', 'N/A = data not reported')}</li>
           <li><b>Category score</b> = average score of the category's metrics that have data (N/A rows are skipped, not counted as 0).</li>
           <li><b>Health Score</b> = average of the 5 category scores. <b>Grade</b>: A ≥ 4.5 · A- ≥ 4.0 · B+ ≥ 3.5 · B ≥ 3.0 · C+ ≥ 2.5 · C ≥ 2.0 · D ≥ 1.5 · F. <b>Recommendation</b>: Strong Buy ≥ 4.0 · Buy ≥ 3.5 · Hold ≥ 2.5 · Sell ≥ 1.5 · Strong Sell. <b>Growth Score</b> = Growth category, <b>Value Score</b> = Relative Value category.</li>
@@ -671,13 +694,31 @@ class StockDashboard {
       <div class="calc-box">
         <div class="calc-line"><span class="calc-k">Formula</span><span>${esc(doc.f)}</span></div>
         <div class="calc-line"><span class="calc-k">Result</span><span><b>${esc(m.display)}</b> · ${esc(m.period)}${m.score != null ? ` → score <b>${m.score.toFixed(1)}</b> (${esc(m.rating)})` : ''}</span></div>
+        <div class="calc-line"><span class="calc-k">Scored by</span><span>${this.methodLine(m, def)}</span></div>
         ${inputs.length ? `<div class="calc-line"><span class="calc-k">Raw inputs</span><span class="calc-inputs">${inputs
           .map((x) => `<span class="calc-in">${esc(x.label)}${x.when ? ` <i>(${esc(x.when)})</i>` : ''} = ${fmtIn(x)}</span>`).join('')}</span></div>` : ''}
         ${peerLine}
-        ${thresholds ? `<div class="calc-line"><span class="calc-k">Thresholds</span><span>${thresholds}</span></div>` : ''}
+        ${thresholds && m.method !== 'info' ? `<div class="calc-line"><span class="calc-k">Fixed-rule thresholds</span><span>${thresholds}</span></div>` : ''}
+        <div class="calc-line"><span class="calc-k">Source of the rule</span><span>${esc(def.thresholdSource || 'Dashboard choice, no external source.')} <a href="glossary.html#${esc(m.key)}" target="_blank" rel="noopener">Glossary ↗</a></span></div>
         ${links.length ? `<div class="calc-line"><span class="calc-k">Check data</span><span class="calc-links">${links
           .map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a>`).join('')}</span></div>` : ''}
       </div>`;
+  }
+
+  methodLine(m, def) {
+    const g = this.currentStockData?.peerGroup;
+    if (m.method === 'info') return `Not scored, not in the health score. ${esc(def.infoNote || '')}`;
+    if (m.method === 'peer' && m.peer) {
+      const pct = Math.round(m.peer.share * 100);
+      return `Peers: better than ${m.peer.better % 1 ? m.peer.better.toFixed(1) : m.peer.better} of ${m.peer.of} ${esc(g?.type || '')} peers` +
+        `${g ? ` (${esc(g.name)})` : ''} = ${pct}% → band ${m.score} (${esc(m.rating)}). ${higherIsBetter(def) ? 'Higher' : 'Lower'} is better.`;
+    }
+    if (m.method === 'fixed') {
+      const why = this.peersPending ? 'peer scores are still loading'
+        : g ? `fewer than 5 ${esc(g.type)} peers have a value for this metric` : 'this stock has no peer group';
+      return `Fixed rule, because ${why}.`;
+    }
+    return 'Not scored: no value.';
   }
 
   categoryTables(categories) {
@@ -692,7 +733,7 @@ class StockDashboard {
             <td class="m-period">${esc(m.period)}</td>
             <td class="m-score">${m.score != null
               ? `<span class="score-bar"><span style="width:${pctWidth}%;background:${scoreColor(m.score)}"></span></span>${m.score.toFixed(1)}`
-              : '—'}</td>
+              : '—'}${m.method ? ` <span class="m-method ${m.method}">${m.method === 'fixed' ? 'fixed rule' : m.method}</span>` : ''}</td>
             <td><span class="metric-rating ${cls}">${esc(m.rating)}</span></td>
           </tr>`;
       }).join('');

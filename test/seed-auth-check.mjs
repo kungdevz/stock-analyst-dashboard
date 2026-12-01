@@ -24,7 +24,7 @@ const password = `Seed-Check-${crypto.randomBytes(4).toString('hex')}!9A`;
 // Read this user's next code through the mailbox script (also tests the script).
 function mailbox(label, tries = 20) {
   for (let i = 0; i < tries; i++) {
-    const out = execFileSync(process.execPath, ['scripts/dev-mailbox.mjs', '--email', email], { encoding: 'utf8', env: { ...process.env, NODE_NO_WARNINGS: '1' } });
+    const out = execFileSync(process.execPath, ['scripts/dev-mailbox.mjs', '--email', email, '--clear'], { encoding: 'utf8', env: { ...process.env, NODE_NO_WARNINGS: '1' } });
     const line = out.split('\n').find((l) => l.includes(email) && l.includes(label));
     if (line) return line.slice(line.lastIndexOf(':') + 1).trim();
   }

@@ -253,7 +253,8 @@ try {
   await waitVisible(u, '#account-panel');
   await u.click('#signout-all-btn');
   await waitVisible(u, '#auth-signin');
-  await loadSymbol(u2, 'AAPL').catch(() => {});
+  await fill(u2, '#symbol-input', 'AAPL');
+  await u2.click('#load-btn');   // its session is gone, so this request gets 401
   await waitVisible(u2, '#auth-signin');
   ok(true, 'Sign out everywhere: the other browser is sent to sign-in on its next request');
 

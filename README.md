@@ -44,7 +44,7 @@ podman exec aws-emulator cat /home/emulator/.aws/emulator/9297/emulator_credenti
 npm run seed:auth
 ```
 
-`npm run seed:auth` creates the invite-only user pool and invites the administrator. `npm run mailbox` shows the codes and temporary passwords Cognito would have emailed. All emulator calls use the us-east-1 Region.
+`npm run seed:auth` creates the invite-only user pool and invites the administrator. `npm run mailbox` shows the codes and temporary passwords Cognito would have emailed. It leaves them in the queue; add `-- --clear` to delete what it shows, or `-- --email you@example.com` to show one person's mail. All emulator calls use the us-east-1 Region.
 
 ## Check before deploying
 
@@ -68,6 +68,7 @@ Deploys `template.yaml` into the AWS Emulator with `sam build` and `sam deploy`,
 
 ```
 index.html, styles.css     Front end entry point and styles
+glossary.html              Every metric: formula, Yahoo inputs, scoring rule and its source
 src/                       Dashboard, charts, metrics, metric docs, events (ES modules)
 data/metrics-catalog.json  Metric definitions and scoring
 server.js                  Express: static files + API on :3000
@@ -81,7 +82,6 @@ scripts/                   dev, seed-auth, mailbox, check-template
 infra/aws-emulator/        Emulator Dockerfile and its local email-code Lambda
 test/                      Check scripts (node test/<file>.mjs)
 docs/                      Metric audit notes, AWS probe result
-images-investing/          Reference screenshots
 ```
 
 ## Tests

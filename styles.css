@@ -1935,7 +1935,8 @@ body.signed-out .watchlist-bar { display: none; }
 .panel-form h3 { margin: 0; font-size: 1rem; }
 .panel-muted { color: var(--text-muted); font-size: 0.85rem; margin: 0; }
 .panel-msg { min-height: 1.2em; font-size: 0.85rem; color: #fecaca; margin: 0; }
-.panel-msg.good, #profile-msg, #password-msg { color: var(--text-secondary); }
+.panel-msg.panel-msg-ok { color: var(--accent-green-light); background: none; }
+#profile-msg, #password-msg { color: var(--text-secondary); }
 .invite-form { flex-direction: row; align-items: flex-end; border-top: none; padding-top: 0; }
 .invite-form .auth-field { flex: 1; }
 .users-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
@@ -1947,3 +1948,37 @@ body.signed-out .watchlist-bar { display: none; }
 .status-active { color: var(--accent-green-light); }
 .status-invited { color: var(--accent-yellow); }
 .status-disabled { color: var(--accent-red); }
+
+/* ---------------------------------------------------------------- scoring method labels */
+.m-method { display: inline-block; font-size: 0.68rem; padding: 0.05rem 0.4rem; border-radius: 999px; border: 1px solid var(--border-light); color: var(--text-secondary); vertical-align: middle; white-space: nowrap; text-transform: lowercase; }
+.m-method.peer { border-color: var(--accent-blue); color: var(--accent-blue-light); }
+.m-method.fixed { border-color: var(--accent-yellow); color: var(--accent-yellow); }
+.m-method.info { border-color: var(--text-muted); color: var(--text-muted); }
+#glossary-link { text-decoration: none; display: inline-flex; align-items: center; }
+
+/* ---------------------------------------------------------------- glossary page */
+.glossary-page .dashboard-header .header-content { gap: var(--spacing-md); justify-content: flex-start; }
+.glossary-page .dashboard-header a { text-decoration: none; }
+.glossary-title { font-size: 1.15rem; margin: 0; color: var(--text-primary); }
+.glossary-main { max-width: 1400px; margin: 0 auto; padding: var(--spacing-lg); }
+.glossary-toc { display: flex; flex-wrap: wrap; gap: var(--spacing-sm) var(--spacing-md); margin-bottom: var(--spacing-lg); }
+.glossary-toc a, .glossary-section a { color: var(--accent-blue-light); }
+#toc-categories { display: contents; }
+.glossary-section { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 10px; padding: var(--spacing-lg); margin-bottom: var(--spacing-lg); scroll-margin-top: 80px; }
+.glossary-section h2 { margin: 0 0 var(--spacing-sm); font-size: 1.2rem; }
+.glossary-section p, .glossary-section li { color: var(--text-secondary); line-height: 1.55; }
+.glossary-section ol { padding-left: 1.2rem; }
+.glossary-table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
+.glossary-table th, .glossary-table td { text-align: left; vertical-align: top; padding: var(--spacing-sm); border-bottom: 1px solid var(--border-color); }
+.glossary-table th { color: var(--text-muted); font-weight: 500; font-size: 0.75rem; text-transform: uppercase; }
+.glossary-metrics tr { scroll-margin-top: 80px; }
+.glossary-metrics tr.g-target { outline: 2px solid var(--accent-blue); outline-offset: -2px; background: rgba(59, 130, 246, 0.08); }
+.glossary-metrics tr.g-info td { opacity: 0.85; }
+.g-key { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted); }
+.g-formula { font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-primary); margin-top: 0.3rem; }
+.g-list { margin: 0; padding-left: 1rem; color: var(--text-secondary); }
+.g-src, .g-note { color: var(--text-muted); font-size: 0.78rem; margin-top: 0.3rem; }
+.g-fixed { margin-top: 0.3rem; line-height: 1.9; }
+.g-sourced { color: var(--text-primary); }
+.g-unsourced { color: var(--text-muted); font-style: italic; }
+.g-summary { color: var(--text-secondary); margin: 0 0 var(--spacing-lg); }

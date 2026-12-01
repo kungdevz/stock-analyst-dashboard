@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "lastUpdated": "2026-11-29",
+  "version": "2.0.0",
+  "lastUpdated": "2026-11-30",
   "categories": [
     {
       "id": "price-momentum",
@@ -30,7 +30,9 @@
           "aliases": [
             "momentum_1d",
             "momentum_1day"
-          ]
+          ],
+          "inHealthScore": false,
+          "infoNote": "Short-term trading signal, not company health. Shown for information."
         },
         {
           "key": "priceChange5Day",
@@ -55,7 +57,9 @@
           "aliases": [
             "momentum_5day",
             "momentum_5d"
-          ]
+          ],
+          "inHealthScore": false,
+          "infoNote": "Short-term trading signal, not company health. Shown for information."
         },
         {
           "key": "priceChange1Month",
@@ -254,7 +258,9 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "inHealthScore": false,
+          "infoNote": "Trading signal: by Wilder's standard reading, RSI above 70 means overbought and below 30 oversold. Shown for information."
         },
         {
           "key": "macdLine",
@@ -296,7 +302,9 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "inHealthScore": false,
+          "infoNote": "Short-term trading signal, not company health. Shown for information."
         }
       ]
     },
@@ -408,7 +416,8 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "thresholdSource": "Common rule of thumb in financial analysis (no single source): ROE of about 15% is usually called good. Steps are dashboard choices."
         },
         {
           "key": "returnOnAssets",
@@ -492,7 +501,9 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "inHealthScore": false,
+          "infoNote": "Earnings per share depends on how many shares exist, so it cannot be compared between companies. Scored instead as EPS growth."
         },
         {
           "key": "epsDiluted",
@@ -513,7 +524,9 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "inHealthScore": false,
+          "infoNote": "Earnings per share depends on how many shares exist, so it cannot be compared between companies. Scored instead as EPS growth."
         },
         {
           "key": "epsGrowthYoY",
@@ -660,7 +673,8 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "thresholdSource": "Common rule of thumb in financial analysis (no single source): debt-to-equity above about 2 is high for most non-financial companies. Steps are dashboard choices."
         },
         {
           "key": "currentRatio",
@@ -681,7 +695,8 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "thresholdSource": "Good = 2 follows Benjamin Graham, The Intelligent Investor, chapter 14 (defensive investor): current assets at least twice current liabilities. Other steps are dashboard choices."
         },
         {
           "key": "quickRatio",
@@ -702,7 +717,8 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "thresholdSource": "Common rule of thumb in financial analysis (no single source): a quick ratio of 1 or more means liquid assets cover current liabilities. Steps are dashboard choices."
         },
         {
           "key": "interestCoverage",
@@ -723,7 +739,8 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "thresholdSource": "Common rule of thumb in financial analysis (no single source): interest coverage below about 1.5 is a warning, 3 or more is comfortable. Steps are dashboard choices."
         },
         {
           "key": "dividendPayoutRatio",
@@ -792,7 +809,7 @@
           "key": "qualityOfEarnings",
           "name": "Quality of Earnings",
           "category": "profitability",
-          "unit": "%",
+          "unit": "x",
           "tooltip": "Operating cash flow / Net income",
           "ratingLabels": {
             "Poor": 0.6,
@@ -807,7 +824,8 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "thresholdSource": "Common rule of thumb in financial analysis (no single source): operating cash flow above net income (ratio above 1) means earnings are backed by cash. Steps are dashboard choices."
         }
       ]
     },
@@ -835,7 +853,9 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "inHealthScore": false,
+          "infoNote": "Dollar amount that grows with company size. Scored instead as Operating Cash Flow Margin."
         },
         {
           "key": "investingCashFlow",
@@ -856,7 +876,9 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "inHealthScore": false,
+          "infoNote": "Dollar amount that grows with company size; more investing is not better or worse by itself."
         },
         {
           "key": "financingCashFlow",
@@ -877,7 +899,9 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "inHealthScore": false,
+          "infoNote": "Dollar amount that grows with company size; its sign mixes borrowing, repayment, dividends and buybacks."
         },
         {
           "key": "freeCashFlow",
@@ -898,7 +922,9 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "inHealthScore": false,
+          "infoNote": "Dollar amount that grows with company size. Scored instead as Free Cash Flow Margin."
         },
         {
           "key": "fcfMargin",
@@ -982,7 +1008,9 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "inHealthScore": false,
+          "infoNote": "Dollar amount that grows with company size. Scored instead as Capex / Revenue and Capex / Operating Cash Flow."
         },
         {
           "key": "capexRevenueRatio",
@@ -1045,7 +1073,9 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "inHealthScore": false,
+          "infoNote": "Dollar amount that grows with company size; repaying more debt is not worse."
         },
         {
           "key": "dividendsPaid",
@@ -1066,7 +1096,9 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "inHealthScore": false,
+          "infoNote": "Dollar amount that grows with company size. Scored instead as Dividend Payout Ratio."
         },
         {
           "key": "stockIssuanceRepurchase",
@@ -1087,7 +1119,10 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "inHealthScore": false,
+          "infoNote": "Dollar amount that grows with company size.",
+          "thresholdSource": "Common rule of thumb in financial analysis (no single source): buying back shares is treated as better than issuing new ones."
         },
         {
           "key": "netChangeInCash",
@@ -1108,7 +1143,9 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "inHealthScore": false,
+          "infoNote": "Dollar amount that grows with company size."
         },
         {
           "key": "ocfCoverage",
@@ -1791,7 +1828,8 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "thresholdSource": "Great = 15 follows Benjamin Graham, The Intelligent Investor, chapter 14 (defensive investor): pay at most 15 times earnings. Other steps are dashboard choices."
         },
         {
           "key": "peRatioForward",
@@ -1812,7 +1850,8 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "thresholdSource": "Great = 15 follows Benjamin Graham, The Intelligent Investor, chapter 14 (defensive investor): pay at most 15 times earnings. Other steps are dashboard choices."
         },
         {
           "key": "peRatioNTM",
@@ -1833,7 +1872,8 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "thresholdSource": "Great = 15 follows Benjamin Graham, The Intelligent Investor, chapter 14 (defensive investor): pay at most 15 times earnings. Other steps are dashboard choices."
         },
         {
           "key": "psRatioTTM",
@@ -1875,7 +1915,8 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "thresholdSource": "Great = 1.5 follows Benjamin Graham, The Intelligent Investor, chapter 14 (defensive investor): price at most 1.5 times book value. Other steps are dashboard choices."
         },
         {
           "key": "pcRatio",
@@ -1917,7 +1958,8 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "thresholdSource": "Common rule of thumb in financial analysis (no single source): EV/EBITDA around 10 is often called average. Steps are dashboard choices."
         },
         {
           "key": "evToRevenue",
@@ -2001,7 +2043,8 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "thresholdSource": "Good = 1 follows Peter Lynch, One Up on Wall Street: a fairly priced stock has P/E about equal to its growth rate. Other steps are dashboard choices."
         },
         {
           "key": "pegRatio5Year",
@@ -2025,7 +2068,8 @@
           },
           "aliases": [
             "pegRatio5Y"
-          ]
+          ],
+          "thresholdSource": "Good = 1 follows Peter Lynch, One Up on Wall Street: a fairly priced stock has P/E about equal to its growth rate. Other steps are dashboard choices."
         },
         {
           "key": "priceToTangibleBook",
@@ -2256,7 +2300,8 @@
             "Fair": "#eab308",
             "Good": "#22c55e",
             "Great": "#16a34a"
-          }
+          },
+          "thresholdSource": "Formula from Benjamin Graham, The Intelligent Investor, chapter 14 (defensive investor): 22.5 = 15 (max P/E) × 1.5 (max P/B). Scored as Graham number ÷ price; 100% = fairly valued is a dashboard choice."
         },
         {
           "key": "relativePeVsSector",
@@ -2282,26 +2327,5 @@
       ]
     }
   ],
-  "ratingLabels": {
-    "Poor": {
-      "threshold": "negative/low",
-      "color": "#ef4444"
-    },
-    "Weak": {
-      "threshold": "slightly-positive/moderate",
-      "color": "#f97316"
-    },
-    "Fair": {
-      "threshold": "neutral/average",
-      "color": "#eab308"
-    },
-    "Good": {
-      "threshold": "positive/good",
-      "color": "#22c55e"
-    },
-    "Great": {
-      "threshold": "excellent/high",
-      "color": "#16a34a"
-    }
-  }
+  "scoring": "Peer scoring (see glossary.html). ratingLabels are the fixed-rule thresholds used when fewer than 5 peers have data, and for history."
 }

@@ -1,0 +1,14 @@
+# Normalise line endings: text files are LF in the repo, so they are the same on
+# every machine and "LF will be replaced by CRLF" warnings stop.
+* text=auto eol=lf
+
+# Binary files git must never touch
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.pdf binary
+*.db binary
+*.zip binary
+*.p12 binary

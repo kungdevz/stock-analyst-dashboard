@@ -9,6 +9,7 @@ const SYMBOLS = process.argv.slice(2).length ? process.argv.slice(2)
   : ['AH', 'KBANK.BK', 'KBANK', 'PTT.BK', 'TSLA', 'aapl', 'NOTAREALXX'];
 const catalog = JSON.parse(fs.readFileSync(new URL('../data/metrics-catalog.json', import.meta.url), 'utf8'));
 const TOTAL = catalog.categories.reduce((a, c) => a + c.metrics.length, 0);
+const TOTAL_SCORED = catalog.categories.reduce((a, c) => a + c.metrics.filter((m) => m.inHealthScore !== false).length, 0);
 
 let fail = 0;
 const ok = (c, m) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fail++; };
@@ -51,6 +52,14 @@ for (const sym of SYMBOLS) {
   console.log('      ', JSON.stringify(cards));
   for (const k of ['price', 'health', 'grade', 'rec', 'growth', 'value']) ok(!/N\/A|NaN|undefined/.test(cards[k]), `${sym}: card ${k} = ${cards[k]}`);
 
+  // Peer scores replace the first fixed-rule scores once /sector answers
+  await page.waitForFunction(() => /peers \(|no peer group|Peers unavailable/.test(document.getElementById('metrics-coverage')?.textContent || ''), { timeout: 90000 }).catch(() => {});
+  const methodText = await text('#metrics-coverage');
+  ok(!/loading/.test(methodText), `${sym}: peer scores arrived (${methodText})`);
+  const methods = await page.$$eval('#all-metrics-content tr.metric-row .m-method', (els) => els.map((e) => e.textContent));
+  const nPeer = methods.filter((m) => m === 'peer').length;
+  ok(!/peers \(/.test(methodText) || nPeer >= TOTAL_SCORED * 0.5, `${sym}: most metrics scored against peers (${nPeer} peer labels)`);
+  ok(methods.filter((m) => m === 'info').length === TOTAL - TOTAL_SCORED, `${sym}: ${TOTAL - TOTAL_SCORED} info labels`);
   // All catalog metrics rendered in Overview
   const rows = await page.$$eval('#all-metrics-content tr[data-key]', (trs) => trs.map((tr) => ({
     key: tr.dataset.key, text: tr.textContent.replace(/\s+/g, ' ').trim(), na: tr.classList.contains('na')
@@ -60,7 +69,7 @@ for (const sym of SYMBOLS) {
   ok(bad.length === 0, `${sym}: no broken values ${bad.map((b) => b.key).join(',')}`);
   const scored = rows.filter((r) => !r.na).length;
   console.log(`       coverage: ${await text('#metrics-coverage')} (rows with score: ${scored})`);
-  ok(scored >= TOTAL * 0.75, `${sym}: at least 75% of metrics scored (${scored})`);
+  ok(scored >= TOTAL_SCORED * 0.75, `${sym}: at least 75% of scored metrics have a score (${scored} of ${TOTAL_SCORED})`);
 
   // Overview company panels (Description, Upcoming Events, Recent Events)
   await page.waitForFunction(() => !/Loading…/.test(document.getElementById('recent-events').textContent), { timeout: 60000 });
@@ -125,7 +134,9 @@ for (const sym of SYMBOLS) {
       text: el.textContent.replace(/\s+/g, ' ').trim(),
       links: [...el.querySelectorAll('a')].map((a) => a.href)
     })).catch(() => null);
-    ok(det && /Formula/.test(det.text) && det.links.length >= 2 && det.links.every((u) => u.startsWith('https://')),
+    const external = det ? det.links.filter((u) => !u.includes('/glossary.html')) : [];
+    ok(det && /Formula/.test(det.text) && /Scored by/.test(det.text) && /Source of the rule/.test(det.text) && det.links.some((u) => u.endsWith(`/glossary.html#${key}`))
+      && external.length >= 2 && external.every((u) => u.startsWith('https://')),
       `${sym}: ${key} detail: ${det ? det.text.slice(0, 230) : 'missing'} | ${det?.links.length} links`);
   }
   if (sym === 'KBANK.BK') {

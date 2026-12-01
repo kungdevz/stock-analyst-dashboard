@@ -402,7 +402,10 @@ Each metric must include:
 
 ### 3. Scoring
 
-- Metrics are scored 1 to 5 from the thresholds in the catalog.
+- Metrics are scored 1 to 5 against peers: the largest companies (up to 12) in the same industry, or the sector when the industry has fewer than 5 others. Better than 0–20% of peers = 1 Poor … 80–100% = 5 Great. A metric needs at least 5 peers with a value; otherwise, and for stocks without a peer group, the fixed thresholds in the catalog are used. Each score is labelled "peer" or "fixed rule".
+- Metrics marked `inHealthScore: false` (short-term trading signals, size-dependent dollar amounts, EPS) are shown but not scored.
+- Five metrics appear in two categories (four growth rates in Profitability and Growth, dividend payout ratio in Profitability and Relative Value) and count in both. `fcfMargin` and `freeCashFlowMargin` use the same formula; `evMultiple` is EV ÷ (EBITDA − interest), not EV/EBITDA.
+- The history chart uses the fixed rules. `glossary.html` lists every metric, its Yahoo inputs, its rule and the source of that rule.
 - Category score is the average of its scored metrics. Metrics with no data are excluded and reported as coverage.
 - Overall health is the average of the five category scores.
 - The same scoring code (`src/metrics.js`) runs in the browser and on the server (for snapshots and sector stats).

@@ -303,7 +303,7 @@ const auth = {
     document.querySelectorAll('.side-panel').forEach((p) => p.classList.add('hidden'));
     $('panel-backdrop')?.classList.add('hidden');
   },
-  usersMsg(text, good = false) { const m = $('users-msg'); m.textContent = text; m.classList.toggle('good', good); },
+  usersMsg(text, good = false) { const m = $('users-msg'); m.textContent = text; m.classList.toggle('panel-msg-ok', good); },
 
   // clear = true when the panel opens, so rows from an earlier visit are never shown as current
   async loadUsers(clear = false) {
