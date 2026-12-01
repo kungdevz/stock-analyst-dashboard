@@ -19,6 +19,10 @@
       <a href="#data">Data sources</a>
       <a href="#scoring">How scores work</a>
       <a href="#thresholds">About the thresholds</a>
+      <a href="#value-sources">Value sources</a>
+      <a href="#ttm">TTM</a>
+      <a href="#spans">Multi-year spans</a>
+      <a href="#periods">Saved periods and history</a>
       <span id="toc-categories"></span>
     </nav>
 
@@ -44,6 +48,7 @@
         <li><b>Peer group.</b> The largest companies (up to 12, by market cap) in the same <b>industry</b> and region (SET or US). If the industry has fewer than 5 other companies, the <b>sector</b> is used instead. Stocks outside SET and the US have no peer group.</li>
         <li><b>Peer score</b> <span class="m-method peer">peer</span>. For each metric, count how many peers the company beats (a tie counts as half). Better than 0–20% of peers = <b>1 Poor</b>, 20–40% = <b>2 Weak</b>, 40–60% = <b>3 Fair</b>, 60–80% = <b>4 Good</b>, 80–100% = <b>5 Great</b>. Whether higher or lower is better comes from the direction of the metric's fixed thresholds. Used when at least 5 peers have a value for that metric.</li>
         <li><b>Fixed rule</b> <span class="m-method fixed">fixed rule</span>. When fewer than 5 peers have a value, or the stock has no peer group, the value is compared with the five thresholds listed below: the Poor threshold scores 1, Weak 2, Fair 3, Good 4, Great 5, straight-line in between; past Great stays 5, past Poor fades to 0. The dashboard shows fixed-rule scores first and switches to peer scores when the peers have loaded (about 1–2 seconds).</li>
+        <li><b>Score modes.</b> Each metric has one of four modes, shown as a label in the "How it is scored" column of each metric below. <b>peer</b>: scored against peers, falling back to the fixed rule when fewer than 5 peers have a value. <b>fixed</b>: always the fixed rule, never compared with peers. <b>hybrid</b> <span class="m-method hybrid">hybrid</span>: when at least 5 peers have a value, the score is the <b>worse (lower) of the peer-band score and the fixed-rule score</b>, so a metric cannot score well just because its peers are weak; with fewer than 5 peers the fixed rule is used. <b>info</b>: not scored.</li>
         <li><b>Info</b> <span class="m-method info">info</span>. Shown but not scored: short-term trading signals and dollar amounts that grow with company size (each one's reason is in the table).</li>
         <li><b>Category score</b> = average of the category's scored metrics. Metrics without data are skipped, not counted as 0.</li>
         <li><b>Health score</b> = average of the 5 category scores. Grade: A ≥ 4.5 · A- ≥ 4.0 · B+ ≥ 3.5 · B ≥ 3.0 · C+ ≥ 2.5 · C ≥ 2.0 · D ≥ 1.5 · F. These grade steps are dashboard choices.</li>
@@ -56,6 +61,43 @@
       <h2>About the thresholds</h2>
       <p>There is no published standard that defines Poor-to-Great steps for these metrics. Where a step follows a well-known rule (for example Benjamin Graham's P/E of 15, or Peter Lynch's PEG of 1), the source is named in the table. Every other number is a <b>dashboard choice with no external source</b>. Peer scoring uses only the direction of these thresholds, not the numbers, so for most stocks the numbers matter only as a fallback.</p>
       <p>Normal values differ a lot between industries (a bank always has high debt-to-equity), which is why scores are made against industry peers first.</p>
+    </section>
+
+    <section id="value-sources" class="glossary-section">
+      <h2>Value sources</h2>
+      <p>Each metric value shows where it came from. The dashboard calculates its own value from prices and statements first, and shows Yahoo's value next to it for comparison.</p>
+      <ul>
+        <li><b>self</b>: calculated by the dashboard from prices and financial statements. This is the value that is scored. Yahoo's own figure for the same metric, when it exists, is shown in the metric detail as "Yahoo value" for comparison.</li>
+        <li><b>yahoo-fallback</b>: the dashboard could not calculate the metric from the statements it has, so it uses Yahoo's precomputed value, labelled "Yahoo value".</li>
+        <li><b>yahoo-estimate</b>: analyst-based metrics (Forward P/E, NTM P/E, PEG, 5-year PEG). They depend on analyst forecasts that cannot be rebuilt from statements, so they always use Yahoo's figure and are labelled "Yahoo analyst estimate".</li>
+      </ul>
+    </section>
+
+    <section id="ttm" class="glossary-section">
+      <h2>TTM (trailing twelve months)</h2>
+      <ul>
+        <li>For flow items (revenue, net income, EPS, EBITDA, operating income, operating cash flow, free cash flow, dividends paid), TTM is the <b>sum of the last 4 consecutive quarters</b>. The period label names the 4 quarters, for example "TTM 2025-Q1..2025-Q4".</li>
+        <li>With fewer than 4 consecutive quarters (a missing quarter breaks the run), the latest fiscal year is used instead and the label says <b>"FY, not TTM"</b>.</li>
+        <li>Balance-sheet items (debt, equity, cash) are a point in time, so they use the latest quarter, falling back to the latest fiscal year.</li>
+      </ul>
+    </section>
+
+    <section id="spans" class="glossary-section">
+      <h2>Multi-year spans</h2>
+      <p>Metrics named "5-year" (revenue, EPS and operating income CAGR, profit margin trend, ROE trend) need 6 fiscal years of statements. Yahoo returns only 4 fiscal years, so the dashboard uses the years it really has and <b>states the real span</b> in the name and period label, for example "CAGR, 3 years: FY2022–FY2025". The same rule applies to the "3-year" average growth metrics, which are capped at 3 years. The label becomes 5-year only when 6 fiscal years are available (about 2028, once saved periods have accumulated).</p>
+    </section>
+
+    <section id="periods" class="glossary-section">
+      <h2>Saved periods and history</h2>
+      <ul>
+        <li><b>Period keys.</b> A fiscal year is keyed <code>FY2025</code>. A quarter is keyed by the <b>calendar quarter that contains the quarter end</b>, for example <code>2026-Q3</code>; a September 2025 quarter end is <code>2025-Q3</code> even if the company calls it fiscal Q1. The company's own fiscal label is kept alongside.</li>
+        <li><b>What is saved.</b> For each symbol and period: the raw statement values, the price at period end, the metric values, the scores, the method of each score (<code>peer</code>, <code>fixed</code>, <code>hybrid</code> or <code>info</code>), the value source, when it was captured and when it was last revised.</li>
+        <li><b>Missing is not zero.</b> A field Yahoo does not report is saved as missing, and the History tab shows a gap.</li>
+        <li><b>Revisions.</b> If Yahoo later reports a different value for a saved period, the saved value is replaced and the revised time is set. Unchanged values are left alone.</li>
+        <li><b>Nothing is dropped.</b> A saved period that Yahoo no longer returns is kept, and still feeds TTM and span calculations. Each period expires 10 years after its period end.</li>
+        <li><b>Past scores.</b> A period is scored from data dated at its period end. Peer bands are used when at least 5 peers have a value in the same calendar period, otherwise the fixed rule. The newest period matches the live dashboard, except for Yahoo analyst estimates.</li>
+        <li><b>How long history is.</b> Yahoo returns only <b>4 fiscal years and 5 quarters</b> of statements, so history starts at that length at the first capture and grows as periods are captured and kept. It reaches <b>10 years of annual history about 2032</b> and <b>40 quarters about 2035</b>. Price history is separate and always covers 10 years.</li>
+      </ul>
     </section>
 
     <div id="glossary-categories"><p class="panel-muted">Loading the metric catalog…</p></div>

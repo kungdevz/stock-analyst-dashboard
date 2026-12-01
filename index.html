@@ -26,6 +26,7 @@
         <button id="compare-btn" class="btn-secondary">Compare</button>
         <button id="refresh-btn" class="btn-secondary">Refresh</button>
         <a id="glossary-link" class="btn-secondary" href="glossary.html" target="_blank" rel="noopener">Glossary</a>
+        <a id="backtest-link" class="btn-secondary" href="backtest.html">Backtest</a>
         <div class="import-container">
           <input type="file" id="json-import" accept=".json" class="file-input hidden">
           <button id="import-btn" class="btn-secondary">Import JSON</button>
@@ -131,6 +132,7 @@
       <button class="tab-btn" data-tab="financials">Financials</button>
       <button class="tab-btn" data-tab="valuation">Valuation</button>
       <button class="tab-btn" data-tab="growth">Growth</button>
+      <button class="tab-btn" data-tab="history">History</button>
     </div>
 
     <!-- Main Content Area -->
@@ -267,6 +269,44 @@
       <!-- Growth Tab Content -->
       <div class="tab-content" id="tab-growth">
         <div id="growth-content"></div>
+      </div>
+
+      <!-- History Tab Content: saved statement periods (GET /api/stock/:symbol/history) + 10 years of prices -->
+      <div class="tab-content" id="tab-history">
+        <div id="history-tab-error" class="history-tab-error hidden">
+          <span id="history-tab-error-message"></span>
+          <button type="button" id="history-retry-btn" class="btn-primary">Retry</button>
+        </div>
+        <div id="history-tab-loading" class="history-tab-loading hidden">Loading history…</div>
+        <div id="history-tab-body" class="hidden">
+          <section class="health-card">
+            <h2 class="health-card-title">Category scores by period</h2>
+            <div class="history-period-controls">
+              <label for="history-kind">Periods
+                <select id="history-kind">
+                  <option value="quarterly">Quarterly</option>
+                  <option value="annual">Annual</option>
+                </select>
+              </label>
+            </div>
+            <div class="history-chart-container"><canvas id="hist-category-chart"></canvas></div>
+            <div id="hist-category-legend" class="legend-pills"></div>
+          </section>
+          <section class="health-card">
+            <h2 class="health-card-title">Metrics by period</h2>
+            <details class="history-picker" id="history-picker">
+              <summary>Choose metrics</summary>
+              <input type="search" id="history-picker-filter" placeholder="Filter metrics" aria-label="Filter metrics">
+              <div id="history-picker-list" class="history-picker-list"></div>
+            </details>
+            <div class="history-table-wrap"><table class="history-table" id="history-table"></table></div>
+          </section>
+          <section class="health-card">
+            <h2 class="health-card-title">Price Momentum, 10 years</h2>
+            <div class="history-chart-container"><canvas id="hist-price-chart"></canvas></div>
+          </section>
+          <p id="history-tab-note" class="health-note"></p>
+        </div>
       </div>
     </div>
   </main>

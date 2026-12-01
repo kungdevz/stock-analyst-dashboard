@@ -28,6 +28,7 @@ function row(def, catId) {
   seenIds.add(def.key);
   const doc = getMetricDoc(def.key);
   const scored = inHealthScore(def);
+  const mode = def.scoreMode || 'peer';
   const inputs = describeInputs(doc.inputs);
   const data = (doc.src || []).map((k) => SOURCE_NAMES[k]).filter(Boolean);
   return `
@@ -36,7 +37,7 @@ function row(def, catId) {
       <td>${esc(def.tooltip)}<div class="g-formula">${esc(doc.f)}</div></td>
       <td>${inputs.length ? `<ul class="g-list">${inputs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${data.length ? `<div class="g-src">${esc(data.join('; '))}</div>` : ''}</td>
       <td>${scored
-        ? `<span class="m-method peer">peer</span> ${higherIsBetter(def) ? 'higher is better' : 'lower is better'}<div class="g-fixed">${thresholds(def, doc)}</div>`
+        ? `<span class="m-method ${esc(mode)}">${esc(mode)}</span> ${higherIsBetter(def) ? 'higher is better' : 'lower is better'}${mode === 'hybrid' ? '<div class="g-note">Score = the worse (lower) of the peer-band score and the fixed-rule score.</div>' : ''}${mode === 'fixed' ? '<div class="g-note">Always the fixed rule, never compared with peers.</div>' : ''}<div class="g-fixed">${thresholds(def, doc)}</div>`
         : `<span class="m-method info">info</span><div class="g-note">${esc(def.infoNote || '')}</div>`}</td>
       <td class="${def.thresholdSource ? 'g-sourced' : 'g-unsourced'}">${scored ? esc(def.thresholdSource || NO_SOURCE) : '—'}</td>
     </tr>`;

@@ -125,6 +125,32 @@ Resources:
         - Key: stage
           Value: !Ref Stage
 
+  PeriodsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub stock-dashboard-${Stage}-periods
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: symbol
+          AttributeType: S
+        - AttributeName: period
+          AttributeType: S
+      KeySchema:
+        - AttributeName: symbol
+          KeyType: HASH
+        - AttributeName: period
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+      SSESpecification:
+        SSEEnabled: true
+      Tags:
+        - Key: project
+          Value: stock-dashboard
+        - Key: stage
+          Value: !Ref Stage
+
   ApiFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -137,6 +163,7 @@ Resources:
           SNAPSHOT_TABLE: !Ref SnapshotsTable
           SESSIONS_TABLE: !Ref SessionsTable
           USERS_TABLE: !Ref UsersTable
+          PERIODS_TABLE: !Ref PeriodsTable
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref CacheTable
@@ -146,6 +173,8 @@ Resources:
             TableName: !Ref SessionsTable
         - DynamoDBCrudPolicy:
             TableName: !Ref UsersTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref PeriodsTable
       Events:
         # Every /api/* request goes to the function: lib/auth.js handles /api/auth, /api/me and
         # /api/admin, and guards everything else (stock routes need a signed-in session).
@@ -160,6 +189,44 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub /aws/lambda/${ApiFunction}
+      RetentionInDays: 30
+      Tags:
+        - Key: project
+          Value: stock-dashboard
+        - Key: stage
+          Value: !Ref Stage
+
+  # Weekly Capture_Job: saves Period_Records for the Tracked_List. Least privilege: no sessions/snapshots access.
+  CaptureFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub stock-dashboard-${Stage}-capture
+      CodeUri: .
+      Handler: lambda/capture-handler.handler
+      Timeout: 300
+      Environment:
+        Variables:
+          CACHE_TABLE: !Ref CacheTable
+          PERIODS_TABLE: !Ref PeriodsTable
+          USERS_TABLE: !Ref UsersTable
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CacheTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref PeriodsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref UsersTable
+      Events:
+        WeeklyCapture:
+          Type: Schedule
+          Properties:
+            Schedule: rate(7 days)
+            Description: Weekly capture of statement periods
+
+  CaptureFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${CaptureFunction}
       RetentionInDays: 30
       Tags:
         - Key: project

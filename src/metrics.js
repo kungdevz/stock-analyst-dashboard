@@ -143,6 +143,15 @@ export function isConsecutive(dates) {
   return true;
 }
 
+const spanWord = (yrs, cap) => (yrs < cap ? `${yrs} years` : `${cap}-year`);
+export function spanLabel(yrs, kind /* 'CAGR' | 'average' | 'trend' */, fyFirst, fyLast, cap = 5) {
+  const w = spanWord(yrs, cap);
+  return kind === 'trend' ? `${w}: ${fyFirst}–${fyLast}` : `${kind}, ${w}: ${fyFirst}–${fyLast}`;
+}
+const nameSuffix = (yrs, cap) => (yrs < cap ? `${yrs} years` : `${cap}-Year`);
+// Catalog names like "Revenue CAGR (5-Year)" swap the bracket; names without one get it appended.
+const withNameSuffix = (name, sfx) => (/\(\d+-Year\)/.test(name) ? name.replace(/\(\d+-Year\)/, `(${sfx})`) : `${name} (${sfx})`);
+
 // Flow item: sum of the last 4 consecutive quarters; otherwise the latest fiscal year ("FY, not TTM").
 export function ttm(ts, name) {
   const qs = (ts?.[name]?.quarterly || []).filter((x) => num(x.value) != null).slice(-4);
@@ -189,14 +198,28 @@ export function computeMetrics(full, opts = {}) {
   const asOf = opts.asOf ?? null;
   const live = asOf == null;
   const R = {};
-  const put = (key, value, fmt, period, { scoreValue, reason } = {}) => {
+  // source: 'self' (own calculation), 'yahoo-fallback' (no own value) or 'yahoo-estimate' (analyst data)
+  const put = (key, value, fmt, period, { scoreValue, reason, source = 'self', yahooValue, nameSuffix: nsfx } = {}) => {
     const v = num(value);
     if (v == null) {
-      R[key] = { value: null, display: 'N/A', period: reason || 'Not reported by Yahoo for this company' };
+      R[key] = { value: null, display: 'N/A', source, period: reason || 'Not reported by Yahoo for this company', ...(nsfx ? { nameSuffix: nsfx } : {}) };
     } else {
-      R[key] = { value: v, display: fmt(v), period, ...(scoreValue !== undefined ? { scoreValue: num(scoreValue) } : {}) };
+      const yv = num(yahooValue);
+      R[key] = {
+        value: v, display: fmt(v), source, period,
+        ...(nsfx ? { nameSuffix: nsfx } : {}),
+        ...(yv != null ? { yahooValue: yv, yahooDisplay: fmt(yv) } : {}),
+        ...(scoreValue !== undefined ? { scoreValue: num(scoreValue) } : {})
+      };
     }
   };
+  // Own calculation first; Yahoo's figure is shown beside it, or used (labelled) when there is no own value.
+  const putOwn = (key, own, yahoo, fmt, period, opts = {}) => {
+    if (num(own) != null) put(key, own, fmt, period, { ...opts, source: 'self', yahooValue: yahoo });
+    else if (num(yahoo) != null) put(key, yahoo, fmt, 'Yahoo value', { ...opts, source: 'yahoo-fallback' });
+    else put(key, null, fmt, period, opts);
+  };
+  const est = { source: 'yahoo-estimate' };
 
   const meta = full.chart?.meta || {};
   const S = live ? (full.summary || {}) : {};
@@ -237,8 +260,8 @@ export function computeMetrics(full, opts = {}) {
     const m = sma(s, n);
     const gap = pct(price, m);
     R[key] = m == null
-      ? { value: null, display: 'N/A', period: `Needs ${n} trading days of history` }
-      : { value: m, scoreValue: gap, display: `${m.toFixed(2)} ${priceCur} (${F.chg(gap)})`, period: `Price vs ${n}-day SMA` };
+      ? { value: null, display: 'N/A', source: 'self', period: `Needs ${n} trading days of history` }
+      : { value: m, scoreValue: gap, source: 'self', display: `${m.toFixed(2)} ${priceCur} (${F.chg(gap)})`, period: `Price vs ${n}-day SMA` };
   }
 
   const closes = s.map((x) => x.c);
@@ -249,7 +272,7 @@ export function computeMetrics(full, opts = {}) {
     const signal = ema(macd, 9);
     const m = macd[macd.length - 1], sg = signal[signal.length - 1];
     R.macdLine = {
-      value: m, scoreValue: (m / price) * 100,
+      value: m, scoreValue: (m / price) * 100, source: 'self',
       display: `${m.toFixed(2)} (signal ${sg.toFixed(2)})`,
       period: `12/26 EMA; ${m >= sg ? 'above' : 'below'} signal`
     };
@@ -294,7 +317,10 @@ export function computeMetrics(full, opts = {}) {
     (q('OperatingCashFlow', k) != null && q('CapitalExpenditure', k) != null ? q('OperatingCashFlow', k) + q('CapitalExpenditure', k) : null);
   const taxRate = (k = 0) => fy('TaxRateForCalcs', k) ?? div(fy('TaxProvision', k), fy('PretaxIncome', k));
   const nopat = (k = 0) => (oi(k) != null ? oi(k) * (1 - (taxRate(k) ?? 0.21)) : null);
-  const debt = fy('TotalDebt');
+  // balance-sheet items: latest quarter, else latest fiscal year
+  const bs = (n) => q(n) ?? fy(n);
+  const debt = bs('TotalDebt');
+  const equityL = q('StockholdersEquity') ?? q('CommonStockEquity') ?? equity();
 
   // TTM flow items (last 4 consecutive quarters, else latest fiscal year). Balance-sheet items use q(...) ?? fy(...).
   const T = {
@@ -313,22 +339,26 @@ export function computeMetrics(full, opts = {}) {
   }
 
   // oldest-first values across available fiscal years
-  const overYears = (fn) => fyDates.map((_, i) => fn(fyDates.length - 1 - i));
+  // Span: real number of year-over-year steps = min(cap, fiscal years - 1); 6 fiscal years give a 5-year span.
   const nYears = fyDates.length;
-  const SPAN = nYears >= 2 ? `${fyL(nYears - 1)}–${FY} (Yahoo provides ${nYears} fiscal years)` : '';
-  const avgGrowth = (fn) => {
-    const v = overYears(fn);
+  const overYears = (fn, yrs = nYears - 1) => Array.from({ length: yrs + 1 }, (_, i) => fn(yrs - i));
+  const spanOf = (cap, kind) => {
+    const yrs = Math.max(0, Math.min(cap, nYears - 1));
+    return { yrs, label: yrs >= 1 ? spanLabel(yrs, kind, fyL(yrs), fyL(0), cap) : '', suffix: yrs >= 1 ? nameSuffix(yrs, cap) : null };
+  };
+  const avgGrowth = (fn, yrs) => {
+    const v = overYears(fn, yrs);
     const g = [];
     for (let i = 1; i < v.length; i++) g.push(pct(v[i], v[i - 1]));
     return g.filter((x) => x != null).length ? avg(g) : null;
   };
-  const cagr = (fn) => {
-    const v = overYears(fn);
+  const cagr = (fn, yrs0) => {
+    const v = overYears(fn, yrs0);
     const a = v[0], b = v[v.length - 1], yrs = v.length - 1;
     return a > 0 && b > 0 && yrs > 0 ? (Math.pow(b / a, 1 / yrs) - 1) * 100 : null;
   };
-  const trend = (fn) => {
-    const v = overYears(fn).filter((x) => x != null);
+  const trend = (fn, yrs) => {
+    const v = overYears(fn, yrs).filter((x) => x != null);
     return v.length >= 2 ? v[v.length - 1] - v[0] : null;
   };
 
@@ -343,8 +373,8 @@ export function computeMetrics(full, opts = {}) {
     F.pct, T.ni.value != null ? T.ni.label : 'TTM');
   put('ebitdaMargin', T.ebitda.value != null && T.rev.value ? (T.ebitda.value / T.rev.value) * 100 : fdPct('ebitdaMargins'),
     F.pct, T.ebitda.value != null ? T.ebitda.label : 'TTM', { reason: 'EBITDA not reported (e.g. banks)' });
-  put('returnOnEquity', ni() != null && equity() ? (ni() / equity()) * 100 : fdPct('returnOnEquity'), F.pct, ni() != null ? FY : 'TTM');
-  put('returnOnAssets', ni() != null && fy('TotalAssets') ? (ni() / fy('TotalAssets')) * 100 : fdPct('returnOnAssets'), F.pct, ni() != null ? FY : 'TTM');
+  put('returnOnEquity', T.ni.value != null && equityL ? (T.ni.value / equityL) * 100 : fdPct('returnOnEquity'), F.pct, T.ni.value != null ? T.ni.label : 'TTM');
+  put('returnOnAssets', T.ni.value != null && bs('TotalAssets') ? (T.ni.value / bs('TotalAssets')) * 100 : fdPct('returnOnAssets'), F.pct, T.ni.value != null ? T.ni.label : 'TTM');
   put('returnOnInvestedCapital', div(nopat(), fy('InvestedCapital')) != null ? div(nopat(), fy('InvestedCapital')) * 100 : null,
     F.pct, `${FY}, NOPAT at ${round1((taxRate() ?? 0.21) * 100)}% tax`);
   put('operatingROIC', div(oi(), fy('InvestedCapital')) != null ? div(oi(), fy('InvestedCapital')) * 100 : null, F.pct, FY);
@@ -355,9 +385,10 @@ export function computeMetrics(full, opts = {}) {
   put('netIncomeGrowthYoY', pct(ni(), ni(1)), F.chg, YOY);
   put('revenueGrowthYoY', pct(rev(), rev(1)), F.chg, YOY);
   put('ebitdaGrowthYoY', pct(fy('EBITDA'), fy('EBITDA', 1)), F.chg, YOY, { reason: 'EBITDA not reported (e.g. banks)' });
-  put('profitMarginTrend', trend((k) => (ni(k) != null && rev(k) ? (ni(k) / rev(k)) * 100 : null)), F.pp, `Net margin change, ${SPAN}`);
-  put('roeTrend', trend((k) => (ni(k) != null && equity(k) ? (ni(k) / equity(k)) * 100 : null)), F.pp, `ROE change, ${SPAN}`);
-  put('debtToEquity', div(debt, equity()), F.ratio, FY);
+  const S5t = spanOf(5, 'trend');
+  put('profitMarginTrend', trend((k) => (ni(k) != null && rev(k) ? (ni(k) / rev(k)) * 100 : null), S5t.yrs), F.pp, `Net margin change, ${S5t.label}`, { nameSuffix: S5t.suffix });
+  put('roeTrend', trend((k) => (ni(k) != null && equity(k) ? (ni(k) / equity(k)) * 100 : null), S5t.yrs), F.pp, `ROE change, ${S5t.label}`, { nameSuffix: S5t.suffix });
+  put('debtToEquity', div(debt, equityL), F.ratio, 'Latest balance sheet');
   const ca = q('CurrentAssets') ?? fy('CurrentAssets');
   const cl = q('CurrentLiabilities') ?? fy('CurrentLiabilities');
   const inv = q('Inventory') ?? fy('Inventory') ?? 0;
@@ -366,16 +397,22 @@ export function computeMetrics(full, opts = {}) {
   put('quickRatio', (ca != null && cl ? (ca - inv) / cl : null) ?? raw(fd, 'quickRatio'), F.ratio, 'Latest balance sheet',
     { reason: 'No current assets/liabilities (e.g. banks)' });
   put('interestCoverage', div(ebit(), fy('InterestExpense')), F.x, FY, { reason: 'No interest expense reported' });
-  const divPaidFY = abs(fy('CashDividendsPaid'));
+  const divPaidFY = abs(T.divPaid.value);
   const payoutLive = raw(sd, 'payoutRatio');
-  const paysDividend = live
-    ? (raw(sd, 'dividendRate') ?? raw(sd, 'trailingAnnualDividendRate') ?? 0) > 0
-    : (divPaidFY ?? 0) > 0;
-  const payoutPct = payoutLive != null ? payoutLive * 100 : (divPaidFY != null && ni() > 0 ? (divPaidFY / ni()) * 100 : null);
-  put('dividendPayoutRatio', paysDividend ? payoutPct : null, F.pct, payoutLive != null ? 'TTM' : `${FY}, dividends / net income`, { reason: 'Company pays no dividend' });
+  // Live: Yahoo's dividend rate decides; when Yahoo reports no rate (or no summary), the statements decide.
+  const liveDivRate = raw(sd, 'dividendRate') ?? raw(sd, 'trailingAnnualDividendRate');
+  const paysDividend = live && liveDivRate != null ? liveDivRate > 0 : (divPaidFY ?? 0) > 0;
+  const payoutSelf = divPaidFY != null && T.ni.value > 0 ? (divPaidFY / T.ni.value) * 100 : null;
+  putOwn('dividendPayoutRatio', paysDividend ? payoutSelf : null, paysDividend && payoutLive != null ? payoutLive * 100 : null, F.pct,
+    `${T.divPaid.label || FY}, dividends / net income`, { reason: 'Company pays no dividend' });
   put('freeCashFlowMargin', div(T.fcf.value, T.rev.value) != null ? div(T.fcf.value, T.rev.value) * 100 : null, F.pct, T.fcf.label || FY);
   put('operatingCashFlowMargin', div(T.ocf.value, T.rev.value) != null ? div(T.ocf.value, T.rev.value) * 100 : null, F.pct, T.ocf.label || FY);
-  put('qualityOfEarnings', div(ocf(), ni()), F.x, `${FY}, OCF / net income`);
+  put('qualityOfEarnings', div(T.ocf.value, T.ni.value), F.x, `${T.ocf.label || FY}, OCF / net income`);
+
+  const sharesFY = bs('OrdinarySharesNumber');
+  const priceFin = toFin(price);
+  const mcapFin = toFin(raw(sd, 'marketCap') ?? raw(S.price, 'marketCap')) ??
+    (priceFin != null && sharesFY ? priceFin * sharesFY : null);
 
   // ---- cash flow (money thresholds in the catalog are USD; scored after FX conversion)
   const M = F.money(finCur);
@@ -391,16 +428,29 @@ export function computeMetrics(full, opts = {}) {
   put('capex', capex, M, fxNote, { scoreValue: usd(capex) });
   put('capexRevenueRatio', div(capex, rev()) != null ? div(capex, rev()) * 100 : null, F.pct, FY);
   put('capexOcfRatio', ocf() > 0 && capex != null ? (capex / ocf()) * 100 : null, F.pct, FY, { reason: 'Operating cash flow not positive' });
-  const repay = abs(fy('RepaymentOfDebt'));
-  put('debtRepayment', repay ?? (fyDates.length ? 0 : null), M, fxNote, { scoreValue: usd(repay ?? 0) });
-  const divPaid = abs(fy('CashDividendsPaid'));
-  put('dividendsPaid', divPaid ?? (fyDates.length && !paysDividend ? 0 : null), M, fxNote, { scoreValue: usd(divPaid ?? 0) });
-  const iss = fy('IssuanceOfCapitalStock'), rep = fy('RepurchaseOfCapitalStock');
-  const netStock = iss == null && rep == null ? (fyDates.length ? 0 : null) : (iss ?? 0) + (rep ?? 0);
-  put('stockIssuanceRepurchase', netStock, M, `${fxNote}; negative = buyback`, { scoreValue: usd(netStock) });
-  put('netChangeInCash', fy('ChangesInCash'), M, fxNote, { scoreValue: usd(fy('ChangesInCash')) });
-  put('ocfCoverage', div(ocf(), debt), F.ratio, `${FY}, OCF / total debt`, { reason: 'No debt reported' });
-  put('fcfCoverage', div(fcf(), debt), F.ratio, `${FY}, FCF / total debt`, { reason: 'No debt reported' });
+  // Size-free ratio rows: value = dollar amount, scoreValue = numerator / base * 100 (null when the base is unusable;
+  // the reason then replaces the period label).
+  const ratioRow = (key, amount, numerator, base, baseName, baseOk, label, reason) => {
+    const ratio = baseOk && numerator != null && base != null ? (numerator / base) * 100 : null;
+    put(key, amount, (v) => (ratio != null ? `${M(v)} (${ratio.toFixed(1)}% of ${baseName})` : M(v)),
+      ratio != null ? label : reason, { scoreValue: ratio });
+  };
+  const flow = (name) => ttm(ts, name);
+  const repayT = flow('RepaymentOfDebt'), divT = flow('CashDividendsPaid');
+  const issT = flow('IssuanceOfCapitalStock'), repT = flow('RepurchaseOfCapitalStock'), cashT = flow('ChangesInCash');
+  const repay = abs(repayT.value);
+  ratioRow('debtRepayment', repay ?? (fyDates.length ? 0 : null), repay ?? 0, T.ocf.value, 'operating cash flow',
+    T.ocf.value > 0, `${T.ocf.label || FY}, repayment / operating cash flow`, 'Operating cash flow not positive');
+  const divPaid = abs(divT.value);
+  ratioRow('dividendsPaid', divPaid ?? (fyDates.length && !paysDividend ? 0 : null), divPaid, T.fcf.value, 'free cash flow',
+    paysDividend && T.fcf.value > 0, `${divT.label || FY}, dividends / free cash flow`, 'No dividend paid, or free cash flow not positive');
+  const netStock = issT.value == null && repT.value == null ? (fyDates.length ? 0 : null) : (issT.value ?? 0) + (repT.value ?? 0);
+  ratioRow('stockIssuanceRepurchase', netStock, netStock, mcapFin, 'market cap', mcapFin > 0,
+    `${issT.label || repT.label || FY}, net issuance / market cap; negative = buyback`, 'Market cap not available');
+  ratioRow('netChangeInCash', cashT.value, cashT.value, T.rev.value, 'revenue', T.rev.value > 0,
+    `${cashT.label || FY}, change in cash / revenue`, 'Revenue not positive');
+  put('ocfCoverage', div(T.ocf.value, debt), F.ratio, `${T.ocf.label || FY}, OCF / total debt`, { reason: 'No debt reported' });
+  put('fcfCoverage', div(T.fcf.value, debt), F.ratio, `${T.fcf.label || FY}, FCF / total debt`, { reason: 'No debt reported' });
   const cogs = fy('CostOfRevenue');
   const dso = div(fy('AccountsReceivable'), rev()) != null ? div(fy('AccountsReceivable'), rev()) * 365 : null;
   const dio = div(fy('Inventory'), cogs) != null ? div(fy('Inventory'), cogs) * 365 : null;
@@ -424,29 +474,27 @@ export function computeMetrics(full, opts = {}) {
   put('bookValueGrowthYoY', pct(fy('CommonStockEquity'), fy('CommonStockEquity', 1)), F.chg, YOY);
   const dps = (k) => abs(fy('CashDividendsPaid', k));
   put('dividendGrowthYoY', pct(dps(0), dps(1)), F.chg, `${YOY}, cash dividends paid`, { reason: 'No dividend history' });
-  put('averageRevenueGrowth3Year', avgGrowth(rev), F.chg, SPAN);
-  put('averageEpsGrowth3Year', avgGrowth((k) => fy('DilutedEPS', k)), F.chg, SPAN);
-  put('averageNetIncomeGrowth3Year', avgGrowth(ni), F.chg, SPAN);
-  put('revenueCAGR5Year', cagr(rev), F.chg, `CAGR ${SPAN}`, { reason: 'Needs positive start and end values' });
-  put('epsCAGR5Year', cagr((k) => fy('DilutedEPS', k)), F.chg, `CAGR ${SPAN}`, { reason: 'Needs positive start and end EPS' });
-  put('operatingIncomeCAGR5Year', cagr(oi), F.chg, `CAGR ${SPAN}`, { reason: 'Needs positive start and end operating income' });
+  const S3a = spanOf(3, 'average'), S5c = spanOf(5, 'CAGR');
+  put('averageRevenueGrowth3Year', avgGrowth(rev, S3a.yrs), F.chg, S3a.label, { nameSuffix: S3a.suffix });
+  put('averageEpsGrowth3Year', avgGrowth((k) => fy('DilutedEPS', k), S3a.yrs), F.chg, S3a.label, { nameSuffix: S3a.suffix });
+  put('averageNetIncomeGrowth3Year', avgGrowth(ni, S3a.yrs), F.chg, S3a.label, { nameSuffix: S3a.suffix });
+  put('revenueCAGR5Year', cagr(rev, S5c.yrs), F.chg, S5c.label, { reason: 'Needs positive start and end values', nameSuffix: S5c.suffix });
+  put('epsCAGR5Year', cagr((k) => fy('DilutedEPS', k), S5c.yrs), F.chg, S5c.label, { reason: 'Needs positive start and end EPS', nameSuffix: S5c.suffix });
+  put('operatingIncomeCAGR5Year', cagr(oi, S5c.yrs), F.chg, S5c.label, { reason: 'Needs positive start and end operating income', nameSuffix: S5c.suffix });
   put('assetGrowthRate', pct(q('TotalAssets'), q('TotalAssets', 1)), F.chg, QOQ || 'Latest vs prior quarter');
   put('workingCapitalGrowth', pct(fy('WorkingCapital'), fy('WorkingCapital', 1)), F.chg, YOY, { reason: 'Working capital not reported (e.g. banks)' });
   put('shareholderEquityGrowth', pct(equity(), equity(1)), F.chg, YOY);
 
   // ---- relative value (live multiples from Yahoo; statement-based ones use latest FY)
-  const sharesFY = fy('OrdinarySharesNumber');
-  const priceFin = toFin(price);
-  const mcapFin = toFin(raw(sd, 'marketCap') ?? raw(S.price, 'marketCap')) ??
-    (priceFin != null && sharesFY ? priceFin * sharesFY : null);
-  const cashFY = fy('CashAndCashEquivalents');
+  const cashFY = bs('CashAndCashEquivalents');
   const ev = toFin(raw(ks, 'enterpriseValue')) ?? (mcapFin != null && debt != null ? mcapFin + debt - (cashFY ?? 0) : null);
-  const epsFY = fy('DilutedEPS');
-  const pe = raw(sd, 'trailingPE') ??
-    (raw(ks, 'trailingEps') > 0 ? div(price, raw(ks, 'trailingEps')) : null) ??
-    (epsFY > 0 && priceFin != null ? priceFin / epsFY : null);
-  put('peRatioTTM', pe, F.x, 'TTM', { reason: 'Negative or no earnings' });
-  put('peRatioForward', raw(sd, 'forwardPE') ?? raw(ks, 'forwardPE'), F.x, 'Next FY estimate', { reason: 'No analyst estimate' });
+  const epsFY = T.eps.value; // TTM diluted EPS (latest fiscal year when fewer than 4 consecutive quarters)
+  const peSelf = epsFY > 0 && priceFin != null ? priceFin / epsFY : null;
+  const peYahoo = raw(sd, 'trailingPE') ??
+    (raw(ks, 'trailingEps') > 0 ? div(price, raw(ks, 'trailingEps')) : null);
+  const pe = peSelf ?? peYahoo;
+  putOwn('peRatioTTM', peSelf, peYahoo, F.x, T.eps.label || 'TTM', { reason: 'Negative or no earnings' });
+  put('peRatioForward', raw(sd, 'forwardPE') ?? raw(ks, 'forwardPE'), F.x, 'Next FY estimate', { reason: 'No analyst estimate', ...est });
   const trend0 = (S.earningsTrend?.trend || []).find((t) => t.period === '0y');
   const trend1 = (S.earningsTrend?.trend || []).find((t) => t.period === '+1y');
   const e0 = raw(trend0?.earningsEstimate, 'avg'), e1 = raw(trend1?.earningsEstimate, 'avg');
@@ -454,33 +502,32 @@ export function computeMetrics(full, opts = {}) {
   const nowS = Date.now() / 1000;
   const fracLeft = fyEnd ? Math.min(1, Math.max(0, (fyEnd - nowS) / YEAR)) : null;
   const epsNTM = e0 != null && e1 != null && fracLeft != null ? fracLeft * e0 + (1 - fracLeft) * e1 : null;
-  put('peRatioNTM', epsNTM > 0 ? div(price, epsNTM) : null, F.x, 'Price / blended next-12-month EPS estimate', { reason: 'No analyst estimates' });
-  put('psRatioTTM', raw(sd, 'priceToSalesTrailing12Months') ?? div(mcapFin, rev()), F.x, live ? 'TTM' : FY);
-  put('pbRatio', raw(ks, 'priceToBook') ?? div(mcapFin, equity()), F.x, 'Latest book value');
+  put('peRatioNTM', epsNTM > 0 ? div(price, epsNTM) : null, F.x, 'Price / blended next-12-month EPS estimate', { reason: 'No analyst estimates', ...est });
+  putOwn('psRatioTTM', div(mcapFin, T.rev.value), raw(sd, 'priceToSalesTrailing12Months'), F.x, T.rev.label || FY);
+  putOwn('pbRatio', div(mcapFin, equityL), raw(ks, 'priceToBook'), F.x, 'Latest book value');
   const shares = raw(ks, 'sharesOutstanding') ?? sharesFY;
-  const ocfPerShare = div(ocf(), shares);
-  put('pcRatio', ocfPerShare > 0 ? div(toFin(price), ocfPerShare) : null, F.x, `Price / ${FY} operating cash flow per share`, { reason: 'Operating cash flow not positive' });
+  const ocfPerShare = div(T.ocf.value, shares);
+  put('pcRatio', ocfPerShare > 0 ? div(toFin(price), ocfPerShare) : null, F.x, `Price / operating cash flow per share, ${T.ocf.label || FY}`, { reason: 'Operating cash flow not positive' });
   const ocfTTM = raw(fd, 'operatingCashflow');
-  const ocfBase = ocfTTM ?? ocf();
-  put('priceToOperatingCashFlow', ocfBase > 0 ? div(mcapFin, ocfBase) : null, F.x,
-    ocfTTM != null ? 'Market cap / TTM operating cash flow' : `Market cap / ${FY} operating cash flow`, { reason: 'Operating cash flow not positive' });
-  put('evToEbitda', raw(ks, 'enterpriseToEbitda') ?? (fy('EBITDA') > 0 ? div(ev, fy('EBITDA')) : null), F.x, 'TTM', { reason: 'EBITDA not reported (e.g. banks)' });
-  put('evToRevenue', raw(ks, 'enterpriseToRevenue') ?? div(ev, rev()), F.x, 'TTM');
-  put('evToFcf', fcf() > 0 ? div(ev, fcf()) : null, F.x, FY, { reason: 'Free cash flow not positive' });
+  putOwn('priceToOperatingCashFlow', T.ocf.value > 0 ? div(mcapFin, T.ocf.value) : null, ocfTTM > 0 ? div(mcapFin, ocfTTM) : null, F.x,
+    `Market cap / operating cash flow, ${T.ocf.label || FY}`, { reason: 'Operating cash flow not positive' });
+  putOwn('evToEbitda', T.ebitda.value > 0 ? div(ev, T.ebitda.value) : null, raw(ks, 'enterpriseToEbitda'), F.x, T.ebitda.label || 'TTM', { reason: 'EBITDA not reported (e.g. banks)' });
+  putOwn('evToRevenue', div(ev, T.rev.value), raw(ks, 'enterpriseToRevenue'), F.x, T.rev.label || 'TTM');
+  put('evToFcf', T.fcf.value > 0 ? div(ev, T.fcf.value) : null, F.x, T.fcf.label || FY, { reason: 'Free cash flow not positive' });
   put('evToInvestedCapital', div(ev, fy('InvestedCapital')), F.x, FY);
   const fwdGrowth = raw(trend1, 'growth');
-  put('pegRatio', pe != null && fwdGrowth > 0 ? pe / (fwdGrowth * 100) : null, F.ratio, 'P/E / next-year EPS growth estimate', { reason: 'Needs positive P/E and growth estimate' });
-  put('pegRatio5Year', raw(ks, 'pegRatio'), F.ratio, 'Yahoo 5-year expected PEG');
+  put('pegRatio', pe != null && fwdGrowth > 0 ? pe / (fwdGrowth * 100) : null, F.ratio, 'P/E / next-year EPS growth estimate', { reason: 'Needs positive P/E and growth estimate', ...est });
+  put('pegRatio5Year', raw(ks, 'pegRatio'), F.ratio, 'Yahoo 5-year expected PEG', est);
   const tbv = q('TangibleBookValue') ?? fy('TangibleBookValue');
   put('priceToTangibleBook', tbv > 0 ? div(mcapFin, tbv) : null, F.x, 'Latest balance sheet', { reason: 'Tangible book not positive' });
-  put('priceToFreeCashFlow', fcf() > 0 ? div(mcapFin, fcf()) : null, F.x, FY, { reason: 'Free cash flow not positive' });
-  const ebitda = fy('EBITDA'), intExp = fy('InterestExpense') ?? 0;
-  put('evMultiple', ebitda != null && ebitda - intExp > 0 ? div(ev, ebitda - intExp) : null, F.x, `${FY}, EV / (EBITDA - interest)`, { reason: 'EBITDA not reported (e.g. banks)' });
+  put('priceToFreeCashFlow', T.fcf.value > 0 ? div(mcapFin, T.fcf.value) : null, F.x, T.fcf.label || FY, { reason: 'Free cash flow not positive' });
+  const ebitda = T.ebitda.value, intExp = ttm(ts, 'InterestExpense').value ?? fy('InterestExpense') ?? 0;
+  put('evMultiple', ebitda != null && ebitda - intExp > 0 ? div(ev, ebitda - intExp) : null, F.x, `${T.ebitda.label || FY}, EV / (EBITDA - interest)`, { reason: 'EBITDA not reported (e.g. banks)' });
   const dy = raw(sd, 'dividendYield') ?? raw(sd, 'trailingAnnualDividendYield');
   put('dividendYield', dy != null ? dy * 100 : (mcapFin ? ((divPaidFY ?? 0) / mcapFin) * 100 : null), F.pct,
     dy != null ? 'Forward annual dividend / price' : `${FY} dividends / market cap`);
-  put('fcfYield', div(fcf(), mcapFin) != null ? div(fcf(), mcapFin) * 100 : null, F.pct, `${FY} FCF / market cap`);
-  put('fcfYieldEnterprise', div(fcf(), ev) != null ? div(fcf(), ev) * 100 : null, F.pct, `${FY} FCF / enterprise value`);
+  put('fcfYield', div(T.fcf.value, mcapFin) != null ? div(T.fcf.value, mcapFin) * 100 : null, F.pct, `${T.fcf.label || FY} FCF / market cap`);
+  put('fcfYieldEnterprise', div(T.fcf.value, ev) != null ? div(T.fcf.value, ev) * 100 : null, F.pct, `${T.fcf.label || FY} FCF / enterprise value`);
   const roe = R.returnOnEquity?.value, roic = R.returnOnInvestedCapital?.value;
   put('roeBasedPe', pe != null && roe > 0 ? pe * (15 / roe) : null, F.x, 'P/E x (15% / ROE)', { reason: 'Needs positive P/E and ROE' });
   put('roicBasedPe', pe != null && roic > 0 ? pe * (15 / roic) : null, F.x, 'P/E x (15% / ROIC)', { reason: 'Needs positive P/E and ROIC' });
@@ -493,12 +540,45 @@ export function computeMetrics(full, opts = {}) {
     'sqrt(22.5 x EPS x book value per share); scored as % of price',
     { scoreValue: grahamPctOfPrice, reason: 'Needs positive EPS and book value' });
   // Peer P/Es are today's values, so history points (asOf) leave this metric out
-  const sp = live ? full.sectorPE : null;
-  put('relativePeVsSector', pe != null && sp?.median > 0 ? pe / sp.median : null, F.x,
-    sp ? `P/E ${pe != null ? pe.toFixed(1) : '?'} vs median ${sp.median.toFixed(1)} of ${sp.count} ${sp.sector} peers` : '',
-    { reason: live ? (pe == null ? 'Negative or no earnings' : 'Not enough sector peers with a P/E') : 'Peer P/E history not available' });
+  const sp = live && Array.isArray(full.sectorPE?.peers) ? full.sectorPE : null;
+  if (!live) {
+    put('relativePeVsSector', null, F.x, '', { reason: 'Peer P/E history not available' });
+    // Point-in-time sector peer P/Es are not stored: live-only, never scored or counted as missing for a past date
+    R.relativePeVsSector.liveOnly = true;
+  } else if (!sp) put('relativePeVsSector', null, F.x, '', { reason: 'Sector peers not loaded' });
+  else {
+    const rp = relativePeVsSector(pe, sp.peers);
+    put('relativePeVsSector', rp.value, F.x, rp.period, { reason: rp.period });
+    R.relativePeVsSector.peerPEs = rp.peerPEs;
+    R.relativePeVsSector.median = rp.median;
+    R.relativePeVsSector.peerCount = rp.count;
+  }
 
   return R;
+}
+
+// ---------------------------------------------------------------- relative P/E vs sector
+
+export const MIN_PE_PEERS = 3;
+
+// Stock's P/E divided by the median P/E of the peers. Each peer's P/E is price / TTM EPS;
+// peers with zero or negative TTM EPS are excluded. Pure: no value (reason in `period`) when
+// the stock has no P/E or fewer than 3 valid peers remain.
+// peers: [{ symbol, price, ttmEps }] -> { value, source: 'self', period, peerPEs: [{ symbol, pe }], median, count }
+export function relativePeVsSector(stockPe, peers) {
+  const peerPEs = (peers || []).map((p) => {
+    const price = num(p?.price), eps = num(p?.ttmEps);
+    return { symbol: p?.symbol, pe: eps != null && eps > 0 && price != null && price > 0 ? price / eps : null };
+  });
+  const pes = peerPEs.filter((p) => p.pe != null).map((p) => p.pe).sort((a, b) => a - b);
+  const out = { value: null, source: 'self', peerPEs, median: null, count: pes.length };
+  if (pes.length < MIN_PE_PEERS) return { ...out, period: `Fewer than ${MIN_PE_PEERS} sector peers with positive TTM earnings (${pes.length})` };
+  const mid = Math.floor(pes.length / 2);
+  const median = pes.length % 2 ? pes[mid] : (pes[mid - 1] + pes[mid]) / 2;
+  out.median = median;
+  const pe = num(stockPe);
+  if (pe == null || pe <= 0) return { ...out, period: 'Negative or no earnings' };
+  return { ...out, value: pe / median, period: `P/E ${pe.toFixed(1)} vs median ${median.toFixed(1)} of ${pes.length} peers (price / TTM EPS)` };
 }
 
 // ---------------------------------------------------------------- whole dashboard model
@@ -548,6 +628,34 @@ export function metricScoreValues(full) {
   return out;
 }
 
+// Resolves one metric's score by its Score_Mode. r: the computeMetrics result for def.key.
+// peerValues: { metricKey: [peer score values] } or null. Returns { score, method, peer, mode }.
+// Used by buildStockData (live) and by the Capture_Job's period scoring, so both score the same way.
+export function resolveScore(def, r, peerValues) {
+  const sv = r.scoreValue !== undefined ? r.scoreValue : r.value;
+  let score = null, method = null, peer = null;
+  const mode = def.scoreMode || 'peer';
+  if (mode === 'info' || !inHealthScore(def) || r.liveOnly) {
+    method = 'info';
+  } else if (r.value != null) {
+    const fixedScore = round1(scoreAgainst(sv, pointsFor(def)));
+    if (mode === 'fixed') {
+      score = fixedScore; method = fixedScore == null ? null : 'fixed';
+    } else {
+      peer = peerValues ? peerBand(sv, peerValues[def.key], higherIsBetter(def)) : null;
+      if (peer) {
+        if (mode === 'hybrid') {
+          score = fixedScore != null ? Math.min(peer.score, fixedScore) : peer.score;
+          peer.fixedScore = fixedScore;
+          peer.binding = fixedScore != null && fixedScore < peer.score ? 'fixed' : 'peer';
+          method = 'hybrid';
+        } else { score = peer.score; method = 'peer'; }
+      } else { score = fixedScore; method = fixedScore == null ? null : 'fixed'; }
+    }
+  }
+  return { score, method, peer, mode };
+}
+
 // opts.peers = { values: { metricKey: [peer score values] }, group: { type, name, count } }
 // Without peers (or with too few for a metric) the catalog thresholds are used: method 'fixed'.
 export function buildStockData(full, catalog, opts = {}) {
@@ -556,18 +664,14 @@ export function buildStockData(full, catalog, opts = {}) {
   const categories = catalog.categories.map((cat) => {
     const metrics = cat.metrics.map((def) => {
       const r = results[def.key] || { value: null, display: 'N/A', period: 'Not calculated' };
-      const sv = r.scoreValue !== undefined ? r.scoreValue : r.value;
-      let score = null, method = null, peer = null;
-      if (!inHealthScore(def)) {
-        method = 'info';
-      } else if (r.value != null) {
-        peer = peerValues ? peerBand(sv, peerValues[def.key], higherIsBetter(def)) : null;
-        if (peer) { score = peer.score; method = 'peer'; }
-        else { score = round1(scoreAgainst(sv, pointsFor(def))); method = score == null ? null : 'fixed'; }
-      }
+      const { score, method, peer, mode } = resolveScore(def, r, peerValues);
       return {
-        key: def.key, name: def.name, tooltip: def.tooltip || '', unit: def.unit,
+        key: def.key, name: r.nameSuffix ? withNameSuffix(def.name, r.nameSuffix) : def.name, tooltip: def.tooltip || '', unit: def.unit,
         value: r.value, display: r.display, period: r.period, score,
+        source: r.source || 'self',
+        scoreMode: (mode === 'info' || !inHealthScore(def)) ? 'info' : mode,
+        ...(r.peerPEs ? { peerPEs: r.peerPEs, median: r.median, peerCount: r.peerCount } : {}),
+        ...(r.yahooValue != null ? { yahooValue: r.yahooValue, yahooDisplay: r.yahooDisplay } : {}),
         rating: method === 'info' ? 'Info' : ratingFromScore(score), method, peer
       };
     });
@@ -582,6 +686,7 @@ export function buildStockData(full, catalog, opts = {}) {
   const methods = {
     peer: all.filter((m) => m.method === 'peer').length,
     fixed: all.filter((m) => m.method === 'fixed').length,
+    hybrid: all.filter((m) => m.method === 'hybrid').length,
     info: all.filter((m) => m.method === 'info').length
   };
 

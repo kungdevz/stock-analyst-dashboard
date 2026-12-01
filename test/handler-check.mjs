@@ -9,7 +9,7 @@ const { createHandler } = require('../lambda/handler.js');
 
 const endpoint = process.env.DYNAMODB_ENDPOINT || 'http://localhost:8000';
 const run = crypto.randomBytes(3).toString('hex');
-const tables = { cache: `handler-test-${run}-cache`, snapshots: `handler-test-${run}-snapshots` };
+const tables = { cache: `handler-test-${run}-cache`, snapshots: `handler-test-${run}-snapshots`, periods: `handler-test-${run}-periods` };
 let fail = 0;
 const ok = (c, m) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fail++; };
 
@@ -128,6 +128,47 @@ try {
   ]) {
     const r = await handler(ev);
     ok(r.statusCode === 404 && json(r).error === 'Not found' && hdr(r), `${label} -> 404 Not found with JSON + no-store headers`);
+  }
+
+  // ---- history route (Requirements 11.x) ----
+  const tenYearCalls = () => calls.filter((u) => /\/v8\/finance\/chart\/HIST/.test(u) && /range=10y/.test(u)).length;
+  const h1 = await handler(event('/api/stock/HIST/history'));
+  ok(h1.statusCode === 200 && hdr(h1), `GET /api/stock/HIST/history -> 200 with JSON + no-store (got ${h1.statusCode})`);
+  const hb = json(h1);
+  ok(hb.symbol === 'HIST' && Array.isArray(hb.periods) && hb.periods.length === 0 && hb.priceSeries.length === 2, '  body has symbol, empty periods and the price series');
+  ok(hb.priceSeries[0].close === 99 && hb.priceSeries[0].volume === 10 && typeof hb.priceSeries[0].date === 'string', '  price rows carry date, close and volume');
+  ok(typeof hb.note === 'string' && /first capture/.test(hb.note), '  note says history builds up from the first capture');
+  ok(tenYearCalls() === 1, `  the chart request uses range=10y (${tenYearCalls()} request)`);
+  const h2 = await handler(event('/api/stock/HIST/history'));
+  ok(h2.statusCode === 200 && tenYearCalls() === 1 && h2.body === h1.body, '  second call is served from the cache: no new chart request, same body');
+  const hItems = await store._rawItems('prices10y:HIST');
+  ok(hItems.length === 1, '  series cached as one item under prices10y:HIST (no per-day rows)');
+
+  const h400 = await handler(event('/api/stock/bad!sym/history'));
+  ok(h400.statusCode === 400 && /Invalid symbol/.test(json(h400).error), `invalid symbol -> 400 (got ${h400.statusCode})`);
+  const h404 = await handler(event('/api/stock/NOPE/history'));
+  ok(h404.statusCode === 404 && /not found/i.test(json(h404).error), `unknown symbol, no saved periods -> 404 (got ${h404.statusCode})`);
+  const h401 = await handler(event('/api/stock/HIST/history', 'GET', { cookies: undefined }));
+  ok(h401.statusCode === 401, `no session -> 401 (got ${h401.statusCode})`);
+
+  // saved periods: returned sorted with category scores, and kept even when Yahoo does not know the symbol
+  const rec = (period, periodEnd, scores) => ({ period, kind: 'quarter', fiscalLabel: period, periodEnd, price: 10, raw: { TotalRevenue: 5 }, metrics: {}, scores, methods: {}, valueSource: {}, capturedAt: 1, revisedAt: null });
+  await store.periods.put('NOPESAVED', '2025-Q2', rec('2025-Q2', '2025-06-30', {}));
+  await store.periods.put('NOPESAVED', '2025-Q1', rec('2025-Q1', '2025-03-31', {}));
+  const hs = await handler(event('/api/stock/NOPESAVED/history'));
+  const hsb = json(hs);
+  ok(hs.statusCode === 200 && hsb.periods.map((p) => p.period).join() === '2025-Q1,2025-Q2', `saved periods without Yahoo data -> 200, oldest first (got ${hs.statusCode})`);
+  ok(hsb.priceSeries.length === 0 && Array.isArray(hsb.warnings) && hsb.periods[0].categoryScores && 'raw' in hsb.periods[0], '  empty price series with a warning; periods carry categoryScores and raw');
+  const allPeriodItems = await store.periods.list('HIST');
+  ok(allPeriodItems.length === 0, '  history read writes nothing to the Periods_Table');
+
+  // Express and Lambda parity: server.js sends api.history(symbol) as-is; compare it with the Lambda reply
+  const { createApi } = require('../lib/api.js');
+  const api = createApi({ store, fetchImpl, logger: quiet });
+  for (const sym of ['HIST', 'NOPE', 'NOPESAVED', 'bad!sym']) {
+    const viaApi = await api.history(sym);
+    const viaLambda = await handler(event(`/api/stock/${encodeURIComponent(sym)}/history`));
+    ok(viaLambda.statusCode === viaApi.status && JSON.stringify(json(viaLambda)) === JSON.stringify(viaApi.body), `Express/Lambda parity for ${sym}: status ${viaApi.status} and same body`);
   }
 } catch (e) {
   ok(false, `unexpected error: ${e.message}`);

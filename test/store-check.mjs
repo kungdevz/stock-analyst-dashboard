@@ -4,10 +4,11 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { createStore } = require('../lib/store.js');
+const { DynamoDBClient, DescribeTableCommand, DescribeTimeToLiveCommand, DeleteTableCommand } = require('@aws-sdk/client-dynamodb');
 
 const endpoint = process.env.DYNAMODB_ENDPOINT || 'http://localhost:8000';
 const run = crypto.randomBytes(3).toString('hex');
-const tables = { cache: `store-test-${run}-cache`, snapshots: `store-test-${run}-snapshots` };
+const tables = { cache: `store-test-${run}-cache`, snapshots: `store-test-${run}-snapshots`, periods: `store-test-${run}-periods` };
 let fail = 0;
 const ok = (c, m) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fail++; };
 
@@ -69,10 +70,34 @@ try {
   ok(list.map((x) => x.day).join(',') === '2026-11-28,2026-11-29,2026-11-30', `snapshots in date order (${list.map((x) => x.day).join(',')})`);
   ok(list[1].health === 3.5 && list[1].scores['Cash Flow'] === 3.1 && list[1].scores.Growth === null, 'same-day snapshot overwritten; null scores kept');
   ok((await store.listSnapshots('NONE')).length === 0, 'no snapshots -> empty list');
+  // periods table: keys symbol/period, TTL on ttl
+  const raw0 = new DynamoDBClient({ region: 'ap-southeast-7', endpoint, credentials: { accessKeyId: 'local', secretAccessKey: 'local' } });
+  const keysOf = async (name) => (await raw0.send(new DescribeTableCommand({ TableName: name }))).Table.KeySchema.map((k) => `${k.AttributeName}:${k.KeyType}`).join(',');
+  ok((await keysOf(tables.periods).catch((e) => e.name)) === 'symbol:HASH,period:RANGE', 'periods table has keys symbol (HASH) + period (RANGE)');
+  const ttlDesc = await raw0.send(new DescribeTimeToLiveCommand({ TableName: tables.periods })).catch(() => null);
+  ok(ttlDesc?.TimeToLiveDescription?.AttributeName === 'ttl' && ['ENABLED', 'ENABLING'].includes(ttlDesc.TimeToLiveDescription.TimeToLiveStatus), 'periods table has TTL enabled on ttl');
+  // periods put/get/list round trip; list ascending by period key
+  const rec = (period, extra = {}) => ({ kind: period.startsWith('FY') ? 'annual' : 'quarterly', fiscalLabel: period, periodEndDate: '2025-09-28', statements: { TotalRevenue: 100, NetIncome: null }, metrics: { grossMargin: { value: 42.5 } }, scores: { grossMargin: { score: 4, method: 'fixed' } }, capturedAt: '2026-11-30T00:00:00Z', revisedAt: null, ttl: 2000000000, ...extra });
+  await store.periods.put('TEST.BK', '2025-Q3', rec('2025-Q3', { fiscalLabel: 'FY2025 Q4' }));
+  await store.periods.put('TEST.BK', 'FY2025', rec('FY2025'));
+  await store.periods.put('TEST.BK', '2024-Q4', rec('2024-Q4'));
+  await store.periods.put('OTHER.BK', 'FY2025', rec('FY2025'));
+  const pg = await store.periods.get('TEST.BK', '2025-Q3');
+  ok(pg && pg.symbol === 'TEST.BK' && pg.period === '2025-Q3' && pg.fiscalLabel === 'FY2025 Q4' && pg.statements.TotalRevenue === 100 && pg.statements.NetIncome === null && pg.scores.grossMargin.method === 'fixed' && pg.revisedAt === null, 'periods.get round trip (nulls kept)');
+  ok((await store.periods.get('TEST.BK', 'FY1999')) == null, 'periods.get missing -> null');
+  const pl = await store.periods.list('TEST.BK');
+  ok(pl.map((x) => x.period).join(',') === '2024-Q4,2025-Q3,FY2025', `periods.list ascending, only that symbol (${pl.map((x) => x.period).join(',')})`);
+  await store.periods.put('TEST.BK', 'FY2025', rec('FY2025', { revisedAt: '2026-12-01T00:00:00Z' }));
+  const pl2 = await store.periods.list('TEST.BK');
+  ok(pl2.length === 3 && pl2.find((x) => x.period === 'FY2025').revisedAt === '2026-12-01T00:00:00Z', 'periods.put overwrites the same symbol+period');
+  ok((await store.periods.list('NONE')).length === 0, 'periods.list unknown symbol -> empty');
+  // snapshots table unchanged: still symbol + day, no TTL needed
+  ok((await keysOf(tables.snapshots)) === 'symbol:HASH,day:RANGE', 'snapshots table unchanged (symbol + day)');
 } catch (e) {
   ok(false, `unexpected error: ${e.stack || e.message}`);
 } finally {
   await store._dropTables().catch(() => {});
+  await new DynamoDBClient({ region: 'ap-southeast-7', endpoint, credentials: { accessKeyId: 'local', secretAccessKey: 'local' } }).send(new DeleteTableCommand({ TableName: tables.periods })).catch(() => {});
 }
 
 // clear error when DynamoDB Local is not running
@@ -86,3 +111,4 @@ try {
 
 console.log(fail ? `\n${fail} FAILED` : '\nALL PASSED');
 process.exit(fail ? 1 : 0);
+

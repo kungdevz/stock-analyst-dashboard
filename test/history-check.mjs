@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import { buildHistory, buildStockData, computeMetrics } from '../src/metrics.js';
 import { installFetchCookie } from './lib/session.mjs';
+import { compareNewestPeriod } from './lib/live-equality.mjs';
 // Every /api/stock route needs a signed-in session
 await installFetchCookie(process.env.BASE_URL || 'http://localhost:3000');
 
@@ -27,6 +28,12 @@ for (const sym of syms) {
   const d = buildStockData(full, catalog);
   const live = h[h.length - 1].scores;
   for (const c of d.categories) ok(Math.abs((live[c.category] ?? -1) - (c.categoryScore ?? -1)) < 0.051, `${sym} live ${c.category} ${live[c.category]} vs ${c.categoryScore}`);
+
+  // capture path: the newest Period scored by the Capture_Job equals the live scores on the same data
+  // (Yahoo analyst estimates left out of both sides)
+  const eq = compareNewestPeriod(full, catalog);
+  for (const m of eq.mismatches) ok(false, `${sym} newest period ${eq.period} ${m.category}: live ${m.live} vs capture ${m.captured}`);
+  console.log(`  capture path, newest period ${eq.period}: ${eq.compared} categories compared, ${eq.mismatches.length} differ`);
 
   // no look-ahead: an as-of date a year ago must not see the latest fiscal year
   const lastFY = (full.timeseries.TotalRevenue?.annual || []).at(-1)?.date;

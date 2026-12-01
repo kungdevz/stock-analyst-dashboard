@@ -23,6 +23,19 @@ Optional `.env` in the project root (git-ignored), read by `server.js`:
 | `PORT` | Port for the server | `3000` |
 | `DYNAMODB_ENDPOINT` | DynamoDB Local endpoint (set automatically by `npm run dev`) | `http://localhost:8000` |
 
+## npm scripts
+
+| Script | Purpose |
+|---|---|
+| `npm run dev` | Start the Podman machine and DynamoDB Local, create the tables, run `node server.js` on `PORT` (default 3000) |
+| `npm run capture` | Save statement periods for the tracked list. `-- --list` prints the list and saves nothing |
+| `npm run backtest` | Run and save a backtest (localhost only). `-- --list`, `--signal` and the other flags are under Backtest |
+| `npm run seed:auth` | Create the invite-only user pool in the AWS Emulator and invite the administrator |
+| `npm run mailbox` | Show the codes and temporary passwords the emulator would have emailed. `-- --clear` deletes what it shows, `-- --email <address>` shows one person's mail |
+| `npm run check:template` | Deploy `template.yaml` into the AWS Emulator, check every resource, delete the stack |
+| `npm run test:handler` | Same as `node test/handler-check.mjs` (Lambda handler, needs DynamoDB Local) |
+| `npm run test:backtest-ui` | Same as `node test/backtest-ui-check.mjs` (Backtest page in Chrome) |
+
 ## Run
 
 ```powershell
@@ -63,6 +76,46 @@ Deploys `template.yaml` into the AWS Emulator with `sam build` and `sam deploy`,
 | `GET /api/stock/:symbol/sector` | Sector peers and rank |
 | `GET /api/stock/:symbol/events` | Description, upcoming and recent events |
 | `GET /api/stock/:symbol/snapshots` | Saved daily score snapshots |
+| `GET /api/stock/:symbol/history` | Saved statement periods, scores per period and 10 years of daily prices |
+| `/api/auth/*`, `/api/me*`, `/api/admin/users` | Sign-in, profile and watchlist, user administration |
+| `/api/backtest/*` | Backtest runs (localhost only) |
+
+## Statement history
+
+Yahoo returns only the latest 4 fiscal years and 5 quarters of statements. The capture job saves every period it sees in the periods table (`stock-dashboard-${Stage}-periods`), so history grows over time. It covers every symbol in any user's watchlist plus each one's peer group.
+
+```powershell
+npm run capture             # save periods for the tracked list (needs DynamoDB Local)
+npm run capture -- --list   # print the tracked list and capture nothing
+```
+
+A run that uses up its time budget saves a resume point and continues from it next time. Running it twice on unchanged Yahoo data changes nothing. The weekly schedule (`CaptureFunction` in `template.yaml`) is defined but not deployed.
+
+The **History** tab shows category scores per saved period, a table of key metrics with a picker to add or remove metrics, and Price Momentum over 10 years of daily prices. Statement history starts with 4 fiscal years and 5 quarters at the first capture and reaches 10 years of annual data about 2032.
+
+## Backtest (localhost only)
+
+Tests how the dashboard's scores and a buy/sell strategy would have done on saved statement history and Yahoo prices. It runs only against DynamoDB Local; the store, CLI and API refuse any other endpoint, and the backtest table and routes are not in `template.yaml` or `lambda/`.
+
+```powershell
+
+npm run backtest                      # run with the defaults below and save the run
+
+npm run backtest -- --list            # print saved runs and run nothing
+
+npm run backtest -- --signal          # signal diagnostics only (no strategy figures)
+
+npm run backtest -- --market TH --from 2024-01-01 --to 2026-01-01 --out report.md
+
+```
+
+Needs `DYNAMODB_ENDPOINT` set to a local endpoint (`npm run dev` sets it). Options: `--market`, `--universe`, `--from`, `--to`, `--entry`, `--exit`, `--rebalance`, `--rebalance-mode`, `--no-trade-band`, `--static-sleeve`, `--weighting`, `--fixed-weights`, `--cash-target`, `--max-deploy`, `--contrib`, `--contrib-amount`, `--contrib-every`, `--capital`, `--risk-free`, `--max-positions`, `--max-weight`, `--commission-bps`, `--slippage-bps`, `--oos`, `--seed`, `--horizon`, `--groups`, `--min-coverage`, `--walk-forward`, `--signal`, `--list`, `--out`. Exit codes: 0 done, 1 invalid setting, 2 refused, 3 data or store failure.
+
+Defaults: market `US`; buy when health score >= 3.5, sell when below 3.0; rebalance every 3 months to target with a 20% no-trade band; up to 20 positions, 10% max weight, equal weighting, no cash reserve; lump-sum 10,000 starting capital; 10 bps commission and 10 bps slippage; last 30% of dates held out of sample; signal horizon 252 days, 5 groups, seed 12345.
+
+The **Backtest** page (http://localhost:3000/backtest.html, linked from the dashboard header, needs sign-in) has the same settings and a signal-only toggle. It shows the disclaimer, verdict, signal summary, performance figures, equity curve against both benchmarks, allocation over time and trades.
+
+A backtest cannot promise profit and is not investment advice. Results rest on a short statement history (Yahoo gives 4 fiscal years and 5 quarters) that grows over time as the capture job saves periods, so early runs are thin and may be refused or marked low-confidence. Real AWS deployment comes later and is not part of this feature.
 
 ## Project structure
 
@@ -73,12 +126,16 @@ src/                       Dashboard, charts, metrics, metric docs, events (ES m
 data/metrics-catalog.json  Metric definitions and scoring
 server.js                  Express: static files + API on :3000
 lib/api.js                 Route code shared by Express and Lambda (Yahoo client, scoring)
-lib/store.js               DynamoDB store (cache, snapshots, sessions, users)
+lib/store.js               DynamoDB store (cache, snapshots, sessions, users, periods; backtests locally)
+lib/auth.js                Cognito sign-in, sessions, profile and admin routes
+lib/capture.js, tracked.js, period-scoring.js   Statement capture job, tracked list, per-period scores
+lambda/capture-handler.js  Weekly capture Lambda entry point (not deployed)
+lib/backtest/              Backtest engine (pure: no network or database calls)
 lib/aws-local.js           AWS Emulator connection settings (local only)
 lambda/handler.js          Lambda entry point (API Gateway HTTP API)
 template.yaml              SAM template (S3 + CloudFront, Lambda + HTTP API, DynamoDB)
 compose.yaml               DynamoDB Local and AWS Emulator containers
-scripts/                   dev, seed-auth, mailbox, check-template
+scripts/                   dev, seed-auth, mailbox, check-template, capture, backtest
 infra/aws-emulator/        Emulator Dockerfile and its local email-code Lambda
 test/                      Check scripts (node test/<file>.mjs)
 docs/                      Metric audit notes, AWS probe result
@@ -91,10 +148,16 @@ Each check is a script in `test/`, run with `node test/<file>.mjs`. Most read `B
 | Script | Needs |
 |---|---|
 | `store-check`, `handler-check` | DynamoDB Local |
-| `events-check` | nothing (fixtures) |
+| `events-check`, `capture-check`, `tracked-check`, `period-scoring-check`, `live-equality-check`, `live-equality-property-check` | nothing (fixtures, offline) |
+| `self-calc-audit` | running server with live Yahoo data; writes `docs/metric-self-calc-audit.md` |
+| `check-links` | network (checks that the "check real data" pages respond) |
 | `e2e-check`, `docs-check`, `metrics-check`, `history-check`, `browser-check` | running server and the AWS Emulator: every `/api/stock` route needs a session, which `test/lib/session.mjs` gets for a reusable test user; `browser-check` needs Chrome (`CHROME_PATH`) |
 | `auth-check` | DynamoDB Local and the AWS Emulator; starts its own server |
 | `seed-auth-check` | AWS Emulator after `npm run seed:auth` |
+| `backtest-config-check`, `backtest-rules-check`, `backtest-pit-check`, `backtest-signal-check`, `backtest-strategy-check`, `backtest-engine-check`, `backtest-rebalance-check`, `backtest-contributions-check`, `backtest-smoke-check` | nothing (fixtures, offline) |
+| `backtest-store-check`, `backtest-cli-check` | DynamoDB Local |
+| `backtest-api-check` | DynamoDB Local and the AWS Emulator; also checks that `template.yaml` and `lambda/handler.js` have no backtest resource or route |
+| `backtest-ui-check` (`npm run test:backtest-ui`) | DynamoDB Local, the AWS Emulator and Chrome; starts its own server |
 
 Every `/api` route except `/api/auth/*` needs a signed-in session. Accounts are invite only; see `.kiro/specs/aws-deployment/design.md` (Phase 3).
 

@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "name": "Infra changes to aws-deployment",
+  "description": "When an infrastructure file changes (template.yaml, lambda/, or the DynamoDB table setup in lib/store.js), record the change in the aws-deployment spec so all infrastructure provisioning is tracked in one place.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "template.yaml",
+      "lambda/**",
+      "lib/store.js"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "An infrastructure file changed (template.yaml, a lambda/ handler, or the table setup in lib/store.js). Keep all infrastructure provisioning tracked in one place: update .kiro/specs/aws-deployment/tasks.md to reflect this change - a new or changed DynamoDB table, Lambda function, EventBridge schedule, IAM policy, environment variable, or CloudFront/API route. Add or update a task under the right phase and state whether it is local-only (AWS Emulator / DynamoDB Local) or a prod deployment step; cross-reference the owning feature spec. Edit only the aws-deployment spec and, if needed, docs. Do not create, change or delete any real AWS resource, and do not modify template.yaml or lambda/ here. Report what you recorded."
+  }
+}

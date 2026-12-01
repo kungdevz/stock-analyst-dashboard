@@ -8,6 +8,8 @@
 // src: which source pages to link  P=price history  IDX=market index  IS=income statement
 //   BS=balance sheet  CF=cash flow  KS=key statistics  AN=analyst estimates
 
+import { ttm } from './metrics.js';
+
 const LABELS = {
   TotalRevenue: 'Total revenue', CostOfRevenue: 'Cost of revenue', GrossProfit: 'Gross profit',
   OperatingIncome: 'Operating income', NetIncome: 'Net income', EBITDA: 'EBITDA', EBIT: 'EBIT',
@@ -58,7 +60,7 @@ const D = {
   operatingMargin: { f: 'Operating income ÷ total revenue × 100 (falls back to Yahoo TTM operating margin, e.g. banks)', inputs: ['A:OperatingIncome', 'A:TotalRevenue', 'S:financialData.operatingMargins'], src: ['IS', 'KS'] },
   netProfitMargin: { f: 'Net income ÷ total revenue × 100', inputs: ['A:NetIncome', 'A:TotalRevenue'], src: ['IS'] },
   ebitdaMargin: { f: 'EBITDA ÷ total revenue × 100', inputs: ['A:EBITDA', 'A:TotalRevenue'], src: ['IS'] },
-  returnOnEquity: { f: "Net income ÷ stockholders' equity at fiscal year end × 100", inputs: ['A:NetIncome', 'A:StockholdersEquity'], src: ['IS', 'BS'] },
+  returnOnEquity: { f: "TTM net income ÷ stockholders' equity in the latest quarter × 100 (latest fiscal year when fewer than 4 consecutive quarters)", inputs: ['T:NetIncome', 'Q:StockholdersEquity'], src: ['IS', 'BS'] },
   returnOnAssets: { f: 'Net income ÷ total assets at fiscal year end × 100', inputs: ['A:NetIncome', 'A:TotalAssets'], src: ['IS', 'BS'] },
   returnOnInvestedCapital: { f: 'NOPAT ÷ invested capital × 100, where NOPAT = operating income × (1 − tax rate). Operating income falls back to EBIT, then pretax income + interest expense (banks). Tax rate = Yahoo "tax rate for calcs", else tax provision ÷ pretax income, else 21%', inputs: ['A:OperatingIncome', 'A:EBIT', 'A:PretaxIncome', 'A:InterestExpense', 'A:TaxRateForCalcs', 'A:InvestedCapital'], src: ['IS', 'BS'] },
   operatingROIC: { f: 'Operating income (or EBIT) ÷ invested capital × 100, before tax', inputs: ['A:OperatingIncome', 'A:EBIT', 'A:InvestedCapital'], src: ['IS', 'BS'] },
@@ -70,7 +72,7 @@ const D = {
   ebitdaGrowthYoY: { f: '(EBITDA this FY − last FY) ÷ |last FY| × 100', inputs: ['A:EBITDA', 'A1:EBITDA'], src: ['IS'] },
   profitMarginTrend: { f: 'Net margin in the latest FY − net margin in the earliest FY Yahoo provides (percentage points)', score: 'Catalog words mapped to pp change: −3 Poor (declining) · −0.5 Weak · 0 Fair (stable) · +1 Good (improving) · +3 Great', src: ['IS'] },
   roeTrend: { f: 'ROE in the latest FY − ROE in the earliest FY Yahoo provides (percentage points)', score: 'Catalog words mapped to pp change: −3 Poor · −0.5 Weak · 0 Fair · +1 Good · +3 Great', src: ['IS', 'BS'] },
-  debtToEquity: { f: "Total debt ÷ stockholders' equity (ratio, not %)", inputs: ['A:TotalDebt', 'A:StockholdersEquity'], src: ['BS'] },
+  debtToEquity: { f: "Total debt ÷ stockholders' equity, both from the latest quarter balance sheet (ratio, not %)", inputs: ['Q:TotalDebt', 'Q:StockholdersEquity'], src: ['BS'] },
   currentRatio: { f: 'Current assets ÷ current liabilities (latest quarter balance sheet)', inputs: ['Q:CurrentAssets', 'Q:CurrentLiabilities', 'S:financialData.currentRatio'], src: ['BS', 'KS'] },
   quickRatio: { f: '(Current assets − inventory) ÷ current liabilities (latest quarter)', inputs: ['Q:CurrentAssets', 'Q:Inventory', 'Q:CurrentLiabilities', 'S:financialData.quickRatio'], src: ['BS', 'KS'] },
   interestCoverage: { f: 'EBIT ÷ interest expense (EBIT falls back to operating income, then pretax income + interest expense)', inputs: ['A:EBIT', 'A:InterestExpense'], src: ['IS'] },
@@ -90,10 +92,10 @@ const D = {
   capex: { f: '|Capital expenditure|', inputs: ['A:CapitalExpenditure'], src: ['CF'] },
   capexRevenueRatio: { f: '|Capital expenditure| ÷ total revenue × 100', inputs: ['A:CapitalExpenditure', 'A:TotalRevenue'], src: ['CF', 'IS'] },
   capexOcfRatio: { f: '|Capital expenditure| ÷ operating cash flow × 100 (needs positive OCF)', inputs: ['A:CapitalExpenditure', 'A:OperatingCashFlow'], src: ['CF'] },
-  debtRepayment: { f: '|Repayment of debt| (0 if none reported)', inputs: ['A:RepaymentOfDebt'], src: ['CF'] },
-  dividendsPaid: { f: '|Cash dividends paid| (0 if the company pays none)', inputs: ['A:CashDividendsPaid'], src: ['CF'] },
-  stockIssuanceRepurchase: { f: 'Issuance of capital stock + repurchase of capital stock (repurchases are negative, so negative = net buyback)', inputs: ['A:IssuanceOfCapitalStock', 'A:RepurchaseOfCapitalStock'], src: ['CF'] },
-  netChangeInCash: { f: 'Net increase/(decrease) in cash for the fiscal year', inputs: ['A:ChangesInCash'], src: ['CF'] },
+  debtRepayment: { f: '|Repayment of debt| (0 if none reported)', score: 'Scored as |repayment of debt| ÷ operating cash flow × 100. Higher is better. Not scored when operating cash flow is zero or negative.', inputs: ['A:RepaymentOfDebt', 'A:OperatingCashFlow'], src: ['CF'] },
+  dividendsPaid: { f: '|Cash dividends paid| (0 if the company pays none)', score: 'Scored as |dividends paid| ÷ free cash flow × 100 (dividend cover). Lower is better. Not scored when no dividend is paid or free cash flow is zero or negative.', inputs: ['A:CashDividendsPaid', 'A:FreeCashFlow'], src: ['CF'] },
+  stockIssuanceRepurchase: { f: 'Issuance of capital stock + repurchase of capital stock (repurchases are negative, so negative = net buyback)', score: 'Scored as net issuance ÷ market cap × 100. Lower is better (negative = net buyback).', inputs: ['A:IssuanceOfCapitalStock', 'A:RepurchaseOfCapitalStock', 'S:summaryDetail.marketCap'], src: ['CF', 'KS'] },
+  netChangeInCash: { f: 'Net increase/(decrease) in cash for the fiscal year', score: 'Scored as net change in cash ÷ revenue × 100. Higher is better.', inputs: ['A:ChangesInCash', 'A:TotalRevenue'], src: ['CF', 'IS'] },
   ocfCoverage: { f: 'Operating cash flow ÷ total debt', inputs: ['A:OperatingCashFlow', 'A:TotalDebt'], src: ['CF', 'BS'] },
   fcfCoverage: { f: 'Free cash flow ÷ total debt', inputs: ['A:FreeCashFlow', 'A:TotalDebt'], src: ['CF', 'BS'] },
   cashConversionCycle: { f: 'DIO + DSO − DPO (days)', inputs: ['A:Inventory', 'A:AccountsReceivable', 'A:AccountsPayable', 'A:CostOfRevenue', 'A:TotalRevenue'], src: ['BS', 'IS'] },
@@ -154,7 +156,7 @@ export function getMetricDoc(key) {
 }
 
 // Human-readable input list for the glossary: "Basic EPS (latest fiscal year)", ...
-const WHEN = { A: 'latest fiscal year', A1: 'prior fiscal year', Q: 'latest quarter', Q1: 'prior quarter', S: 'Yahoo key statistics' };
+const WHEN = { A: 'latest fiscal year', A1: 'prior fiscal year', T: 'trailing 12 months', Q: 'latest quarter', Q1: 'prior quarter', S: 'Yahoo key statistics' };
 export function describeInputs(inputs) {
   return (inputs || []).map((spec) => {
     const [kind, field] = spec.split(':');
@@ -207,6 +209,10 @@ export function resolveInputs(full, inputs) {
       const v = full.summary?.[mod]?.[f];
       value = typeof v?.raw === 'number' ? v.raw : null;
       when = 'Yahoo statistics';
+    } else if (kind === 'T') {
+      const t = ttm(ts, field);
+      value = t.value;
+      when = t.fellBackToFY ? 'latest fiscal year (fewer than 4 consecutive quarters)' : t.label;
     } else {
       const annual = kind.startsWith('A');
       const back = kind.endsWith('1') ? 1 : 0;
@@ -220,3 +226,4 @@ export function resolveInputs(full, inputs) {
   }
   return out;
 }
+

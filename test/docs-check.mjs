@@ -12,6 +12,40 @@ const tsTypes = new Set([...serverSrc.matchAll(/'([A-Z][A-Za-z]+)'/g)].map((m) =
 let fail = 0;
 const ok = (c, m) => { if (!c) { console.log('FAIL', m); fail++; } };
 
+// Quarterly-history docs: README, docs/requirements.md and glossary.html cover the command, endpoint, table and terms
+const readDoc = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
+const docChecks = {
+  '../README.md': [
+    ['capture command', /npm run capture\b/], ['--list option', /npm run capture -- --list/],
+    ['history endpoint', /\/api\/stock\/:symbol\/history/], ['periods table', /stock-dashboard-\$\{Stage\}-periods/],
+    ['History tab', /\*\*History\*\* tab/], ['capture schedule', /CaptureFunction/],
+    ['backtest command', /npm run backtest\b/], ['backtest --list', /npm run backtest -- --list/], ['backtest --signal', /npm run backtest -- --signal/],
+    ['backtest --walk-forward', /--walk-forward/], ['backtest defaults', /Defaults:/], ['Backtest page', /backtest\.html/],
+    ['backtest localhost only', /Backtest \(localhost only\)/], ['no profit promise', /cannot promise profit/], ['history grows', /grows over time/], ['AWS comes later', /Real AWS deployment comes later/],
+  ],
+  '../docs/requirements.md': [
+    ['capture command', /npm run capture\b/], ['--list option', /npm run capture -- --list/],
+    ['history endpoint', /\/api\/stock\/:symbol\/history/], ['periods table', /stock-dashboard-\$\{Stage\}-periods/],
+    ['period key rule', /calendar quarter/i], ['availability dates', /2032[\s\S]*2035/], ['History tab', /\*\*History tab\.\*\*/],
+    ['Backtest_API routes', /GET \/api\/backtest\/runs[\s\S]*POST \/api\/backtest\/runs[\s\S]*DELETE \/api\/backtest\/runs\/:runId/], ['Backtests_Table', /stock-dashboard-local-backtests/], ['Backtests_Table not in template', /not in `template\.yaml`/],
+  ],
+  '../glossary.html': [
+    ['value sources section', /id="value-sources"/], ['yahoo-fallback source', /yahoo-fallback/],
+    ['yahoo analyst estimate', /Yahoo analyst estimate/], ['TTM section', /id="ttm"/], ['FY, not TTM label', /FY, not TTM/],
+    ['spans section', /id="spans"/], ['periods section', /id="periods"/], ['calendar quarter key', /calendar quarter/i],
+    ['4 fiscal years and 5 quarters', /4 fiscal years and 5 quarters/], ['2032 and 2035', /2032[\s\S]*2035/],
+  ],
+};
+for (const [file, checks] of Object.entries(docChecks)) {
+  const text = readDoc(file);
+  for (const [name, re] of checks) ok(re.test(text), `${file.slice(3)} covers ${name}`);
+}
+// glossary script describes the same terms (the Glossary_Page reads it)
+{
+  const g = readDoc('../src/glossary.js');
+  ok(/hybrid/.test(g), 'src/glossary.js describes hybrid Score_Mode');
+}
+
 for (const cat of catalog.categories) for (const def of cat.metrics) {
   const d = getMetricDoc(def.key);
   ok(d.f && d.f !== 'See src/metrics.js', `${def.key} has formula`);

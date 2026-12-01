@@ -4,7 +4,7 @@
 
 This document describes the requirements for the Stock Analyst Dashboard, a web application for analyzing stock market data, financial metrics, and investment insights. It also holds the full metric catalog (five categories, 104 metrics) that the dashboard scores.
 
-**Data source:** Yahoo Finance, fetched by a local Express server (`server.js`) and cached in SQLite (`data/stock-cache.db`).
+**Data source:** Yahoo Finance, fetched by a local Express server (`server.js`) and cached in DynamoDB (DynamoDB Local on the PC, selected with `DYNAMODB_ENDPOINT`; Amazon DynamoDB in prod). The Cache and Snapshots tables use TTL.
 **Reference stocks:** `data/TSLA.json` (Tesla, Inc., NASDAQ, USD) and `data/UNKNOWN2.json` (placeholder sample, USD) are sample files used for layout and import testing. Live data is loaded by symbol, for example `TSLA`, `KBANK`, `PTT.BK`.
 
 ---
@@ -57,7 +57,7 @@ Five health series, each scored 0 to 5 and shown with a history line chart built
 - Main stock data cache: 10 minutes.
 - Chart, index and FX data cache: 6 hours.
 - Sector peers cache: 12 hours.
-- Daily score snapshots are stored in SQLite and served by `GET /api/stock/:symbol/snapshots`.
+- Daily score snapshots are stored in the DynamoDB Snapshots table and served by `GET /api/stock/:symbol/snapshots`.
 
 ---
 
@@ -499,7 +499,7 @@ Each metric must include:
 **Priority:** High
 **Status:** Primary data source
 
-Accessed through the local Express server, which caches responses in SQLite:
+Accessed through the local Express server, which caches responses in the DynamoDB Cache table (DynamoDB Local on the PC, Amazon DynamoDB in prod):
 
 - Stock quotes and price history (chart endpoint)
 - Quote summary modules (financial data, key statistics, profile)
@@ -510,14 +510,47 @@ Accessed through the local Express server, which caches responses in SQLite:
 
 | Endpoint | Description |
 |---|---|
-| `GET /api/stock/:symbol` | Basic stock data |
-| `GET /api/stock/:symbol/quotes` | Quotes |
-| `GET /api/stock/:symbol/summary` | Summary |
-| `GET /api/stock/:symbol/financials` | Financial statements |
-| `GET /api/stock/:symbol/profile` | Company profile |
+| `GET /api/stock/:symbol/quotes` | One year of daily prices |
 | `GET /api/stock/:symbol/full` | Combined data used by the dashboard |
+| `GET /api/stock/:symbol/events` | Description, upcoming and recent events |
 | `GET /api/stock/:symbol/sector` | Sector information and peers |
 | `GET /api/stock/:symbol/snapshots` | Stored daily score snapshots |
+| `GET /api/stock/:symbol/history` | Saved statement periods, category scores per period, and 10 years of daily prices |
+| `/api/auth/*` (`signin`, `new-password`, `otp`, `forgot`, `reset`, `signout`, `signout-all`, `session`) | Invite-only sign-in with Cognito; the only `/api` routes that need no session |
+| `/api/me`, `POST /api/me/password` | Profile (display name, watchlist up to 50 symbols) and password change |
+| `/api/admin/users` | Administrator only: list, invite, resend, disable, enable, delete users |
+| `/api/backtest/*` | Localhost only, see Backtest below |
+
+**DynamoDB tables.** `stock-dashboard-${Stage}-` followed by `cache` (TTL), `snapshots` (TTL), `sessions` (GSI `byUser`, TTL), `users` and `periods` (TTL). Locally the Stage is `local`. The `backtests` table exists only on DynamoDB Local.
+
+### Statement History
+
+Yahoo's fundamentals timeseries returns only the latest 4 fiscal years and 5 quarters. A weekly capture job saves every period Yahoo returns, so history builds up beyond that window.
+
+**History endpoint.** `GET /api/stock/:symbol/history` needs a signed-in session, like every `/api` route except `/api/auth/*`. It returns the saved Period_Records, the category scores per period, and the Price Momentum series computed from 10 years of daily open, high, low, close and volume (Yahoo chart API, `range=10y`). The daily series is cached in the cache table under `prices10y:<symbol>` and is never stored as one item per day. Status codes: 400 for an invalid symbol, 401 without a session, 404 when Yahoo does not know the symbol and no period is saved. A symbol outside the tracked list still returns its prices and any saved periods. Express and Lambda return the same bodies and status codes.
+
+**Periods table.** `stock-dashboard-${Stage}-periods`, partition key `symbol`, sort key `period`, TTL on `ttl` (period end plus 10 years). The key is `FY2025` for a fiscal year and `2026-Q3` for a quarter. A quarter is keyed by the calendar quarter that contains its end date, so Apple's quarter ending September 2025 is `2025-Q3`. Each record holds:
+
+- the fiscal label (for example `FY2026 Q4`) and the period end date
+- the raw statement values, with a field Yahoo did not report left missing and not set to zero
+- the price at period end
+- the metric values, scores, scoring method (`peer`, `fixed`, `hybrid` or `info`) and Value_Source
+- `capturedAt`, and `revisedAt`, which changes only when a later capture changes a value
+
+When Yahoo returns a different value for a saved period, the saved value is replaced. When Yahoo stops returning a period, the saved record is kept. The daily snapshots table is unchanged.
+
+**Capture command.**
+
+| Command | Effect |
+|---|---|
+| `npm run capture` | Saves a record for every period Yahoo returns for each symbol in the tracked list. Stops starting new symbols when its time budget is used and continues from a saved resume point on the next run. A failure for one symbol is logged and the run continues. |
+| `npm run capture -- --list` | Prints the tracked list and captures nothing. |
+
+The tracked list is every symbol in any user's watchlist plus the peer group of each (the same peer group selection as the sector route). Each run saves a last-run status with start and end time, symbols done, symbols failed and whether a resume point remains. The weekly schedule (`CaptureFunction` in `template.yaml`) is defined but not deployed. Locally the job runs against DynamoDB Local.
+
+**Expected availability.** Prices cover 10 years at once. Statements start at the first capture with 4 fiscal years and 5 quarters. True 5-year spans need 6 fiscal years (about 2028), 10 years of annual history is reached about 2032, and 40 quarters about 2035.
+
+**History tab.** Shows one line per metric category over the saved periods, a table of default metrics (health score, revenue, net income, EPS, net margin, ROE, free cash flow margin, debt-to-equity, P/E, dividend yield) with a picker to add or remove metrics, and Price Momentum over the full 10 years. A period with no value shows a gap, not zero. An endpoint error shows the message and a Retry button.
 
 ### Additional Data Sources (Future)
 
@@ -608,3 +641,15 @@ Accessed through the local Express server, which caches responses in SQLite:
 - Stock market data standards
 - Financial metric definitions
 - HTML/CSS/JS best practices
+
+## Backtest (localhost only)
+Owner spec: `.kiro/specs/backtest`. The feature runs only against DynamoDB Local and has no AWS resource.
+**Backtest_API routes** (Express only, behind the session guard; 403 against a non-local endpoint; absent from `lambda/handler.js`):
+| Route | Description |
+|---|---|
+| `GET /api/backtest/runs` | List saved runs, newest first |
+| `GET /api/backtest/runs/:runId` | One full result; 404 if unknown |
+| `POST /api/backtest/runs` | Validate (400), run, save, return `{ runId, verdict }`; 409 while another run is in progress |
+| `DELETE /api/backtest/runs/:runId` | Delete a saved run |
+**Backtests_Table:** `stock-dashboard-local-backtests` (partition key `runId`), created by `ensureTables()` only against a local endpoint. It holds one summary item per run; the full gzipped result goes to the cache table under `backtest:result:<runId>`. It is not in `template.yaml`.
+**Command:** `npm run backtest` (see README). **Page:** `backtest.html`. A backtest cannot promise profit and is not investment advice.

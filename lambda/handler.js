@@ -2,7 +2,7 @@
 const { createStore } = require('../lib/store');
 const { createApi } = require('../lib/api');
 const { createAuth, loadAuthConfig, parseCookies } = require('../lib/auth');
-const ROUTES = new Set(['quotes', 'full', 'sector', 'events', 'snapshots']);
+const ROUTES = new Set(['quotes', 'full', 'sector', 'events', 'snapshots', 'history']);
 const HEADERS = { 'content-type': 'application/json', 'cache-control': 'no-store' };
 const reply = ({ status, body, cookies }) => ({ statusCode: status, headers: { ...HEADERS }, ...(cookies?.length ? { cookies } : {}), body: JSON.stringify(body) });
 

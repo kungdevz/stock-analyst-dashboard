@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "name": "Docs & README sync",
+  "description": "When a spec requirement/design changes or npm scripts change, refresh README run instructions and docs/requirements.md so the documentation always matches the specs. Routes any infrastructure change to the aws-deployment spec.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      ".kiro/specs/*/requirements.md",
+      ".kiro/specs/*/design.md",
+      "package.json"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A spec document or package.json changed. Keep the project documentation current with the specs. Do ONLY documentation edits; do not change source code or template.yaml.\n\n1. README.md: make sure the 'How to run' / setup section is accurate - Node version, npm install, starting local DynamoDB/Podman and the AWS Emulator, npm run dev, the test commands (node test/*.mjs), and every npm script with a one-line purpose, options and defaults (for example npm run capture, npm run backtest and their flags). Add any new script; remove any that no longer exists.\n2. docs/requirements.md: update the endpoint table, the DynamoDB tables list and the feature notes so they reflect the added or changed requirements. Keep wording concise; do not invent features that are not in the specs.\n3. If the changed requirement adds, removes or modifies any AWS infrastructure (a DynamoDB table, a Lambda function, an EventBridge schedule, an IAM policy, an environment variable, a CloudFront or API route, anything destined for template.yaml or lambda/), do NOT scatter it: record the infra change as a task in .kiro/specs/aws-deployment/tasks.md so all infrastructure provisioning stays tracked in one place, noting that it is built and checked locally first (AWS Emulator / DynamoDB Local) before any prod deploy.\n\nAfter editing, run node test/docs-check.mjs if it exists and report the result. Do not create, change or delete any real AWS resource."
+  }
+}

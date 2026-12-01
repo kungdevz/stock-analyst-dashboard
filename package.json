@@ -5,6 +5,9 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "test:handler": "node test/handler-check.mjs",
+    "capture": "node scripts/capture.mjs",
+    "backtest": "node scripts/backtest.mjs",
+    "test:backtest-ui": "node test/backtest-ui-check.mjs",
     "seed:auth": "node scripts/seed-auth.mjs",
     "mailbox": "node scripts/dev-mailbox.mjs",
     "check:template": "node scripts/check-template.mjs"
@@ -38,6 +41,7 @@
     "@aws-sdk/client-s3": "^3.1181.0",
     "@aws-sdk/client-sqs": "^3.1181.0",
     "@aws-sdk/client-sts": "^3.1181.0",
+    "fast-check": "^4.11.0",
     "puppeteer-core": "^25.19.0"
   }
 }

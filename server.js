@@ -20,11 +20,12 @@ const path = require('path');
 const file = (f) => (req, res) => res.sendFile(path.join(__dirname, f));
 app.get(['/', '/index.html'], file('index.html'));
 app.get('/glossary.html', file('glossary.html'));
+app.get('/backtest.html', file('backtest.html'));
 app.get('/styles.css', file('styles.css'));
 app.get('/data/metrics-catalog.json', file('data/metrics-catalog.json'));
 app.use('/src', express.static(path.join(__dirname, 'src'), { dotfiles: 'ignore', index: false }));
 app.use('/api', express.json({ limit: '16kb' }));
-const ROUTES = new Set(['quotes', 'full', 'sector', 'events', 'snapshots']);
+const ROUTES = new Set(['quotes', 'full', 'sector', 'events', 'snapshots', 'history']);
 const send = (res, { status, body, cookies }) => {
   if (cookies?.length) res.append('Set-Cookie', cookies);
   res.set('Cache-Control', 'no-store').status(status).json(body);
@@ -36,6 +37,7 @@ app.use('/api', async (req, res) => {
     if (auth.owns(r.path)) return send(res, await auth.handle(r));
     const denied = await auth.guard(r);
     if (denied) return send(res, denied);
+    if (r.path === '/api/backtest' || r.path.startsWith('/api/backtest/')) return send(res, await api.backtest(r));
     const m = /^\/api\/stock\/([^/]+)\/([^/]+)\/?$/.exec(r.path);
     if (req.method !== 'GET' || !m || !ROUTES.has(m[2])) return send(res, { status: 404, body: { error: 'Not found' } });
     send(res, await api[m[2]](decodeURIComponent(m[1])));

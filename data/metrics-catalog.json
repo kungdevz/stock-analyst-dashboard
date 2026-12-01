@@ -9,6 +9,7 @@
       "metrics": [
         {
           "key": "priceChange1Day",
+          "scoreMode": "info",
           "name": "Price Change (1-Day)",
           "category": "price-momentum",
           "unit": "%",
@@ -36,6 +37,7 @@
         },
         {
           "key": "priceChange5Day",
+          "scoreMode": "info",
           "name": "Price Change (5-Day)",
           "category": "price-momentum",
           "unit": "%",
@@ -63,6 +65,7 @@
         },
         {
           "key": "priceChange1Month",
+          "scoreMode": "peer",
           "name": "Price Change (1-Month)",
           "category": "price-momentum",
           "unit": "%",
@@ -88,6 +91,7 @@
         },
         {
           "key": "priceChange3Month",
+          "scoreMode": "peer",
           "name": "Price Change (3-Month)",
           "category": "price-momentum",
           "unit": "%",
@@ -113,6 +117,7 @@
         },
         {
           "key": "priceChangeYTD",
+          "scoreMode": "peer",
           "name": "Price Change (YTD)",
           "category": "price-momentum",
           "unit": "%",
@@ -137,6 +142,7 @@
         },
         {
           "key": "priceChange1Year",
+          "scoreMode": "peer",
           "name": "Price Change (1-Year)",
           "category": "price-momentum",
           "unit": "%",
@@ -162,6 +168,7 @@
         },
         {
           "key": "relativeStrength1Year",
+          "scoreMode": "peer",
           "name": "Relative Strength (1-Year)",
           "category": "price-momentum",
           "unit": "%",
@@ -187,6 +194,7 @@
         },
         {
           "key": "movingAverage50Day",
+          "scoreMode": "fixed",
           "name": "Moving Average (50-Day)",
           "category": "price-momentum",
           "unit": "$",
@@ -212,6 +220,7 @@
         },
         {
           "key": "movingAverage200Day",
+          "scoreMode": "fixed",
           "name": "Moving Average (200-Day)",
           "category": "price-momentum",
           "unit": "$",
@@ -237,6 +246,7 @@
         },
         {
           "key": "rsi14Day",
+          "scoreMode": "info",
           "name": "RSI (14-Day)",
           "category": "price-momentum",
           "unit": "",
@@ -264,6 +274,7 @@
         },
         {
           "key": "macdLine",
+          "scoreMode": "fixed",
           "name": "MACD Line",
           "category": "price-momentum",
           "unit": "",
@@ -285,6 +296,7 @@
         },
         {
           "key": "volumeChange",
+          "scoreMode": "info",
           "name": "Volume Change",
           "category": "price-momentum",
           "unit": "%",
@@ -315,6 +327,7 @@
       "metrics": [
         {
           "key": "grossMargin",
+          "scoreMode": "peer",
           "name": "Gross Margin",
           "category": "profitability",
           "unit": "%",
@@ -336,6 +349,7 @@
         },
         {
           "key": "operatingMargin",
+          "scoreMode": "peer",
           "name": "Operating Margin",
           "category": "profitability",
           "unit": "%",
@@ -357,6 +371,7 @@
         },
         {
           "key": "netProfitMargin",
+          "scoreMode": "peer",
           "name": "Net Profit Margin",
           "category": "profitability",
           "unit": "%",
@@ -378,6 +393,7 @@
         },
         {
           "key": "ebitdaMargin",
+          "scoreMode": "peer",
           "name": "EBITDA Margin",
           "category": "profitability",
           "unit": "%",
@@ -399,6 +415,7 @@
         },
         {
           "key": "returnOnEquity",
+          "scoreMode": "hybrid",
           "name": "Return on Equity (ROE)",
           "category": "profitability",
           "unit": "%",
@@ -421,6 +438,7 @@
         },
         {
           "key": "returnOnAssets",
+          "scoreMode": "peer",
           "name": "Return on Assets (ROA)",
           "category": "profitability",
           "unit": "%",
@@ -442,6 +460,7 @@
         },
         {
           "key": "returnOnInvestedCapital",
+          "scoreMode": "hybrid",
           "name": "Return on Invested Capital (ROIC)",
           "category": "profitability",
           "unit": "%",
@@ -463,6 +482,7 @@
         },
         {
           "key": "operatingROIC",
+          "scoreMode": "hybrid",
           "name": "Operating ROIC",
           "category": "profitability",
           "unit": "%",
@@ -484,6 +504,7 @@
         },
         {
           "key": "epsBasic",
+          "scoreMode": "info",
           "name": "EPS (Basic)",
           "category": "profitability",
           "unit": "$",
@@ -507,6 +528,7 @@
         },
         {
           "key": "epsDiluted",
+          "scoreMode": "info",
           "name": "EPS (Diluted)",
           "category": "profitability",
           "unit": "$",
@@ -530,6 +552,7 @@
         },
         {
           "key": "epsGrowthYoY",
+          "scoreMode": "hybrid",
           "name": "EPS Growth (YoY)",
           "category": "profitability",
           "unit": "%",
@@ -551,6 +574,7 @@
         },
         {
           "key": "netIncomeGrowthYoY",
+          "scoreMode": "hybrid",
           "name": "Net Income Growth (YoY)",
           "category": "profitability",
           "unit": "%",
@@ -572,6 +596,7 @@
         },
         {
           "key": "revenueGrowthYoY",
+          "scoreMode": "hybrid",
           "name": "Revenue Growth (YoY)",
           "category": "profitability",
           "unit": "%",
@@ -593,6 +618,7 @@
         },
         {
           "key": "ebitdaGrowthYoY",
+          "scoreMode": "hybrid",
           "name": "EBITDA Growth (YoY)",
           "category": "profitability",
           "unit": "%",
@@ -614,6 +640,7 @@
         },
         {
           "key": "profitMarginTrend",
+          "scoreMode": "fixed",
           "name": "Profit Margin Trend",
           "category": "profitability",
           "unit": "%",
@@ -635,6 +662,7 @@
         },
         {
           "key": "roeTrend",
+          "scoreMode": "fixed",
           "name": "ROE Trend",
           "category": "profitability",
           "unit": "%",
@@ -656,6 +684,7 @@
         },
         {
           "key": "debtToEquity",
+          "scoreMode": "hybrid",
           "name": "Debt-to-Equity Ratio",
           "category": "profitability",
           "unit": "",
@@ -678,6 +707,7 @@
         },
         {
           "key": "currentRatio",
+          "scoreMode": "hybrid",
           "name": "Current Ratio",
           "category": "profitability",
           "unit": "",
@@ -700,6 +730,7 @@
         },
         {
           "key": "quickRatio",
+          "scoreMode": "hybrid",
           "name": "Quick Ratio",
           "category": "profitability",
           "unit": "",
@@ -722,6 +753,7 @@
         },
         {
           "key": "interestCoverage",
+          "scoreMode": "hybrid",
           "name": "Interest Coverage Ratio",
           "category": "profitability",
           "unit": "",
@@ -744,6 +776,7 @@
         },
         {
           "key": "dividendPayoutRatio",
+          "scoreMode": "hybrid",
           "name": "Dividend Payout Ratio",
           "category": "profitability",
           "unit": "%",
@@ -765,6 +798,7 @@
         },
         {
           "key": "freeCashFlowMargin",
+          "scoreMode": "peer",
           "name": "Free Cash Flow Margin",
           "category": "profitability",
           "unit": "%",
@@ -786,6 +820,7 @@
         },
         {
           "key": "operatingCashFlowMargin",
+          "scoreMode": "peer",
           "name": "Operating Cash Flow Margin",
           "category": "profitability",
           "unit": "%",
@@ -807,6 +842,7 @@
         },
         {
           "key": "qualityOfEarnings",
+          "scoreMode": "fixed",
           "name": "Quality of Earnings",
           "category": "profitability",
           "unit": "x",
@@ -836,6 +872,7 @@
       "metrics": [
         {
           "key": "operatingCashFlow",
+          "scoreMode": "info",
           "name": "Operating Cash Flow (OCF)",
           "category": "cash-flow",
           "unit": "$",
@@ -859,6 +896,7 @@
         },
         {
           "key": "investingCashFlow",
+          "scoreMode": "info",
           "name": "Investing Cash Flow (ICF)",
           "category": "cash-flow",
           "unit": "$",
@@ -882,6 +920,7 @@
         },
         {
           "key": "financingCashFlow",
+          "scoreMode": "info",
           "name": "Financing Cash Flow (FCF)",
           "category": "cash-flow",
           "unit": "$",
@@ -905,6 +944,7 @@
         },
         {
           "key": "freeCashFlow",
+          "scoreMode": "info",
           "name": "Free Cash Flow (FCF)",
           "category": "cash-flow",
           "unit": "$",
@@ -928,6 +968,7 @@
         },
         {
           "key": "fcfMargin",
+          "scoreMode": "peer",
           "name": "FCF Margin",
           "category": "cash-flow",
           "unit": "%",
@@ -949,6 +990,7 @@
         },
         {
           "key": "ocfGrowthYoY",
+          "scoreMode": "hybrid",
           "name": "OCF Growth (YoY)",
           "category": "cash-flow",
           "unit": "%",
@@ -970,6 +1012,7 @@
         },
         {
           "key": "fcfGrowthYoY",
+          "scoreMode": "hybrid",
           "name": "FCF Growth (YoY)",
           "category": "cash-flow",
           "unit": "%",
@@ -991,6 +1034,7 @@
         },
         {
           "key": "capex",
+          "scoreMode": "info",
           "name": "CapEx",
           "category": "cash-flow",
           "unit": "$",
@@ -1014,6 +1058,7 @@
         },
         {
           "key": "capexRevenueRatio",
+          "scoreMode": "peer",
           "name": "CapEx as % of Revenue",
           "category": "cash-flow",
           "unit": "%",
@@ -1035,6 +1080,7 @@
         },
         {
           "key": "capexOcfRatio",
+          "scoreMode": "peer",
           "name": "CapEx as % of OCF",
           "category": "cash-flow",
           "unit": "%",
@@ -1056,16 +1102,17 @@
         },
         {
           "key": "debtRepayment",
+          "scoreMode": "peer",
           "name": "Debt Repayment",
           "category": "cash-flow",
-          "unit": "$",
+          "unit": "%",
           "tooltip": "Principal debt repayments",
           "ratingLabels": {
-            "Poor": 200000000,
-            "Weak": 150000000,
-            "Fair": 100000000,
-            "Good": 75000000,
-            "Great": 50000000
+            "Poor": 0,
+            "Weak": 5,
+            "Fair": 10,
+            "Good": 20,
+            "Great": 30
           },
           "colorMapping": {
             "Poor": "#ef4444",
@@ -1074,21 +1121,22 @@
             "Good": "#22c55e",
             "Great": "#16a34a"
           },
-          "inHealthScore": false,
-          "infoNote": "Dollar amount that grows with company size; repaying more debt is not worse."
+          "inHealthScore": true,
+          "thresholdSource": "Dashboard choice, no external source."
         },
         {
           "key": "dividendsPaid",
+          "scoreMode": "hybrid",
           "name": "Dividends Paid",
           "category": "cash-flow",
-          "unit": "$",
+          "unit": "%",
           "tooltip": "Dividend distributions",
           "ratingLabels": {
-            "Poor": 100000000,
-            "Weak": 75000000,
-            "Fair": 50000000,
-            "Good": 30000000,
-            "Great": 15000000
+            "Poor": 120,
+            "Weak": 100,
+            "Fair": 80,
+            "Good": 60,
+            "Great": 40
           },
           "colorMapping": {
             "Poor": "#ef4444",
@@ -1097,21 +1145,22 @@
             "Good": "#22c55e",
             "Great": "#16a34a"
           },
-          "inHealthScore": false,
-          "infoNote": "Dollar amount that grows with company size. Scored instead as Dividend Payout Ratio."
+          "inHealthScore": true,
+          "thresholdSource": "Dashboard choice, no external source."
         },
         {
           "key": "stockIssuanceRepurchase",
+          "scoreMode": "peer",
           "name": "Stock Issuance/Repurchase",
           "category": "cash-flow",
-          "unit": "$",
+          "unit": "%",
           "tooltip": "Net stock issuance or repurchase",
           "ratingLabels": {
-            "Poor": 200000000,
-            "Weak": 100000000,
+            "Poor": 5,
+            "Weak": 2,
             "Fair": 0,
-            "Good": -50000000,
-            "Great": -150000000
+            "Good": -1,
+            "Great": -3
           },
           "colorMapping": {
             "Poor": "#ef4444",
@@ -1120,22 +1169,22 @@
             "Good": "#22c55e",
             "Great": "#16a34a"
           },
-          "inHealthScore": false,
-          "infoNote": "Dollar amount that grows with company size.",
-          "thresholdSource": "Common rule of thumb in financial analysis (no single source): buying back shares is treated as better than issuing new ones."
+          "inHealthScore": true,
+          "thresholdSource": "Dashboard choice, no external source."
         },
         {
           "key": "netChangeInCash",
+          "scoreMode": "peer",
           "name": "Net Change in Cash",
           "category": "cash-flow",
-          "unit": "$",
+          "unit": "%",
           "tooltip": "Net increase/(decrease) in cash",
           "ratingLabels": {
-            "Poor": -200000000,
-            "Weak": -100000000,
+            "Poor": -10,
+            "Weak": -3,
             "Fair": 0,
-            "Good": 50000000,
-            "Great": 150000000
+            "Good": 3,
+            "Great": 10
           },
           "colorMapping": {
             "Poor": "#ef4444",
@@ -1144,11 +1193,12 @@
             "Good": "#22c55e",
             "Great": "#16a34a"
           },
-          "inHealthScore": false,
-          "infoNote": "Dollar amount that grows with company size."
+          "inHealthScore": true,
+          "thresholdSource": "Dashboard choice, no external source."
         },
         {
           "key": "ocfCoverage",
+          "scoreMode": "hybrid",
           "name": "Operating Cash Flow Coverage",
           "category": "cash-flow",
           "unit": "",
@@ -1170,6 +1220,7 @@
         },
         {
           "key": "fcfCoverage",
+          "scoreMode": "hybrid",
           "name": "FCF Coverage",
           "category": "cash-flow",
           "unit": "",
@@ -1191,6 +1242,7 @@
         },
         {
           "key": "cashConversionCycle",
+          "scoreMode": "peer",
           "name": "Cash Conversion Cycle",
           "category": "cash-flow",
           "unit": "days",
@@ -1212,6 +1264,7 @@
         },
         {
           "key": "daysSalesOutstanding",
+          "scoreMode": "peer",
           "name": "Days Sales Outstanding (DSO)",
           "category": "cash-flow",
           "unit": "days",
@@ -1233,6 +1286,7 @@
         },
         {
           "key": "daysInventoryOutstanding",
+          "scoreMode": "peer",
           "name": "Days Inventory Outstanding (DIO)",
           "category": "cash-flow",
           "unit": "days",
@@ -1254,6 +1308,7 @@
         },
         {
           "key": "daysPayableOutstanding",
+          "scoreMode": "peer",
           "name": "Days Payable Outstanding (DPO)",
           "category": "cash-flow",
           "unit": "days",
@@ -1282,6 +1337,7 @@
       "metrics": [
         {
           "key": "revenueGrowthYoY",
+          "scoreMode": "hybrid",
           "name": "Revenue Growth (YoY)",
           "category": "growth",
           "unit": "%",
@@ -1303,6 +1359,7 @@
         },
         {
           "key": "revenueGrowthQoQ",
+          "scoreMode": "hybrid",
           "name": "Revenue Growth (QoQ)",
           "category": "growth",
           "unit": "%",
@@ -1324,6 +1381,7 @@
         },
         {
           "key": "epsGrowthYoY",
+          "scoreMode": "hybrid",
           "name": "EPS Growth (YoY)",
           "category": "growth",
           "unit": "%",
@@ -1345,6 +1403,7 @@
         },
         {
           "key": "epsGrowthQoQ",
+          "scoreMode": "hybrid",
           "name": "EPS Growth (QoQ)",
           "category": "growth",
           "unit": "%",
@@ -1366,6 +1425,7 @@
         },
         {
           "key": "netIncomeGrowthYoY",
+          "scoreMode": "hybrid",
           "name": "Net Income Growth (YoY)",
           "category": "growth",
           "unit": "%",
@@ -1387,6 +1447,7 @@
         },
         {
           "key": "netIncomeGrowthQoQ",
+          "scoreMode": "hybrid",
           "name": "Net Income Growth (QoQ)",
           "category": "growth",
           "unit": "%",
@@ -1408,6 +1469,7 @@
         },
         {
           "key": "ebitdaGrowthYoY",
+          "scoreMode": "hybrid",
           "name": "EBITDA Growth (YoY)",
           "category": "growth",
           "unit": "%",
@@ -1429,6 +1491,7 @@
         },
         {
           "key": "ebitdaGrowthQoQ",
+          "scoreMode": "hybrid",
           "name": "EBITDA Growth (QoQ)",
           "category": "growth",
           "unit": "%",
@@ -1450,6 +1513,7 @@
         },
         {
           "key": "operatingIncomeGrowthYoY",
+          "scoreMode": "hybrid",
           "name": "Operating Income Growth (YoY)",
           "category": "growth",
           "unit": "%",
@@ -1471,6 +1535,7 @@
         },
         {
           "key": "grossProfitGrowthYoY",
+          "scoreMode": "hybrid",
           "name": "Gross Profit Growth (YoY)",
           "category": "growth",
           "unit": "%",
@@ -1492,6 +1557,7 @@
         },
         {
           "key": "freeCashFlowGrowthYoY",
+          "scoreMode": "hybrid",
           "name": "Free Cash Flow Growth (YoY)",
           "category": "growth",
           "unit": "%",
@@ -1513,6 +1579,7 @@
         },
         {
           "key": "freeCashFlowGrowthQoQ",
+          "scoreMode": "hybrid",
           "name": "Free Cash Flow Growth (QoQ)",
           "category": "growth",
           "unit": "%",
@@ -1534,6 +1601,7 @@
         },
         {
           "key": "totalAssetsGrowthYoY",
+          "scoreMode": "peer",
           "name": "Total Assets Growth (YoY)",
           "category": "growth",
           "unit": "%",
@@ -1555,6 +1623,7 @@
         },
         {
           "key": "bookValueGrowthYoY",
+          "scoreMode": "hybrid",
           "name": "Book Value Growth (YoY)",
           "category": "growth",
           "unit": "%",
@@ -1576,6 +1645,7 @@
         },
         {
           "key": "dividendGrowthYoY",
+          "scoreMode": "hybrid",
           "name": "Dividend Growth (YoY)",
           "category": "growth",
           "unit": "%",
@@ -1597,6 +1667,7 @@
         },
         {
           "key": "averageRevenueGrowth3Year",
+          "scoreMode": "hybrid",
           "name": "Average Revenue Growth (3-Year)",
           "category": "growth",
           "unit": "%",
@@ -1621,6 +1692,7 @@
         },
         {
           "key": "averageEpsGrowth3Year",
+          "scoreMode": "hybrid",
           "name": "Average EPS Growth (3-Year)",
           "category": "growth",
           "unit": "%",
@@ -1645,6 +1717,7 @@
         },
         {
           "key": "averageNetIncomeGrowth3Year",
+          "scoreMode": "hybrid",
           "name": "Average Net Income Growth (3-Year)",
           "category": "growth",
           "unit": "%",
@@ -1669,6 +1742,7 @@
         },
         {
           "key": "revenueCAGR5Year",
+          "scoreMode": "hybrid",
           "name": "Revenue CAGR (5-Year)",
           "category": "growth",
           "unit": "%",
@@ -1693,6 +1767,7 @@
         },
         {
           "key": "epsCAGR5Year",
+          "scoreMode": "hybrid",
           "name": "EPS CAGR (5-Year)",
           "category": "growth",
           "unit": "%",
@@ -1717,6 +1792,7 @@
         },
         {
           "key": "operatingIncomeCAGR5Year",
+          "scoreMode": "hybrid",
           "name": "Operating Income CAGR (5-Year)",
           "category": "growth",
           "unit": "%",
@@ -1741,6 +1817,7 @@
         },
         {
           "key": "assetGrowthRate",
+          "scoreMode": "peer",
           "name": "Asset Growth Rate",
           "category": "growth",
           "unit": "%",
@@ -1762,6 +1839,7 @@
         },
         {
           "key": "workingCapitalGrowth",
+          "scoreMode": "peer",
           "name": "Working Capital Growth",
           "category": "growth",
           "unit": "%",
@@ -1783,6 +1861,7 @@
         },
         {
           "key": "shareholderEquityGrowth",
+          "scoreMode": "hybrid",
           "name": "Shareholder Equity Growth",
           "category": "growth",
           "unit": "%",
@@ -1811,6 +1890,7 @@
       "metrics": [
         {
           "key": "peRatioTTM",
+          "scoreMode": "peer",
           "name": "P/E Ratio (TTM)",
           "category": "relative-value",
           "unit": "",
@@ -1833,6 +1913,7 @@
         },
         {
           "key": "peRatioForward",
+          "scoreMode": "peer",
           "name": "P/E Ratio (Forward)",
           "category": "relative-value",
           "unit": "",
@@ -1855,6 +1936,7 @@
         },
         {
           "key": "peRatioNTM",
+          "scoreMode": "peer",
           "name": "P/E Ratio (NTM)",
           "category": "relative-value",
           "unit": "",
@@ -1877,6 +1959,7 @@
         },
         {
           "key": "psRatioTTM",
+          "scoreMode": "peer",
           "name": "P/S Ratio (TTM)",
           "category": "relative-value",
           "unit": "",
@@ -1898,6 +1981,7 @@
         },
         {
           "key": "pbRatio",
+          "scoreMode": "peer",
           "name": "P/B Ratio",
           "category": "relative-value",
           "unit": "",
@@ -1920,6 +2004,7 @@
         },
         {
           "key": "pcRatio",
+          "scoreMode": "peer",
           "name": "P/C Ratio",
           "category": "relative-value",
           "unit": "",
@@ -1941,6 +2026,7 @@
         },
         {
           "key": "evToEbitda",
+          "scoreMode": "peer",
           "name": "EV/EBITDA",
           "category": "relative-value",
           "unit": "",
@@ -1963,6 +2049,7 @@
         },
         {
           "key": "evToRevenue",
+          "scoreMode": "peer",
           "name": "EV/Revenue",
           "category": "relative-value",
           "unit": "",
@@ -1984,6 +2071,7 @@
         },
         {
           "key": "evToFcf",
+          "scoreMode": "peer",
           "name": "EV/FCF",
           "category": "relative-value",
           "unit": "",
@@ -2005,6 +2093,7 @@
         },
         {
           "key": "evToInvestedCapital",
+          "scoreMode": "peer",
           "name": "EV/Invested Capital",
           "category": "relative-value",
           "unit": "",
@@ -2026,6 +2115,7 @@
         },
         {
           "key": "pegRatio",
+          "scoreMode": "peer",
           "name": "PEG Ratio",
           "category": "relative-value",
           "unit": "",
@@ -2048,6 +2138,7 @@
         },
         {
           "key": "pegRatio5Year",
+          "scoreMode": "peer",
           "name": "PEG Ratio (5-Year)",
           "category": "relative-value",
           "unit": "",
@@ -2073,6 +2164,7 @@
         },
         {
           "key": "priceToTangibleBook",
+          "scoreMode": "peer",
           "name": "Price-to-Tangible Book",
           "category": "relative-value",
           "unit": "",
@@ -2094,6 +2186,7 @@
         },
         {
           "key": "priceToOperatingCashFlow",
+          "scoreMode": "peer",
           "name": "Price-to-Operating Cash Flow",
           "category": "relative-value",
           "unit": "",
@@ -2115,6 +2208,7 @@
         },
         {
           "key": "priceToFreeCashFlow",
+          "scoreMode": "peer",
           "name": "Price-to-Free Cash Flow",
           "category": "relative-value",
           "unit": "",
@@ -2136,6 +2230,7 @@
         },
         {
           "key": "evMultiple",
+          "scoreMode": "peer",
           "name": "Enterprise Value Multiple",
           "category": "relative-value",
           "unit": "",
@@ -2157,6 +2252,7 @@
         },
         {
           "key": "dividendYield",
+          "scoreMode": "hybrid",
           "name": "Dividend Yield",
           "category": "relative-value",
           "unit": "%",
@@ -2178,6 +2274,7 @@
         },
         {
           "key": "dividendPayoutRatio",
+          "scoreMode": "hybrid",
           "name": "Dividend Payout Ratio",
           "category": "relative-value",
           "unit": "%",
@@ -2199,6 +2296,7 @@
         },
         {
           "key": "fcfYield",
+          "scoreMode": "peer",
           "name": "FCF Yield",
           "category": "relative-value",
           "unit": "%",
@@ -2220,6 +2318,7 @@
         },
         {
           "key": "fcfYieldEnterprise",
+          "scoreMode": "peer",
           "name": "FCF Yield (Enterprise)",
           "category": "relative-value",
           "unit": "%",
@@ -2241,6 +2340,7 @@
         },
         {
           "key": "roeBasedPe",
+          "scoreMode": "peer",
           "name": "ROE-based P/E",
           "category": "relative-value",
           "unit": "",
@@ -2262,6 +2362,7 @@
         },
         {
           "key": "roicBasedPe",
+          "scoreMode": "peer",
           "name": "ROIC-based P/E",
           "category": "relative-value",
           "unit": "",
@@ -2283,6 +2384,7 @@
         },
         {
           "key": "grahamNumber",
+          "scoreMode": "fixed",
           "name": "Graham Number",
           "category": "relative-value",
           "unit": "$",
@@ -2305,6 +2407,7 @@
         },
         {
           "key": "relativePeVsSector",
+          "scoreMode": "peer",
           "name": "Relative PE vs Sector",
           "category": "relative-value",
           "unit": "",

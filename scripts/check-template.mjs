@@ -154,6 +154,33 @@ try {
   const lg = (await logs.send(new DescribeLogGroupsCommand({ logGroupNamePrefix: `/aws/lambda/${fn.FunctionName}` }))).logGroups?.[0];
   ok(lg?.retentionInDays === 30, 'log group keeps 30 days', String(lg?.retentionInDays));
 
+  // Periods table and weekly Capture_Job
+  const periods = await table('PeriodsTable');
+  ok(periods.TableName === `stock-dashboard-${STAGE}-periods` && keys(periods) === 'symbol/period' && periods.BillingModeSummary?.BillingMode === 'PAY_PER_REQUEST', 'periods table: name, symbol/period, on-demand');
+  const periodsTtl = await ddb.send(new D.DescribeTimeToLiveCommand({ TableName: phys('PeriodsTable') }));
+  ok(periodsTtl.TimeToLiveDescription?.TimeToLiveStatus === 'ENABLED' && periodsTtl.TimeToLiveDescription?.AttributeName === 'ttl', 'periods table TTL on attribute ttl');
+  ok(v.PERIODS_TABLE === periods.TableName, 'api function env points at the periods table');
+  const cap = await lam.send(new L.GetFunctionConfigurationCommand({ FunctionName: phys('CaptureFunction') }));
+  ok(cap.FunctionName === `stock-dashboard-${STAGE}-capture` && cap.Handler === 'lambda/capture-handler.handler' && cap.Runtime === 'nodejs22.x', 'capture function: name, handler, nodejs22.x');
+  const cv = cap.Environment?.Variables || {};
+  ok(cv.CACHE_TABLE === cache.TableName && cv.PERIODS_TABLE === periods.TableName && cv.USERS_TABLE === users.TableName, 'capture function env points at cache, periods and users tables');
+  ok(cap.Timeout === 300 && cap.Architectures?.[0] === 'arm64', 'capture function: 300 s, arm64', `${cap.Timeout} s, ${cap.Architectures}`);
+  const rule = Object.values(res).find((r) => r.ResourceType === 'AWS::Events::Rule' && /CaptureFunction/.test(r.LogicalResourceId));
+  const processed = await cfn.send(new CF.GetTemplateCommand({ StackName: STACK, TemplateStage: 'Processed' })).then((r) => r.TemplateBody, () => null);
+  const tpl = typeof processed === 'string' ? JSON.parse(processed) : processed;
+  const capRule = Object.values(tpl?.Resources || {}).find((r) => r.Type === 'AWS::Events::Rule' && JSON.stringify(r.Properties?.Targets || []).includes('CaptureFunction'));
+  ok(Boolean(rule || capRule) && capRule?.Properties?.ScheduleExpression === 'rate(7 days)', 'capture function has a weekly schedule, rate(7 days)', capRule?.Properties?.ScheduleExpression || 'no rule');
+  // Least privilege: the capture role's inline policies reach only its own cache and periods tables (CRUD) and the users table (read).
+  const capRole = tpl?.Resources?.CaptureFunctionRole;
+  const stmts = (capRole?.Properties?.Policies || []).flatMap((p) => p.PolicyDocument?.Statement || []);
+  const ddbStmts = stmts.filter((s) => [].concat(s.Action).some((a) => /^dynamodb:/.test(a)));
+  const refsOf = (s) => JSON.stringify(s.Resource);
+  const touches = (name) => ddbStmts.filter((s) => refsOf(s).includes(name));
+  const writes = (s) => [].concat(s.Action).some((a) => /PutItem|UpdateItem|DeleteItem|BatchWriteItem/.test(a));
+  ok(touches('SessionsTable').length === 0 && touches('SnapshotsTable').length === 0, 'capture role has no access to sessions or snapshots tables');
+  ok(touches('CacheTable').some(writes) && touches('PeriodsTable').some(writes), 'capture role can read and write the cache and periods tables');
+  ok(touches('UsersTable').length > 0 && !touches('UsersTable').some(writes), 'capture role can only read the users table');
+
   // HTTP API
   const apiId = phys('HttpApi');
   const routes = (await apigw.send(new G.GetRoutesCommand({ ApiId: apiId }))).Items || [];

@@ -108,7 +108,7 @@ try {
 
   // ---- 1. nothing without a session ----
   const anon = browser();
-  for (const [m, p] of [['GET', '/api/stock/KBANK.BK/full'], ['GET', '/api/stock/KBANK.BK/snapshots'], ['GET', '/api/me'], ['GET', '/api/admin/users'], ['GET', '/api/nope'], ['POST', '/api/auth/signout-all']]) {
+  for (const [m, p] of [['GET', '/api/stock/KBANK.BK/full'], ['GET', '/api/stock/KBANK.BK/snapshots'], ['GET', '/api/stock/KBANK.BK/history'], ['GET', '/api/me'], ['GET', '/api/admin/users'], ['GET', '/api/nope'], ['POST', '/api/auth/signout-all']]) {
     const r = await anon.req(m, p);
     ok(r.status === 401, `no session: ${m} ${p} -> 401`, String(r.status));
   }

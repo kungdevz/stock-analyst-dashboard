@@ -18,6 +18,18 @@ const HEALTH_SERIES = [
   { category: 'Growth', title: 'Growth Health', color: '#5eead4' },
   { category: 'Relative Value', title: 'Relative Value', color: '#e5534b' }
 ];
+// History tab table: default rows. 'health' = average of the category scores, 'raw:*' = saved statement
+// values, 'm:<key>' = a catalog metric saved with the period.
+const HISTORY_DEFAULT_METRICS = [
+  'health', 'raw:TotalRevenue', 'raw:NetIncome', 'raw:EPS', 'm:netProfitMargin', 'm:returnOnEquity',
+  'm:freeCashFlowMargin', 'm:debtToEquity', 'm:peRatioTTM', 'm:dividendYield'
+];
+const HISTORY_FIXED_ROWS = [
+  { id: 'health', name: 'Health score' },
+  { id: 'raw:TotalRevenue', name: 'Revenue' },
+  { id: 'raw:NetIncome', name: 'Net income' },
+  { id: 'raw:EPS', name: 'EPS (diluted)' }
+];
 const REGION_NAMES = { th: 'Thailand (SET)', us: 'United States' };
 
 const CATEGORY_COLORS = {
@@ -58,6 +70,9 @@ class StockDashboard {
     this.catalog = null;
     this.chart = null;
     this.requestSeq = 0;
+    this.historySeq = 0;
+    this.history = null;            // { symbol, body, catalog } from /history
+    this.historyMetrics = [...HISTORY_DEFAULT_METRICS];
     this.attachEventListeners();
   }
 
@@ -76,6 +91,26 @@ class StockDashboard {
     };
     this.$('refresh-btn').addEventListener('click', reload);
     this.$('retry-btn').addEventListener('click', reload);
+    this.$('history-retry-btn').addEventListener('click', () => {
+      this.history = null;
+      this.loadHistory(this.currentStockData?.symbol);
+    });
+    this.$('history-kind').addEventListener('change', () => this.renderHistoryTab());
+    this.$('history-picker-filter').addEventListener('input', () => this.renderHistoryPicker());
+    this.$('history-picker-list').addEventListener('change', (e) => {
+      const key = e.target?.dataset?.key;
+      if (!key) return;
+      if (e.target.checked) this.historyMetrics.push(key);
+      else this.historyMetrics = this.historyMetrics.filter((k) => k !== key);
+      this.renderHistoryTable();
+    });
+    this.$('history-table').addEventListener('click', (e) => {
+      const key = e.target?.dataset?.remove;
+      if (!key) return;
+      this.historyMetrics = this.historyMetrics.filter((k) => k !== key);
+      this.renderHistoryPicker();
+      this.renderHistoryTable();
+    });
     this.$('close-error').addEventListener('click', () => this.hideError());
 
     document.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -113,6 +148,7 @@ class StockDashboard {
     // Chart.js needs a resize after its container becomes visible again
     if (tab === 'overview' && this.chart) this.chart.resize();
     if (tab === 'health' && this.historyChart) this.historyChart.resize();
+    if (tab === 'history') this.loadHistory(this.currentStockData?.symbol);
   }
 
   // ------------------------------------------------------------ state panels
@@ -151,6 +187,7 @@ class StockDashboard {
       const full = await response.json();
       if (seq !== this.requestSeq) return;
       this.full = full;
+      this.history = null;   // History tab reloads for the new symbol
       const data = buildStockData(full, catalog);
       this.currentStockData = data;
       this.peersPending = true;   // fixed-rule scores first; loadSector re-scores against peers
@@ -160,6 +197,7 @@ class StockDashboard {
       this.renderSectorRank(data, null);   // placeholder while peers load
       this.loadSector(data, seq);
       this.loadEvents(data, seq);
+      if (this.$('tab-history')?.classList.contains('active')) this.loadHistory(data.symbol);
     } catch (error) {
       if (seq !== this.requestSeq) return;
       if (error.message === 'signin required') return; // src/auth.js shows the sign-in screen
@@ -194,7 +232,7 @@ class StockDashboard {
     const m = data.methods || {};
     const g = data.peerGroup;
     if (!g) return this.peersPending ? 'fixed rules for now, peer scores loading…' : 'all by fixed rule (no peer group)';
-    return `${m.peer} against ${g.count} ${g.type} peers (${g.name}), ${m.fixed} by fixed rule`;
+    return `${m.peer} against ${g.count} ${g.type} peers (${g.name}), ${m.hybrid || 0} hybrid (worse of peer and fixed), ${m.fixed} by fixed rule`;
   }
 
   renderHeader(data) {
@@ -392,6 +430,232 @@ class StockDashboard {
       `The history always uses the fixed rules, because past values of the peers are not available, so it can differ from the peer scores above.`;
   }
 
+  // ------------------------------------------------------------ History tab
+  async loadHistory(symbol) {
+    if (!symbol) return;
+    if (this.history?.symbol === symbol) { this.resizeHistoryCharts(); return; }
+    const seq = ++this.historySeq;
+    this.historyKindTouched = false;
+    const show = (loading, error) => {
+      this.$('history-tab-loading').classList.toggle('hidden', !loading);
+      this.$('history-tab-error').classList.toggle('hidden', !error);
+      if (error) this.$('history-tab-error-message').textContent = error;
+      if (loading || error) this.$('history-tab-body').classList.add('hidden');
+    };
+    show(true, null);
+    try {
+      const [catalog, response] = await Promise.all([
+        this.getCatalog(),
+        fetch(`/api/stock/${encodeURIComponent(symbol)}/history`)
+      ]);
+      if (!response.ok) {
+        let msg = `Failed to fetch history (${response.status})`;
+        try { msg = (await response.json()).error || msg; } catch { /* keep default */ }
+        throw new Error(msg);
+      }
+      const body = await response.json();
+      if (seq !== this.historySeq || this.currentStockData?.symbol !== symbol) return;
+      this.history = { symbol, body, catalog };
+      show(false, null);
+      this.$('history-tab-body').classList.remove('hidden');
+      this.renderHistoryTab();
+    } catch (error) {
+      if (seq !== this.historySeq) return;
+      if (error.message === 'signin required') { show(false, null); return; }
+      console.error('Error loading history:', error);
+      show(false, error.message || 'Failed to load history.');
+    }
+  }
+
+  resizeHistoryCharts() {
+    this.histCatChart?.resize();
+    this.histPriceChart?.resize();
+  }
+
+  renderHistoryTab() {
+    const h = this.history;
+    if (!h) return;
+    const body = h.body;
+    // quarterly by default; fall back to annual when no quarter is saved
+    const kindSel = this.$('history-kind');
+    const hasQ = body.periods.some((p) => p.kind === 'quarterly');
+    const hasA = body.periods.some((p) => p.kind === 'annual');
+    if (!this.historyKindTouched && !hasQ && hasA) kindSel.value = 'annual';
+    this.historyKindTouched = true;
+    this.histPeriods = body.periods.filter((p) => p.kind === kindSel.value);
+
+    this.renderHistoryCategories();
+    this.renderHistoryPicker();
+    this.renderHistoryTable();
+    this.renderHistoryPrice();
+    this.$('history-tab-note').textContent = body.note ||
+      'Statement history builds up from the first capture: Yahoo returns only 4 fiscal years and 5 quarters.';
+  }
+
+  renderHistoryCategories() {
+    const canvas = this.$('hist-category-chart');
+    if (this.histCatChart) { this.histCatChart.destroy(); this.histCatChart = null; }
+    const periods = this.histPeriods;
+    this.$('hist-category-legend').innerHTML = '';
+    if (!window.Chart || !canvas) return;
+    if (!periods.length) {
+      this.$('hist-category-legend').innerHTML = '<span class="health-note">No saved periods yet for this symbol.</span>';
+      return;
+    }
+    const cats = this.history.catalog.categories.map((c) => c.name);
+    this.histCatChart = new window.Chart(canvas.getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: periods.map((p) => p.period),
+        datasets: cats.map((name) => {
+          const color = CATEGORY_COLORS[name] || '#64748b';
+          return {
+            label: name,
+            data: periods.map((p) => p.categoryScores?.[name] ?? null),   // null = gap, not zero
+            borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: 3, tension: 0.25, spanGaps: false
+          };
+        })
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${ctx.raw == null ? 'n/a' : ctx.raw.toFixed(2)}` } }
+        },
+        scales: {
+          y: { min: 0, max: 5, position: 'right', ticks: { stepSize: 1, color: '#c9d1d9' }, grid: { color: 'rgba(255,255,255,0.12)' }, border: { display: false } },
+          x: { grid: { display: false }, ticks: { color: '#c9d1d9' } }
+        }
+      }
+    });
+    this.$('hist-category-legend').innerHTML = cats.map((name, i) =>
+      `<span class="legend-pill" data-i="${i}"><span class="dot" style="background:${CATEGORY_COLORS[name] || '#64748b'}"></span>${esc(name)}</span>`).join('');
+    this.$('hist-category-legend').querySelectorAll('.legend-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        const i = Number(pill.dataset.i);
+        const visible = this.histCatChart.isDatasetVisible(i);
+        this.histCatChart.setDatasetVisibility(i, !visible);
+        pill.classList.toggle('off', visible);
+        this.histCatChart.update();
+      });
+    });
+  }
+
+  // Every row the table can show: the fixed rows plus each distinct catalog metric
+  historyRowDefs() {
+    const rows = [...HISTORY_FIXED_ROWS];
+    const seen = new Set();
+    for (const cat of this.history.catalog.categories) {
+      for (const m of cat.metrics) {
+        if (seen.has(m.key)) continue;
+        seen.add(m.key);
+        rows.push({ id: `m:${m.key}`, name: m.name });
+      }
+    }
+    return rows;
+  }
+
+  renderHistoryPicker() {
+    if (!this.history) return;
+    const q = this.$('history-picker-filter').value.trim().toLowerCase();
+    this.$('history-picker-list').innerHTML = this.historyRowDefs()
+      .filter((r) => !q || r.name.toLowerCase().includes(q))
+      .map((r) => `<label><input type="checkbox" data-key="${esc(r.id)}"${this.historyMetrics.includes(r.id) ? ' checked' : ''}>${esc(r.name)}</label>`)
+      .join('');
+  }
+
+  // One cell: formatted text, or null when the Period has no value (shown as a gap)
+  historyCell(period, id, currency) {
+    const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+    if (id === 'health') {
+      const vals = Object.values(period.categoryScores || {}).filter((v) => num(v) != null);
+      return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1) : null;
+    }
+    if (id.startsWith('raw:')) {
+      const key = id.slice(4);
+      const v = key === 'EPS' ? (num(period.raw?.DilutedEPS) ?? num(period.raw?.BasicEPS)) : num(period.raw?.[key]);
+      if (v == null) return null;
+      return key === 'EPS' ? v.toFixed(2) : fmtMoney(v, currency || '');
+    }
+    const m = period.metrics?.[id.slice(2)];
+    if (!m || m.value == null) return null;
+    return m.display ?? String(m.value);
+  }
+
+  renderHistoryTable() {
+    if (!this.history) return;
+    const periods = this.histPeriods || [];
+    const defs = new Map(this.historyRowDefs().map((r) => [r.id, r]));
+    const rows = this.historyMetrics.filter((id) => defs.has(id));
+    const cur = this.history.body.currency;
+    if (!periods.length) {
+      this.$('history-table').innerHTML = '<tbody><tr><td>No saved periods yet for this symbol.</td></tr></tbody>';
+      return;
+    }
+    const head = `<thead><tr><th>Metric</th>${periods.map((p) => `<th title="${esc(p.fiscalLabel || '')}">${esc(p.period)}</th>`).join('')}</tr></thead>`;
+    const bodyHtml = rows.map((id) => {
+      const cells = periods.map((p) => {
+        const v = this.historyCell(p, id, cur);
+        return v == null ? '<td class="gap" title="No value for this period">–</td>' : `<td>${esc(v)}</td>`;
+      }).join('');
+      return `<tr data-row="${esc(id)}"><td>${esc(defs.get(id).name)}<button type="button" class="hist-remove" data-remove="${esc(id)}" aria-label="Remove ${esc(defs.get(id).name)}">×</button></td>${cells}</tr>`;
+    }).join('');
+    this.$('history-table').innerHTML = `${head}<tbody>${bodyHtml}</tbody>`;
+  }
+
+  // Price Momentum over the whole 10-year daily series, plus the close price for context
+  renderHistoryPrice() {
+    const canvas = this.$('hist-price-chart');
+    if (this.histPriceChart) { this.histPriceChart.destroy(); this.histPriceChart = null; }
+    const series = this.history.body.priceSeries || [];
+    if (!window.Chart || !canvas || !series.length) return;
+
+    // Price Momentum scores come from the same engine as the Health tab, fed with the 10-year chart
+    const chart = {
+      meta: { symbol: this.history.body.symbol, currency: this.history.body.currency },
+      timestamp: series.map((s) => s.t),
+      indicators: { quote: [{
+        open: series.map((s) => s.open), high: series.map((s) => s.high), low: series.map((s) => s.low),
+        close: series.map((s) => s.close), volume: series.map((s) => s.volume)
+      }] }
+    };
+    let points = [];
+    try { points = buildHistory({ chart }, this.history.catalog, { months: 120 }); }
+    catch (e) { console.error('Price Momentum history failed:', e); }
+
+    const labels = series.map((s) => s.date);
+    const momentum = labels.map(() => null);
+    for (const p of points) {
+      const score = p.scores['Price Momentum'];
+      if (score == null) continue;
+      let i = series.length - 1;
+      while (i > 0 && series[i].t > p.t) i--;   // last trading day at or before the point
+      momentum[i] = score;
+    }
+
+    this.histPriceChart = new window.Chart(canvas.getContext('2d'), {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Price Momentum (score)', data: momentum, yAxisID: 'y', borderColor: CATEGORY_COLORS['Price Momentum'], backgroundColor: CATEGORY_COLORS['Price Momentum'], borderWidth: 2, pointRadius: 0, spanGaps: true, tension: 0.2 },
+          { label: `Close${this.history.body.currency ? ` (${this.history.body.currency})` : ''}`, data: series.map((s) => s.close), yAxisID: 'y1', borderColor: '#8b949e', borderWidth: 1, pointRadius: 0, spanGaps: false }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { labels: { color: '#c9d1d9' } } },
+        scales: {
+          y: { min: 0, max: 5, position: 'left', ticks: { stepSize: 1, color: '#c9d1d9' }, grid: { color: 'rgba(255,255,255,0.12)' } },
+          y1: { position: 'right', ticks: { color: '#8b949e' }, grid: { display: false } },
+          x: { grid: { display: false }, ticks: { color: '#c9d1d9', autoSkip: false, maxRotation: 0, callback: (v, i) => (labels[i]?.slice(5, 10) === '01-02' || (i > 0 && labels[i].slice(0, 4) !== labels[i - 1].slice(0, 4)) ? labels[i].slice(0, 4) : null) } }
+        }
+      }
+    });
+  }
+
   // ------------------------------------------------------------ Overview company panels
   setCompanyBody(id, html) {
     const el = this.$(id)?.querySelector('.company-body');
@@ -551,6 +815,7 @@ class StockDashboard {
       this.peersPending = false;
       let scoredData = data;
       if (sector.available && sector.peerValues) {
+        if (sector.sectorPE) this.full = { ...this.full, sectorPE: sector.sectorPE };   // peers' price and TTM EPS for Relative P/E
         scoredData = buildStockData(this.full, this.catalog, { peers: { values: sector.peerValues, group: sector.group } });
         this.currentStockData = scoredData;
       }
@@ -627,6 +892,7 @@ class StockDashboard {
         <ol>
           <li><b>Metric value</b> is computed from Yahoo Finance data: daily prices, the last 4 fiscal years and 5 quarters of income statement, balance sheet and cash flow, and Yahoo key statistics. Click any metric row for its formula, the raw numbers used and links to check them.</li>
           <li><b>Metric score (1–5), peer method</b> (label <span class="m-method peer">peer</span>): the company is compared with the largest companies in its industry (its sector when the industry has fewer than 5 others). Better than 0–20% of peers = 1 Poor, 20–40% = 2 Weak, 40–60% = 3 Fair, 60–80% = 4 Good, 80–100% = 5 Great. Used when at least 5 peers have a value.</li>
+          <li><b>Score mode</b> (small label “mode” beside each metric name): <b>peer</b> = peer bands, fixed rule when fewer than 5 peers have a value; <b>fixed</b> = always the fixed rule, never peers; <b>hybrid</b> (label <span class="m-method hybrid">hybrid</span>) = the score is the worse (lower) of the peer-band score and the fixed-rule score, fixed rule when fewer than 5 peers; <b>info</b> = not scored.</li>
           <li><b>Fixed rule</b> (label <span class="m-method fixed">fixed rule</span>): otherwise the value is compared with the metric's thresholds in <code>data/metrics-catalog.json</code>: Poor threshold = 1 … Great = 5, straight-line in between. Shown first while peers load, and always for the history chart.</li>
           <li><b>Info</b> (label <span class="m-method info">info</span>): shown but not scored, e.g. 1-day price change, RSI and dollar amounts that grow with company size.</li>
           <li>Where each rule and number comes from: <a href="glossary.html">Glossary</a>.</li>
@@ -684,16 +950,19 @@ class StockDashboard {
       return esc(a >= 1000 ? fmtMoney(x.value, x.currency) : (Number.isInteger(x.value) ? String(x.value) : x.value.toFixed(4)));
     };
     const links = sourceLinks(this.currentStockData.symbol, doc.src, this.full?.index?.symbol);
-    const sp = this.full?.sectorPE;
-    const peerLine = m.key === 'relativePeVsSector' && sp
-      ? `<div class="calc-line"><span class="calc-k">Peer P/Es</span><span class="calc-inputs">${sp.peers.map((p) =>
+    const peerLine = m.key === 'relativePeVsSector' && m.peerPEs
+      ? `<div class="calc-line"><span class="calc-k">Peer P/Es</span><span class="calc-inputs">${m.peerPEs.map((p) =>
           `<a class="calc-in" href="https://finance.yahoo.com/quote/${encodeURIComponent(p.symbol)}/key-statistics/" target="_blank" rel="noopener noreferrer">${esc(p.symbol)} ${p.pe > 0 ? p.pe.toFixed(1) : '<span class="na-val">n/a</span>'}</a>`).join('')}
-          <span class="calc-in">median = <b>${sp.median.toFixed(2)}</b> (${sp.count} peers with positive P/E)</span></span></div>`
+          ${m.median != null ? `<span class="calc-in">median = <b>${m.median.toFixed(2)}</b> (${m.peerCount} peers with positive TTM EPS)</span>` : ''}</span></div>`
       : '';
     return `
       <div class="calc-box">
         <div class="calc-line"><span class="calc-k">Formula</span><span>${esc(doc.f)}</span></div>
         <div class="calc-line"><span class="calc-k">Result</span><span><b>${esc(m.display)}</b> · ${esc(m.period)}${m.score != null ? ` → score <b>${m.score.toFixed(1)}</b> (${esc(m.rating)})` : ''}</span></div>
+        ${m.source === 'yahoo-estimate' ? '<div class="calc-line"><span class="calc-k">Source</span><span>Yahoo analyst estimate</span></div>' : ''}
+        ${m.source === 'yahoo-fallback' ? '<div class="calc-line"><span class="calc-k">Source</span><span>Yahoo value (no own calculation available)</span></div>' : ''}
+        ${m.yahooValue != null ? `<div class="calc-line"><span class="calc-k">Yahoo value</span><span>${esc(m.yahooDisplay ?? m.yahooValue)} <i>(own value above: ${esc(m.display)})</i></span></div>` : ''}
+        <div class="calc-line"><span class="calc-k">Score mode</span><span>${esc(m.scoreMode || 'peer')}</span></div>
         <div class="calc-line"><span class="calc-k">Scored by</span><span>${this.methodLine(m, def)}</span></div>
         ${inputs.length ? `<div class="calc-line"><span class="calc-k">Raw inputs</span><span class="calc-inputs">${inputs
           .map((x) => `<span class="calc-in">${esc(x.label)}${x.when ? ` <i>(${esc(x.when)})</i>` : ''} = ${fmtIn(x)}</span>`).join('')}</span></div>` : ''}
@@ -713,10 +982,19 @@ class StockDashboard {
       return `Peers: better than ${m.peer.better % 1 ? m.peer.better.toFixed(1) : m.peer.better} of ${m.peer.of} ${esc(g?.type || '')} peers` +
         `${g ? ` (${esc(g.name)})` : ''} = ${pct}% → band ${m.score} (${esc(m.rating)}). ${higherIsBetter(def) ? 'Higher' : 'Lower'} is better.`;
     }
+    if (m.method === 'hybrid' && m.peer) {
+      const pct = Math.round(m.peer.share * 100);
+      const fs = m.peer.fixedScore;
+      return `Hybrid: the score is the worse (lower) of the peer-band score and the fixed-rule score. ` +
+        `Peer band: better than ${m.peer.better % 1 ? m.peer.better.toFixed(1) : m.peer.better} of ${m.peer.of} ${esc(g?.type || '')} peers` +
+        `${g ? ` (${esc(g.name)})` : ''} = ${pct}% → ${m.peer.score}. Fixed rule → ${fs != null ? fs : 'n/a'}. ` +
+        `${m.peer.binding === 'fixed' ? 'The fixed score was the binding one (lower).' : 'The peer score was the binding one.'}`;
+    }
     if (m.method === 'fixed') {
+      const modeNote = m.scoreMode === 'fixed' ? 'Score mode is fixed: never scored against peers. ' : '';
       const why = this.peersPending ? 'peer scores are still loading'
         : g ? `fewer than 5 ${esc(g.type)} peers have a value for this metric` : 'this stock has no peer group';
-      return `Fixed rule, because ${why}.`;
+      return `${modeNote}Fixed rule${m.scoreMode === 'fixed' ? '' : `, because ${why}`}.`;
     }
     return 'Not scored: no value.';
   }
@@ -728,7 +1006,7 @@ class StockDashboard {
         const pctWidth = m.score != null ? (m.score / 5) * 100 : 0;
         return `
           <tr class="metric-row ${m.score == null ? 'na' : ''}" data-key="${esc(m.key)}" data-cat="${esc(c.id)}" title="Click to see how this is calculated">
-            <td><div class="m-name"><span class="m-toggle">▸</span>${esc(m.name)}</div><div class="m-tip">${esc(m.tooltip)}</div></td>
+            <td><div class="m-name"><span class="m-toggle">▸</span>${esc(m.name)}<span class="m-mode" data-mode="${esc(m.scoreMode || 'peer')}">mode: ${esc(m.scoreMode || 'peer')}</span></div><div class="m-tip">${esc(m.tooltip)}</div></td>
             <td class="m-value">${esc(m.display)}</td>
             <td class="m-period">${esc(m.period)}</td>
             <td class="m-score">${m.score != null

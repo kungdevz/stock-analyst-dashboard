@@ -1954,6 +1954,8 @@ body.signed-out .watchlist-bar { display: none; }
 .m-method.peer { border-color: var(--accent-blue); color: var(--accent-blue-light); }
 .m-method.fixed { border-color: var(--accent-yellow); color: var(--accent-yellow); }
 .m-method.info { border-color: var(--text-muted); color: var(--text-muted); }
+.m-method.hybrid { border-color: var(--accent-green); color: var(--accent-green); }
+.m-mode { display: inline-block; margin-left: 0.4rem; font-size: 0.66rem; color: var(--text-muted); vertical-align: middle; white-space: nowrap; }
 #glossary-link { text-decoration: none; display: inline-flex; align-items: center; }
 
 /* ---------------------------------------------------------------- glossary page */
@@ -1982,3 +1984,57 @@ body.signed-out .watchlist-bar { display: none; }
 .g-sourced { color: var(--text-primary); }
 .g-unsourced { color: var(--text-muted); font-style: italic; }
 .g-summary { color: var(--text-secondary); margin: 0 0 var(--spacing-lg); }
+
+/* History tab (saved statement periods + 10-year prices) */
+.history-tab-error { display: flex; align-items: center; gap: var(--spacing-md); background: rgba(239, 68, 68, 0.12); border: 1px solid var(--accent-red); color: #fecaca; border-radius: 8px; padding: 0.9rem 1.1rem; margin-bottom: var(--spacing-lg); }
+.history-tab-error.hidden, .history-tab-loading.hidden { display: none; }
+.history-tab-loading { color: var(--text-secondary); padding: var(--spacing-lg) 0; }
+.history-period-controls { display: flex; gap: var(--spacing-md); margin-bottom: var(--spacing-md); color: var(--text-secondary); font-size: 0.9rem; }
+.history-period-controls select { background: var(--bg-primary); color: var(--text-primary); border: 1px solid var(--border-light); border-radius: 6px; padding: 0.3rem 0.5rem; margin-left: 0.4rem; }
+.history-picker { margin-bottom: var(--spacing-md); color: var(--text-secondary); }
+.history-picker summary { cursor: pointer; font-size: 0.9rem; }
+.history-picker input[type="search"] { display: block; margin: 0.6rem 0; background: var(--bg-primary); color: var(--text-primary); border: 1px solid var(--border-light); border-radius: 6px; padding: 0.4rem 0.6rem; width: min(320px, 100%); }
+.history-picker-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0.25rem 1rem; max-height: 240px; overflow-y: auto; font-size: 0.85rem; }
+.history-picker-list label { display: flex; gap: 0.4rem; align-items: center; cursor: pointer; }
+.history-table-wrap { overflow-x: auto; }
+.history-table { border-collapse: collapse; width: 100%; font-size: 0.85rem; font-family: var(--font-mono); }
+.history-table th, .history-table td { padding: 0.4rem 0.75rem; border-bottom: 1px solid var(--border-color); text-align: right; white-space: nowrap; }
+.history-table th:first-child, .history-table td:first-child { text-align: left; position: sticky; left: 0; background: #161b22; font-family: var(--font-family); }
+.history-table td.gap { color: var(--text-muted); }
+.history-table .hist-remove { background: none; border: none; color: var(--text-muted); cursor: pointer; margin-left: 0.4rem; }
+
+/* Backtest page */
+.backtest-page .dashboard-header .header-content { gap: var(--spacing-md); justify-content: flex-start; }
+.backtest-page .dashboard-header a { text-decoration: none; }
+.backtest-main { max-width: 1400px; margin: 0 auto; padding: var(--spacing-lg); }
+.bt-panel { border: 1px solid var(--border-color); border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: var(--spacing-lg); background: #161b22; }
+.bt-warn { border-color: var(--accent-yellow); }
+.bt-error { border-color: var(--accent-red); }
+.bt-panel a.btn-primary { display: inline-block; text-decoration: none; }
+.bt-fieldset { border: 1px solid var(--border-color); border-radius: 8px; margin: 0 0 1rem; padding: 0.75rem 1rem; display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: flex-end; }
+.bt-fieldset legend { color: var(--text-secondary); padding: 0 0.4rem; font-size: 0.9rem; }
+.backtest-page label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8rem; color: var(--text-secondary); }
+.backtest-page label.bt-check { flex-direction: row; align-items: center; gap: 0.4rem; }
+.backtest-page label.bt-wide { flex: 1 1 28rem; }
+.backtest-page input[type="text"], .backtest-page input[type="number"], .backtest-page input[type="date"], .backtest-page select {
+  background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 6px; padding: 0.4rem 0.6rem; font-size: 0.9rem; min-width: 7rem; }
+.bt-actions { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.rule-builder { width: 100%; }
+.rule-group { border-left: 3px solid var(--accent-blue); padding: 0.4rem 0 0.4rem 0.75rem; margin: 0.4rem 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.rule-head, .rule-term, .sleeve-row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.rule-term select.rule-field { max-width: 22rem; }
+.bt-small { padding: 0.25rem 0.6rem; font-size: 0.8rem; }
+.bt-fig-size { font-size: 1rem; line-height: 1.5; }
+.bt-disclaimer { border: 2px solid var(--accent-yellow); border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: var(--spacing-lg); background: #161b22; }
+.bt-verdict { display: inline-block; padding: 0.15rem 0.7rem; border-radius: 999px; font-weight: 700; }
+.bt-verdict.ok { background: var(--accent-green); }
+.bt-verdict.low-confidence { background: var(--accent-yellow); color: #111; }
+.bt-verdict.refused { background: var(--accent-red); }
+.bt-hint { margin: 0.6rem 0 0; padding: 0.6rem 0.8rem; border-left: 3px solid var(--accent-yellow); background: rgba(234, 179, 8, 0.08); line-height: 1.45; }
+.bt-segments { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: var(--spacing-md); }
+.bt-segment h3 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+.bt-figs { width: 100%; border-collapse: collapse; font-family: var(--font-mono); }
+.bt-figs td { padding: 0.25rem 0.5rem; border-bottom: 1px solid var(--border-color); }
+.bt-figs td:last-child { text-align: right; }
+.bt-figs td.gap, .history-table td.gap { color: var(--text-muted); }
+.bt-saved-actions button { margin-left: 0.4rem; }
