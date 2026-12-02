@@ -261,3 +261,31 @@ Scope limits: no real AWS resource is changed, no `template.yaml` change is made
 7. WHEN the test suites run, THE test suites SHALL use a Server on port 3100 and SHALL NOT start or stop any process on port 3000.
 8. WHEN every suite runs against the port-3100 Server, THE test suite SHALL pass with no failure.
 9. THE implementation SHALL make no real AWS change and SHALL create no git commit.
+
+### Requirement 16: Left menu
+
+**User Story:** As an administrator, I want a menu on the left that shows one section at a time, so that I can go straight to the part I need without scrolling a long page.
+
+#### Acceptance Criteria
+
+1. THE Admin_Page SHALL show a left menu with the entries System, Data capture, Jobs, Tracked list and Users, in that order, and SHALL show only the selected section.
+2. WHEN an administrator selects a menu entry, THE Admin_Page SHALL show that section, mark the entry as current (`aria-current="page"`) and set the address fragment (`#system`, `#capture`, `#jobs`, `#tracked`, `#users`).
+3. WHEN the Admin_Page loads or the address fragment changes (reload, back and forward buttons), THE Admin_Page SHALL show the section named by the fragment, and System when the fragment is missing or unknown.
+4. THE left menu SHALL be operable from the keyboard (links in tab order, Enter opens the section).
+5. WHILE the viewport is 768 pixels wide or less, THE left menu SHALL be shown as a horizontal row of tabs above the section.
+6. THE section elements SHALL keep their ids (`#admin-system`, `#admin-capture`, `#admin-jobs`, `#admin-tracked`, `#admin-users`) and THE polling and actions of Requirements 5, 6 and 8 SHALL keep working while their section is hidden.
+
+### Requirement 17: Search, sort and pagination
+
+**User Story:** As an administrator, I want to search, sort and page the long tables, so that I can find a symbol, a run or a user quickly.
+
+#### Acceptance Criteria
+
+1. THE Admin_Page SHALL give search, sort and pagination to the Tracked list table, the saved-periods table, the run-history table, the failed-symbols table and the Users table, and sort only to the System table list.
+2. WHEN an administrator types in a table's search box, THE table SHALL show only the rows where any shown cell contains the text, ignoring case, and SHALL return to page 1.
+3. WHEN an administrator selects a column header, THE table SHALL sort by that column ascending, then descending on the next selection; numbers SHALL sort as numbers, dates as dates, and empty cells SHALL sort last in both directions; the header SHALL show the direction with `aria-sort`.
+4. THE paged tables SHALL show 25 rows per page by default, with a page-size choice of 10, 25, 50 or 100, Previous and Next buttons, and the text "Rows X–Y of N" (N after the search filter); WHEN no row matches, the table SHALL say "No matching rows".
+5. EACH table SHALL keep its search text, sort and page while the administrator stays on the Admin_Page, including across the automatic refreshes and across switching sections.
+6. THE search, sort and pagination SHALL run in the browser on the data the admin routes already return; no route, query parameter or response shape SHALL change.
+7. THE Users table SHALL keep its row selectors (`#users-body tr[data-email]`) and its Resend, Disable, Enable and Delete actions SHALL keep working on every page and after sorting or searching.
+8. ALL table text, including search results, SHALL be set as text, never parsed as HTML.

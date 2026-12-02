@@ -518,7 +518,7 @@ Accessed through the local Express server, which caches responses in the DynamoD
 | `GET /api/admin/tracked` | Administrator only: tracked symbols with source and last capture date, no user identity |
 | `/api/backtest/runs*`, `POST /api/backtest/check` | Localhost only, see Backtest below |
 
-**Admin page.** `admin.html` is for administrators (others see "Administrators only"). It shows system health, capture status with a "Start capture now" button (Server only), running jobs, the tracked list and user management. Every `/api/admin/*` route needs an administrator session: 401 without a session, 403 for a non-administrator.
+**Admin page.** `admin.html` is for administrators (others see "Administrators only"). It shows system health, capture status with a "Start capture now" button (Server only), running jobs, the tracked list and user management. A left menu shows one section at a time and keeps it in the URL `#fragment` (a row of tabs on narrow screens). The tracked list, saved periods, run history, failed symbols and Users tables have search, sort by column header and pagination (10, 25, 50, 100); the System table list has sort only. All of this runs in the browser (`src/table-control.js`) and changes no API route. Every `/api/admin/*` route needs an administrator session: 401 without a session, 403 for a non-administrator.
 
 **DynamoDB tables.** `stock-dashboard-${Stage}-` followed by `cache` (TTL), `snapshots` (TTL), `sessions` (GSI `byUser`, TTL), `users` and `periods` (TTL). Locally the Stage is `local`. The `backtests` table exists only on DynamoDB Local.
 

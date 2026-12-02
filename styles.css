@@ -2105,7 +2105,23 @@ fieldset.bt-field { max-width: none; }
 /* Admin page */
 .admin-main { display: flex; flex-direction: column; gap: var(--spacing-lg); }
 .admin-page .health-card { margin-bottom: 0; }
-#admin-content { display: flex; flex-direction: column; gap: var(--spacing-lg); }
+#admin-content:not(.hidden) { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--spacing-lg); align-items: start; }
+.admin-sections { min-width: 0; }
+#admin-menu { display: flex; flex-direction: column; gap: 0.25rem; }
+#admin-menu a { display: block; padding: 0.6rem 0.9rem; border-radius: 6px; color: var(--text-secondary); text-decoration: none; white-space: nowrap; }
+#admin-menu a:hover, #admin-menu a:focus-visible { background: var(--bg-secondary); color: var(--text-primary); }
+#admin-menu a[aria-current="page"] { background: var(--bg-secondary); color: var(--text-primary); border-left: 3px solid var(--accent-blue); font-weight: 600; }
+@media (max-width: 768px) {
+  #admin-content:not(.hidden) { grid-template-columns: minmax(0, 1fr); }
+  #admin-menu { flex-direction: row; overflow-x: auto; }
+}
+.tc-wrap table { border-collapse: collapse; width: 100%; font-size: 0.85rem; margin-bottom: 0.5rem; }
+.tc-wrap th, .tc-wrap td { padding: 0.4rem 0.75rem; border-bottom: 1px solid var(--border-color); text-align: left; white-space: nowrap; }
+.tc-wrap th button { background: none; border: 0; color: var(--text-secondary); font: inherit; font-weight: 600; cursor: pointer; padding: 0; }
+.tc-wrap th[aria-sort="ascending"] button::after { content: " \25B2"; }
+.tc-wrap th[aria-sort="descending"] button::after { content: " \25BC"; }
+.tc-search { background: var(--bg-primary); border: 1px solid var(--border-light); border-radius: 6px; color: var(--text-primary); padding: 0.4rem 0.6rem; margin-bottom: 0.5rem; }
+.tc-pager { display: flex; align-items: center; gap: var(--spacing-sm); font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1rem; }
 .admin-table { text-align: left; margin-bottom: 1rem; }
 .admin-table th, .admin-table td { text-align: left; }
 .admin-table th:first-child, .admin-table td:first-child { position: static; background: transparent; }

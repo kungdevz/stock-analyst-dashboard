@@ -191,6 +191,7 @@ try {
   // ---- Users page: invite, resend ----
   await a.click('a[href="admin.html"]');
   await a.waitForFunction(() => location.pathname.endsWith('/admin.html'), { timeout: 15000 });
+  await a.evaluate(() => { location.hash = '#users'; });   // the admin page opens on System
   await waitVisible(a, '#admin-users');
   await userRow(a, ADMIN);
   ok((await a.$eval(`#users-body tr[data-email="${ADMIN}"]`, (tr) => tr.textContent)).includes('You'), 'Admin page (#admin-users) lists the admin as "You" with no actions');
@@ -270,12 +271,18 @@ try {
   const u3 = await newPage();
   await signIn(u3, USER, PW('user2'));
   await a.goto(BASE + '/admin.html', { waitUntil: 'domcontentloaded' });
+  await a.evaluate(() => { location.hash = '#users'; });
   await waitVisible(a, '#admin-users');
   await userRow(a, USER);
   ok(!(await a.$(`#users-body tr[data-email="${USER}"] .act-resend`)), 'active user: no Resend button');
+  // search the Users table, then an action on the filtered row still works
+  await a.type('#admin-users .tc-search', USER);
+  await a.waitForFunction((e) => { const r = document.querySelectorAll('#users-body tr[data-email]'); return r.length === 1 && r[0].dataset.email === e; }, {}, USER);
+  ok(true, 'Users search: typing the email filters the table to that user');
   await a.$eval(`#users-body tr[data-email="${USER}"] .act-disable`, (b) => b.click());
   await a.waitForFunction((e) => document.querySelector(`#users-body tr[data-email="${e}"] .user-status`)?.textContent === 'Disabled', {}, USER);
-  ok(true, 'Disable: user shows as Disabled');
+  ok(true, 'Disable: user shows as Disabled (works after searching; search kept across the reload)');
+  ok(await a.$eval('#admin-users .tc-search', (el) => el.value) === USER, '  search text kept after the list reloaded');
   await fill(u3, '#symbol-input', 'AAPL');
   await u3.click('#load-btn');
   await waitVisible(u3, '#auth-signin');

@@ -18,11 +18,20 @@
     <!-- Signed-out and non-admin messages; filled by src/admin.js -->
     <div id="admin-gate" class="bt-panel hidden" role="alert"></div>
     <div id="admin-content" class="hidden">
-      <section id="admin-system" class="health-card"></section>
-      <section id="admin-capture" class="health-card"></section>
-      <section id="admin-jobs" class="health-card"></section>
-      <section id="admin-tracked" class="health-card"></section>
-      <section id="admin-users" class="health-card"></section>
+      <nav id="admin-menu" aria-label="Admin sections">
+        <a href="#system">System</a>
+        <a href="#capture">Data capture</a>
+        <a href="#jobs">Jobs</a>
+        <a href="#tracked">Tracked list</a>
+        <a href="#users">Users</a>
+      </nav>
+      <div class="admin-sections">
+        <section id="admin-system" class="health-card"></section>
+        <section id="admin-capture" class="health-card hidden"></section>
+        <section id="admin-jobs" class="health-card hidden"></section>
+        <section id="admin-tracked" class="health-card hidden"></section>
+        <section id="admin-users" class="health-card hidden"></section>
+      </div>
     </div>
   </main>
   <script type="module" src="src/admin.js"></script>

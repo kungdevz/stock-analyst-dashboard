@@ -479,6 +479,146 @@
         "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
         "timestamp": 1796234638256
       }
+    ],
+    "9.1 Write failing `test/table-control-check.mjs` first: Properties 17, 18 and 19 with fast-check on `applyView`; examples for number, text and date columns, empty values last in both directions, stable ties, page clamping, \"Rows X–Y of N\" numbers, and no match.": [
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796235624250
+      },
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796235625739
+      },
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796235953767
+      }
+    ],
+    "9.2 Create `src/table-control.js` (`applyView`, `mountTable`, `update`, per-id state) so 9.1 passes; text only via `textContent`.": [
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796235624428
+      },
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796235956594
+      },
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796236115591
+      }
+    ],
+    "10.1 Extend `test/admin-ui-check.mjs` first: left menu (order, one section shown, `aria-current`, fragment on click, reload and back keep it, unknown fragment → System, keyboard Enter), 768 px viewport shows the tab row, tracked-list fixture of 60 rows: search narrows and resets to page 1, header sort with `aria-sort` and empty last, size 10/25/50/100, Previous/Next and \"Rows X–Y of N\", \"No matching rows\", state kept across a refresh and a section switch, System table sort only, hostile text literal; existing checks keep passing.": [
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796235624564
+      },
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796235627492
+      },
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796235956185
+      }
+    ],
+    "10.2 Implement in `admin.html`, `src/admin.js` and `styles.css`: the `#admin-menu` nav, `showSection` on load and `hashchange`, the grid and the 768 px tab row; switch the system, failures, run-history, saved-periods and tracked tables to `mountTable` (System sort only).": [
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796235624771
+      },
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796236116429
+      },
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796236945790
+      }
+    ],
+    "10.3 Users table on `mountTable` in `src/admin-users.js` (search, sort, paging) keeping `#users-body tr[data-email]` and the actions; extend `test/auth-ui-check.mjs` so an action still works after searching the Users table.": [
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796235624876
+      },
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796236946805
+      },
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796237164358
+      }
+    ],
+    "11.1 README Admin page section (left menu, search, sort, pagination) and `docs/requirements.md` Admin page paragraph; `docs-check` passes.": [
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796235625004
+      },
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796237164963
+      },
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796237261285
+      }
+    ],
+    "11.2 Run `table-control-check`, `admin-ui-check`, `auth-ui-check`, `admin-api-check`, `docs-check` and `auth-check` against servers on spare ports (never 3000), logs to `$env:TEMP`, stop the servers.": [
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796235625149
+      },
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796237262474
+      },
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796238044799
+      }
+    ],
+    "9. Table control (search, sort, pagination)": [
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796236115735
+      }
+    ],
+    "10. Left menu and table controls on the Admin page": [
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796237164522
+      }
+    ],
+    "11. Documents and checkpoint": [
+      {
+        "executionId": "427ede34-9ff2-4584-b610-c501e0aaa5c3",
+        "chatSessionId": "sess_cb6dd384-407d-45d2-8ceb-f9aa65d198dc",
+        "timestamp": 1796238044905
+      }
     ]
   }
 }

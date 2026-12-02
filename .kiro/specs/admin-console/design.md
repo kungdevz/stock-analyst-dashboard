@@ -187,6 +187,20 @@ Nothing in this route ever includes `accessKeyId`, `secretAccessKey`, tokens, co
 - `src/auth.js` loses the `users-btn`, `users-panel`, `loadUsers`, `userAction`, and invite-form wiring (Requirement 2.4); the account menu gains an "Admin" link in the same position the "Users" button occupied, shown only when `this.me.isAdmin` (replacing the `users-btn` visibility toggle), linking to `admin.html`.
 - `server.js`: adds `app.get('/admin.html', file('admin.html'))` next to the existing `backtest.html` route, and `src/admin.js`/`src/admin-users.js` are served by the existing `app.use('/src', express.static(...))` line — no new static mount needed.
 
+### 11. Left menu (Requirement 16)
+
+- `admin.html` gains `<nav id="admin-menu" aria-label="Admin sections">` with five links `<a href="#system" data-section="admin-system">System</a>` … in the Requirement 16 order, beside the sections inside `#admin-content` (a two-column grid: menu 14rem, content the rest).
+- `src/admin.js` `showSection(hash)`: maps the fragment to a section id (unknown or empty → `system`), sets the `hidden` class on the other sections, `aria-current="page"` on the current link, and runs on load and on `hashchange`. Sections stay in the DOM, so polling, the Start capture and Clear resume actions and the Users code keep working while hidden.
+- CSS: `@media (max-width: 768px)` turns the grid into one column and the menu into a horizontal, scrollable row of tabs.
+
+### 12. Table control (Requirement 17)
+
+- New pure ES module `src/table-control.js`:
+  - `applyView(rows, columns, state)` → `{ rows, total, filtered, page, pages, from, to }`; `rows` are plain objects, `columns` are `{ key, label, type: 'text'|'number'|'date', get?(row) }`, `state` is `{ q, sort: { key, dir }, page, size }`. Filter: any column's text contains `q` (case-insensitive). Sort: by `type`, nulls and empty strings last in both directions, stable for ties. Page: clamps `page` into `1..pages`.
+  - `mountTable(container, { id, columns, rows, paged, searchable, renderCell?, rowAttrs? })` renders the search box, the header buttons with `aria-sort`, the body, and the pager (Previous, Next, size select 10/25/50/100, "Rows X–Y of N"), and keeps `state` per `id` in a module map so a re-render (refresh or section switch) keeps search, sort and page. `update(rows)` re-renders with new data without resetting the state.
+  - Text only through `textContent`; `renderCell` returns DOM nodes (used by Users for the action buttons).
+- `src/admin.js` uses `mountTable` for system tables (sort only), failed symbols, run history, saved periods and tracked list. `src/admin-users.js` uses it with `rowAttrs` → `{ 'data-email': email }` and `renderCell` for status and actions, inside `<tbody id="users-body">`.
+
 ### 10. Lambda parity
 
 `lambda/handler.js` builds its `adminRoutes` with `lambdaMode: true`, which omits `POST /api/admin/capture/run` entirely from the map (so it falls through to the `ADMIN` map lookup, which itself falls through to the generic 404 for an unmapped `/api/admin/*` path, exactly like any other unknown admin path today) — Requirement 5.8. All other new routes (`system`, `capture` GET, `capture/resume/clear`, `jobs`, `tracked`) are identical functions shared with `server.js`, since none of them depend on Express-specific behaviour (no streaming, no long-running work kicked off from Lambda). `template.yaml` is unchanged (Requirement 14.5 note only, no infra change).
@@ -397,6 +411,24 @@ For any string value returned by an Admin_API route and inserted into the Admin_
 
 **Validates: Requirements 13.1**
 
+### Property 17: Search keeps only matching rows
+
+For any rows and search text, every row `applyView` returns contains the text (ignoring case) in at least one column, and every input row that contains it is counted in `filtered`.
+
+**Validates: Requirements 17.2**
+
+### Property 18: Sort orders rows and puts empty values last
+
+For any rows and column, ascending output is non-decreasing by the column's type and descending output is non-increasing, empty values come last in both directions, and the output is a permutation of the filtered rows.
+
+**Validates: Requirements 17.3**
+
+### Property 19: Pages partition the filtered rows
+
+For any filtered rows and page size, the pages together contain every filtered row exactly once, each page holds at most `size` rows, and `from`/`to` match the page shown.
+
+**Validates: Requirements 17.4**
+
 ## Testing Strategy
 
 **Unit and property tests** (Node's built-in test runner plus `fast-check`, following the existing `test/*-check.mjs` pattern — each test file is a standalone script, not a framework suite):
@@ -419,3 +451,6 @@ For any string value returned by an Admin_API route and inserted into the Admin_
 All suites that start a Server start it on port 3100 and never touch port 3000 (Requirement 15.7); existing suites that already use port 3100 are unaffected.
 
 **Property test configuration**: minimum 100 iterations per property test; each test is tagged in the form `Feature: admin-console, Property N: <title>`, matching its Correctness Properties entry above.
+- `table-control-check` (new, offline, fast-check): Properties 17, 18 and 19 on `applyView`, plus examples for numbers vs text vs dates and empty-last sorting.
+- `admin-ui-check`: the left menu (five entries, one section shown, `aria-current`, fragment on click, reload and back keep the section, unknown fragment shows System, keyboard), a 768 px viewport shows the tab row, and search, sort (`aria-sort`), page size and Previous/Next on the tracked list with a fixture larger than one page; state kept across a refresh and a section switch; hostile text stays literal.
+- `auth-ui-check`: user actions still work after searching the Users table.

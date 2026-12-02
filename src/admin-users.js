@@ -1,6 +1,8 @@
 // Admin page, Users section: invite form and user table (moved from src/auth.js).
 // Talks only to /api/admin/users*. Everything typed by users (emails) is rendered with textContent.
 
+import { mountTable } from './table-control.js';
+
 const el = (tag, props = {}, ...children) => {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -32,22 +34,27 @@ export async function mount(container) {
 
   const msg = el('p', { id: 'users-msg', class: 'panel-msg', 'aria-live': 'polite' });
   const usersMsg = (text, good = false) => { msg.textContent = text; msg.classList.toggle('panel-msg-ok', good); };
-  const tbody = el('tbody', { id: 'users-body' });
   const emailInput = el('input', { id: 'invite-email', type: 'email', autocomplete: 'off' });
   const form = el('form', { id: 'invite-form', class: 'panel-form invite-form', novalidate: true },
     el('label', { class: 'auth-field', for: 'invite-email' }, el('span', { text: 'Invite by email' }), emailInput),
     el('button', { type: 'submit', class: 'btn-primary', text: 'Send invitation' }));
 
-  async function loadUsers(clear = false) {
-    if (clear) tbody.replaceChildren(el('tr', {}, el('td', { colspan: 4, class: 'panel-muted', text: 'Loading…' })));
-    const r = await call('GET', '/api/admin/users');
-    if (!r.ok) return usersMsg(r.data.error || 'Could not load users.');
-    const status = (u) => (!u.enabled ? 'Disabled' : u.status === 'FORCE_CHANGE_PASSWORD' ? 'Invited' : u.status === 'CONFIRMED' ? 'Active' : u.status);
-    const act = (label, cls, fn) => el('button', { type: 'button', class: `btn-secondary btn-small ${cls}`, text: label, onclick: fn });
-    const rows = r.data.users.map((u) => {
-      const self = u.email === selfEmail;
-      const actions = el('td', { class: 'user-actions' });
-      if (!self) {
+  const status = (u) => (!u.enabled ? 'Disabled' : u.status === 'FORCE_CHANGE_PASSWORD' ? 'Invited' : u.status === 'CONFIRMED' ? 'Active' : u.status);
+  const act = (label, cls, fn) => el('button', { type: 'button', class: `btn-secondary btn-small ${cls}`, text: label, onclick: fn });
+  const tableWrap = el('div', { id: 'users-table', class: 'tc-wrap users-table' });
+  const columns = [
+    { key: 'email', label: 'Email', type: 'text' },
+    { key: 'status', label: 'Status', type: 'text', get: (u) => status(u) },
+    { key: 'createdAt', label: 'Invited', type: 'date', get: (u) => u.createdAt || '' },
+    { key: 'actions', label: '', get: () => '' }
+  ];
+  const renderCell = (u, col) => {
+    if (col.key === 'email') return u.email + (u.isAdmin ? ' (admin)' : '');
+    if (col.key === 'status') return el('span', { class: `user-status status-${status(u).toLowerCase()}`, text: status(u) });
+    if (col.key === 'createdAt') return u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '';
+    const actions = el('span', { class: 'user-actions' });
+    {
+      if (u.email !== selfEmail) {
         if (u.status === 'FORCE_CHANGE_PASSWORD' && u.enabled) actions.append(act('Resend', 'act-resend', () => userAction('POST', '/api/admin/users/resend', u.email, `New invitation sent to ${u.email}.`)));
         actions.append(u.enabled
           ? act('Disable', 'act-disable', () => userAction('POST', '/api/admin/users/disable', u.email, `${u.email} is disabled and signed out.`))
@@ -56,13 +63,19 @@ export async function mount(container) {
           if (window.confirm(`Delete ${u.email}? This removes the account and its watchlist.`)) userAction('DELETE', '/api/admin/users', u.email, `${u.email} was deleted.`);
         }));
       } else actions.append(el('span', { class: 'panel-muted', text: 'You' }));
-      return el('tr', { 'data-email': u.email },
-        el('td', { text: u.email + (u.isAdmin ? ' (admin)' : '') }),
-        el('td', { class: `user-status status-${status(u).toLowerCase()}`, text: status(u) }),
-        el('td', { text: u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '' }),
-        actions);
-    });
-    tbody.replaceChildren(...rows);
+    }
+    return actions;
+  };
+  // Same id keeps search/sort/page across reloads of the list.
+  const table = mountTable(tableWrap, {
+    id: 'users', columns, rows: [], searchable: true, paged: true, tbodyId: 'users-body',
+    rowAttrs: (u) => ({ 'data-email': u.email }), renderCell
+  });
+
+  async function loadUsers() {
+    const r = await call('GET', '/api/admin/users');
+    if (!r.ok) return usersMsg(r.data.error || 'Could not load users.');
+    table.update(r.data.users);
   }
 
   async function userAction(method, path, email, done) {
@@ -79,9 +92,6 @@ export async function mount(container) {
     if (r.ok) { emailInput.value = ''; loadUsers(); }
   });
 
-  container.replaceChildren(form, msg,
-    el('table', { id: 'users-table', class: 'users-table' },
-      el('thead', {}, el('tr', {}, ...['Email', 'Status', 'Invited', ''].map((h) => el('th', { text: h })))),
-      tbody));
-  await loadUsers(true);
+  container.replaceChildren(form, msg, tableWrap);
+  await loadUsers();
 }

@@ -96,13 +96,15 @@ A run that uses up its time budget saves a resume point and continues from it ne
 
 ## Admin page
 
-`admin.html` is the Admin page, for administrators only. A signed-in user who is not an administrator sees only an "Administrators only" message; a signed-out visitor is sent to the sign-in page. For an administrator, the **Admin** link in the dashboard header replaces the old Users button. The page has five sections:
+`admin.html` is the Admin page, for administrators only. A signed-in user who is not an administrator sees only an "Administrators only" message; a signed-out visitor is sent to the sign-in page. For an administrator, the **Admin** link in the dashboard header replaces the old Users button. The page has five sections. A menu on the left shows one section at a time, and the address carries the section as a `#fragment` (for example `admin.html#users`), so a link or a reload opens the same section. On a narrow screen the menu becomes a row of tabs.
 
-- **System**: health checks, table item counts, catalog version, server start time and Node.js version.
-- **Data capture**: the last run, the resume point, the live progress, the run history, and saved periods per tracked symbol. Buttons start a capture (Express only; the Lambda has no start route) and clear the resume point.
+- **System**: health checks, table item counts, catalog version, server start time and Node.js version. The table list can be sorted, and nothing else.
+- **Data capture**: the last run, the resume point, the live progress, the run history, saved periods per tracked symbol, and the failed symbols of a run. Buttons start a capture (Express only; the Lambda has no start route) and clear the resume point.
 - **Jobs**: the capture and backtest jobs that are running now.
-- **Tracked list**: every tracked symbol, why it is tracked, and when it was last captured. It shows no user email addresses.
+- **Tracked list**: every tracked symbol, why it is tracked, and when it was last captured. It shows no user email addresses. You can search it, sort by clicking a column header, and page through it 10, 25, 50 or 100 rows at a time.
 - **Users**: invite, list and remove users (moved here from the dashboard).
+
+The saved periods, run history, failed symbols and Users tables have the same search, column-header sort and pagination as the tracked list. All of this happens in the browser (`src/table-control.js`) on data the page already loaded, so no API route changed.
 
 All `/api/admin/*` routes answer 403 to anyone outside the `admin` group.
 
@@ -169,6 +171,7 @@ src/                       Dashboard, charts, metrics, metric docs, events (ES m
 backtest.html, src/backtest*.js   Backtest page: form, browser checks, help text, templates, results
 admin.html                 Admin page (administrators only)
 src/admin.js, src/admin-users.js   Admin page: sections and polling; user management
+src/table-control.js       Admin page table search, column sort and pagination (browser only)
 data/metrics-catalog.json  Metric definitions and scoring
 server.js                  Express: static files + API on :3000
 lib/api.js                 Route code shared by Express and Lambda (Yahoo client, scoring)
@@ -207,7 +210,7 @@ Each check is a script in `test/`, run with `node test/<file>.mjs`. Most read `B
 | `backtest-store-check`, `backtest-cli-check` | DynamoDB Local |
 | `backtest-api-check` | DynamoDB Local and the AWS Emulator; covers the readiness check; also checks that `template.yaml` and `lambda/handler.js` have no backtest resource or route |
 | `backtest-form-check` (`npm run test:backtest-form`) | nothing (offline: browser validator matches the server validator, every setting has a form field and help text, every template is valid) |
-| `jobs-check`, `capture-job-check`, `health-check` | nothing (fixtures, offline) |
+| `jobs-check`, `capture-job-check`, `health-check`, `table-control-check` | nothing (fixtures, offline) |
 | `admin-api-check` | DynamoDB Local and the AWS Emulator; starts its own server |
 | `admin-ui-check` | DynamoDB Local, the AWS Emulator and Chrome; starts its own server |
 | `backtest-ui-check` (`npm run test:backtest-ui`) | DynamoDB Local, the AWS Emulator and Chrome; starts its own server |

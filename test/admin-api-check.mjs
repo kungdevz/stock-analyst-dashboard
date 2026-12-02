@@ -209,7 +209,10 @@ try {
   ok(['lastRun', 'resume', 'progress'].every((k) => k in cap) && Array.isArray(cap.runs) && cap.runs.length <= 20, 'capture: { lastRun, resume, progress, runs (max 20) }');
   ok(cap.resume?.symbol === 'KEEP', 'capture: resume shows the saved resume point');
   ok(Array.isArray(cap.periods) && cap.periods.every((p) => typeof p.symbol === 'string' && Number.isInteger(p.fiscalYearCount) && Number.isInteger(p.quarterCount) && ('latestPeriod' in p)), 'capture: periods have { symbol, fiscalYearCount, quarterCount, latestPeriod }');
-  ok(r.text && secretShapes(r.text, secretValues).length === 0, 'capture: no email, key, token or cookie in the body', secretShapes(r.text || '', secretValues).join());
+  // Requirement 11.5: a server-started run records the administrator's email in startedBy; every other email,
+// key, token or cookie is still forbidden in the capture response (Requirement 13.2, 13.4).
+  const capNoStartedBy = JSON.stringify({ ...cap, runs: (cap.runs || []).map(({ startedBy, ...run }) => run) });
+  ok(r.text && secretShapes(capNoStartedBy, secretValues).length === 0, 'capture: no email, key, token or cookie in the body (startedBy excepted)', secretShapes(capNoStartedBy, secretValues).join());
 
   // ---- GET /api/admin/tracked
   r = await call(adminCookie, 'GET', '/api/admin/tracked');

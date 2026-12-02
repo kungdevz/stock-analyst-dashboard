@@ -198,6 +198,26 @@ Implementation is JavaScript (CommonJS in `lib/`, ES modules in `test/*.mjs` and
   - Ensure all tests pass, ask the user if questions arise.
   - _Requirements: 15.7, 15.8, 15.9_
 
+- [x] 9. Table control (search, sort, pagination)
+  - [x] 9.1 Write failing `test/table-control-check.mjs` first: Properties 17, 18 and 19 with fast-check on `applyView`; examples for number, text and date columns, empty values last in both directions, stable ties, page clamping, "Rows X–Y of N" numbers, and no match.
+    - _Requirements: 17.2, 17.3, 17.4_
+  - [x] 9.2 Create `src/table-control.js` (`applyView`, `mountTable`, `update`, per-id state) so 9.1 passes; text only via `textContent`.
+    - _Requirements: 17.2, 17.3, 17.4, 17.5, 17.6, 17.8_
+
+- [x] 10. Left menu and table controls on the Admin page
+  - [x] 10.1 Extend `test/admin-ui-check.mjs` first: left menu (order, one section shown, `aria-current`, fragment on click, reload and back keep it, unknown fragment → System, keyboard Enter), 768 px viewport shows the tab row, tracked-list fixture of 60 rows: search narrows and resets to page 1, header sort with `aria-sort` and empty last, size 10/25/50/100, Previous/Next and "Rows X–Y of N", "No matching rows", state kept across a refresh and a section switch, System table sort only, hostile text literal; existing checks keep passing.
+    - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 17.1, 17.4, 17.5, 17.8_
+  - [x] 10.2 Implement in `admin.html`, `src/admin.js` and `styles.css`: the `#admin-menu` nav, `showSection` on load and `hashchange`, the grid and the 768 px tab row; switch the system, failures, run-history, saved-periods and tracked tables to `mountTable` (System sort only).
+    - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 17.1, 17.5_
+  - [x] 10.3 Users table on `mountTable` in `src/admin-users.js` (search, sort, paging) keeping `#users-body tr[data-email]` and the actions; extend `test/auth-ui-check.mjs` so an action still works after searching the Users table.
+    - _Requirements: 17.1, 17.7_
+
+- [x] 11. Documents and checkpoint
+  - [x] 11.1 README Admin page section (left menu, search, sort, pagination) and `docs/requirements.md` Admin page paragraph; `docs-check` passes.
+    - _Requirements: 14_
+  - [x] 11.2 Run `table-control-check`, `admin-ui-check`, `auth-ui-check`, `admin-api-check`, `docs-check` and `auth-check` against servers on spare ports (never 3000), logs to `$env:TEMP`, stop the servers.
+    - _Requirements: 15_
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP.
@@ -220,7 +240,13 @@ Implementation is JavaScript (CommonJS in `lib/`, ES modules in `test/*.mjs` and
     { "id": 7, "tasks": ["5.2", "5.3", "6.1"] },
     { "id": 8, "tasks": ["6.2"] },
     { "id": 9, "tasks": ["7.2", "7.3", "7.4"] },
-    { "id": 10, "tasks": ["8"] }
+    { "id": 10, "tasks": ["8"] },
+    { "id": 11, "tasks": ["9.1", "10.1"] },
+    { "id": 12, "tasks": ["9.2"] },
+    { "id": 13, "tasks": ["10.2"] },
+    { "id": 14, "tasks": ["10.3"] },
+    { "id": 15, "tasks": ["11.1"] },
+    { "id": 16, "tasks": ["11.2"] }
   ]
 }
 ```

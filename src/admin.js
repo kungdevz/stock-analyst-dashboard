@@ -4,7 +4,35 @@ const JOBS_FAST_MS = 3000;
 const JOBS_IDLE_MS = 30000;
 const DASH = '\u2014';
 
+import { mountTable } from './table-control.js';
+
 const $ = (id) => document.getElementById(id);
+
+// Persistent table slots: one container + mounted table per id, so search, sort and page survive refreshes and section switches.
+const slots = new Map();
+function tableSlot(id, opts, rows) {
+  let s = slots.get(id);
+  if (!s) {
+    const container = el('div', { id, class: 'tc-wrap history-table-wrap' });
+    s = { container, handle: mountTable(container, { id, ...opts, rows }) };
+    slots.set(id, s);
+  } else s.handle.update(rows);
+  return s.container;
+}
+
+const SECTIONS = ['system', 'capture', 'jobs', 'tracked', 'users'];
+function showSection() {
+  const raw = decodeURIComponent((location.hash || '').replace(/^#/, ''));
+  const name = SECTIONS.includes(raw) ? raw : 'system';
+  for (const n of SECTIONS) {
+    const sec = $('admin-' + n);
+    if (sec) sec.classList.toggle('hidden', n !== name);
+  }
+  for (const a of document.querySelectorAll('#admin-menu a')) {
+    if (a.getAttribute('href') === '#' + name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
+}
+window.addEventListener('hashchange', showSection);
 
 function el(tag, props = {}, ...children) {
   const n = document.createElement(tag);
@@ -71,10 +99,10 @@ async function loadSystem() {
     if (c.error) detail = detail ? `${detail}; ${c.error}` : c.error;
     return [label, c.status ?? DASH, c.ms != null ? `${c.ms} ms` : DASH, detail || DASH];
   });
-  const tables = (d.tables || []).map((t) => [t.name, t.itemCount != null ? t.itemCount : DASH, t.error || '']);
+  const tables = (d.tables || []).map((t) => ({ name: t.name, items: t.itemCount, error: t.error }));
   fill(sec, 'System',
     table(['Check', 'Status', 'Time', 'Detail'], rows),
-    table(['Table', 'Items (approx.)', 'Error'], tables),
+    tableSlot('system-tables', { columns: [{ key: 'name', label: 'Table' }, { key: 'items', label: 'Items', type: 'number' }], renderCell: (r, c) => (c.key === 'items' && r.items == null && r.error ? r.error : undefined) }, tables),
     el('p', { class: 'health-note', text: `Catalog version: ${d.catalogVersion ?? DASH}` }),
     el('p', { class: 'health-note', text: `Server started: ${d.serverStartedAt ?? DASH}` }),
     el('p', { class: 'health-note', text: `Node: ${d.nodeVersion ?? DASH}` }));
@@ -107,10 +135,9 @@ async function loadCapture() {
   } else {
     const lr = d.lastRun;
     nodes.push(el('p', { class: 'admin-line', text: `Last run: ${when(lr.endedAt)} \u00b7 done ${lr.done ?? 0} \u00b7 failed ${lr.failed ?? 0} \u00b7 duration ${duration(lr.startedAt, lr.endedAt)}` }));
-    if (Array.isArray(lr.failures) && lr.failures.length) {
-      const ul = el('ul', { class: 'admin-failures' });
-      for (const f of lr.failures) ul.append(el('li', { text: `${f.symbol}: ${f.error}` }));
-      nodes.push(el('p', { class: 'health-note', text: 'Failed symbols' }), ul);
+    {
+      nodes.push(el('p', { class: 'health-note', text: 'Failed symbols' }),
+        tableSlot('failures-table', { paged: true, searchable: true, columns: [{ key: 'symbol', label: 'Symbol' }, { key: 'error', label: 'Error' }] }, Array.isArray(lr.failures) ? lr.failures : []));
     }
   }
   nodes.push(el('p', { class: 'admin-line', text: d.resume
@@ -119,13 +146,20 @@ async function loadCapture() {
   nodes.push(controls, note);
   if (Array.isArray(d.runs) && d.runs.length) {
     nodes.push(el('h3', { class: 'admin-sub', text: 'Run history' }),
-      table(['Started', 'Source', 'Done', 'Failed', 'Saved', 'Duration'],
-        d.runs.map((x) => [when(x.startedAt), x.source || DASH, x.done ?? 0, x.failed ?? 0, x.written ?? 0, duration(x.startedAt, x.endedAt)])));
+      tableSlot('runs-table', {
+        paged: true,
+        searchable: true,
+        columns: [{ key: 'startedAt', label: 'Started', type: 'number' }, { key: 'source', label: 'Source' }, { key: 'done', label: 'Done', type: 'number' }, { key: 'failed', label: 'Failed', type: 'number' }, { key: 'written', label: 'Saved', type: 'number' }, { key: 'dur', label: 'Duration', type: 'number' }],
+        renderCell: (r, c) => (c.key === 'startedAt' ? when(r.startedAt) : c.key === 'dur' ? duration(r.startedAt, r.endedAt) : undefined)
+      }, d.runs.map((x) => ({ ...x, dur: typeof x.startedAt === 'number' && typeof x.endedAt === 'number' ? x.endedAt - x.startedAt : null }))));
   }
   nodes.push(el('h3', { class: 'admin-sub', text: 'Saved periods per tracked symbol' }));
   if (Array.isArray(d.periods) && d.periods.length) {
-    nodes.push(table(['Symbol', 'Fiscal years', 'Quarters', 'Latest period'],
-      d.periods.map((p) => [p.symbol, p.fiscalYearCount ?? 0, p.quarterCount ?? 0, p.latestPeriod ?? DASH])));
+    nodes.push(tableSlot('periods-table', {
+      paged: true,
+      searchable: true,
+      columns: [{ key: 'symbol', label: 'Symbol' }, { key: 'fiscalYearCount', label: 'Fiscal years', type: 'number' }, { key: 'quarterCount', label: 'Quarters', type: 'number' }, { key: 'latestPeriod', label: 'Latest period' }]
+    }, d.periods));
   } else nodes.push(el('p', { class: 'health-note', text: 'No tracked symbols.' }));
   fill(sec, 'Data capture', ...nodes);
 }
@@ -206,7 +240,9 @@ async function loadTracked() {
   const syms = r.data.symbols || [];
   fill(sec, 'Tracked list',
     el('p', { class: 'admin-line', text: `Total: ${r.data.total ?? syms.length}` }),
-    table(['Symbol', 'Source', 'Last capture'], syms.map((s) => [s.symbol, s.source ?? DASH, s.lastCapture ? day(s.lastCapture) : DASH])));
+    tableSlot('tracked-table', { paged: true, searchable: true,
+      columns: [{ key: 'symbol', label: 'Symbol' }, { key: 'source', label: 'Source' }, { key: 'lastCapture', label: 'Last capture', type: 'date' }],
+      renderCell: (r, c) => (c.key === 'lastCapture' ? (r.lastCapture ? day(r.lastCapture) : '') : undefined) }, syms));
 }
 
 // ---- Users (content arrives with src/admin-users.js, task 6.2) ----
@@ -233,6 +269,7 @@ async function init() {
   if (s.status === 503) { gate('Sign-in is not available on this server.', false); return; }
   if (!s.data || !s.data.signedIn) { gate('Please sign in to use the admin page.', true); return; }
   if (!s.data.isAdmin) { gate('Administrators only.', false); return; }
+  showSection();
   $('admin-content').classList.remove('hidden');
   await Promise.all([initUsers(), loadSystem(), loadCapture(), loadTracked(), refreshJobs()]);
 }
