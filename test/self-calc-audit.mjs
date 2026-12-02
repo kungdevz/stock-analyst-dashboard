@@ -92,4 +92,4 @@ console.log(`rows ${rows.length} (scored ${scoredRows}, info ${infoRows})`, 'met
 console.log('sources', sourceCounts);
 for (const y of audited) console.log(y.padEnd(10), perStock[y]);
 console.log('self per stock', perSourcePerStock('self'));
-if (rows.length !== 104 || scoredRows !== 93 || infoRows !== 11) { console.error('Catalog is not 104 rows (93 scored, 11 info-only)'); process.exitCode = 1; }
+if (rows.length !== 97 || scoredRows !== 95 || infoRows !== 2) { console.error('Catalog is not 97 rows (95 scored, 2 info-only)'); process.exitCode = 1; }

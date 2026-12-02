@@ -42,6 +42,10 @@ const cases = [
   ['score threshold below 0', term({ field: 'sleeve:quality', op: '>=', value: -1 })],
   ['metric value may be above 5', term({ field: `value:${metric}`, op: '>', value: 50 })],
   ['metric score above 5', term({ field: `score:${metric}`, op: '>', value: 7 })],
+  ['event move5d ok', term({ field: 'event:move5d', op: '<=', value: -2.5 })],
+  ['event move5d outside 0..5 ok', term({ field: 'event:move5d', op: '<=', value: -9 })],
+  ['event volumeSpike between', term({ field: 'event:volumeSpike', op: 'between', value: [1.5, 20] })],
+  ['event bogus', term({ field: 'event:bogus', op: '<=', value: 1 })],
   ['category score ok', term({ field: `category:${category}`, op: '>=', value: 3 })],
   ['unknown field', term({ field: 'value:nope', op: '>', value: 1 })],
   ['unknown sleeve', term({ field: 'sleeve:growth', op: '>', value: 1 })],
@@ -165,7 +169,7 @@ ok(cases.length >= 40 && valids >= 10 && cases.length - valids >= 30, `the parit
 
 // ---- templates are valid Run_Configs
 {
-  ok(TEMPLATES.map((t) => t.id).join() === 'custom,quality-hold,momentum,watchlist-dca', 'the four templates are offered');
+  ok(TEMPLATES.map((t) => t.id).join() === 'custom,quality-hold,momentum,watchlist-dca,event-dip', 'the five templates are offered');
   for (const t of TEMPLATES) {
     const c = { ...t.config, market: 'US', universe: U };
     const v = validate(c);

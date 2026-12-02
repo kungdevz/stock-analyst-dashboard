@@ -30,7 +30,8 @@ const PATH = '/api/backtest/runs';
 // ---- seed four runs from the offline fixtures
 const store = createStore({ endpoint, tables, logger: quiet });
 const good = runBacktest({ ...baseConfig(8), seed: 5 }, dataFor(8));
-const signalRun = (() => { const r = structuredClone(good); delete r.strategy; r.mode = 'signal'; return r; })();
+// signalRun is the deliberately old run: saved before Catalog_Version existed, so it has no catalogVersion
+const signalRun = (() => { const r = structuredClone(good); delete r.strategy; r.mode = 'signal'; delete r.catalogVersion; return r; })();
 const refusedRun = runBacktest({ ...baseConfig(3), to: '2018-09-01' }, dataFor(3));
 const NULLED = [10, 11, 12, 13];
 const gapRun = (() => {
@@ -150,7 +151,7 @@ try {
   ok(layout.advIds && layout.basicIds, 'expert settings are inside Advanced; stocks, dates, rules, schedule and money plan are in the basic part');
   ok(layout.hints >= 35 && layout.infos === layout.hints, `every setting has a hint and an ⓘ toggle (${layout.hints})`);
   ok(layout.described === 'hint-f-universe err-f-universe', 'an input is described by its hint and its error line');
-  ok(layout.template === 'custom' && layout.templates === 4, 'the template picker offers four templates and starts on Custom');
+  ok(layout.template === 'custom' && layout.templates === 5, 'the template picker offers five templates and starts on Custom');
   ok(!(await visible('#more-f-universe')), 'the longer explanation starts hidden');
   await page.click('#hint-f-universe .bt-info');
   ok(await visible('#more-f-universe') && (await page.$eval('#hint-f-universe .bt-info', (b) => b.getAttribute('aria-expanded'))) === 'true', 'ⓘ opens the longer explanation and sets aria-expanded');
@@ -350,6 +351,12 @@ try {
   await page.waitForFunction(() => /empty/.test(document.getElementById('bt-watchlist-note').textContent));
   ok(/Star stocks on the dashboard/.test(await textOf('#bt-watchlist-note')), 'an empty watchlist says to star stocks on the dashboard');
   meMode = null;
+  await page.select('#f-template', 'event-dip');
+  const ev = await page.evaluate(() => ({
+    fields: [...document.querySelectorAll('#rule-entry .rule-field')].map((e) => e.value), v1: [...document.querySelectorAll('#rule-entry .rule-v1')].map((e) => e.value),
+    trigger: document.getElementById('f-trigger').value, group: !!document.querySelector('#rule-entry .rule-field optgroup[label="Event check"]')
+  }));
+  ok(ev.fields.join() === 'event:move5d,health' && ev.v1[0] === '-2.5' && ev.trigger === 'signal' && ev.group, 'the event-dip template fills the event rule term (in the Event check group) and selects the signal trigger');
   await page.select('#f-template', 'custom');
 
   // ---- inline errors block Run: nothing is sent until they are fixed
@@ -428,6 +435,10 @@ try {
   ok(status === 404 && (await page.$$('#bt-saved tbody tr')).length === 3, 'a confirmed Delete removes the run from the list and from the server');
   await openSaved(ids.good);
   ok((await textOf('#bt-verdict .health-note')).includes(ids.good), 'Open shows the saved run');
+  ok(good.catalogVersion && !(await exists('#bt-verdict #bt-catalog-note')), 'a run with the current catalogVersion shows no earlier-catalog note');
+  await openSaved(ids.signal);
+  ok((await textOf('#bt-verdict #bt-catalog-note')) === 'Scored with an earlier metric catalog; not comparable with runs scored today.', 'a run without catalogVersion shows the earlier-catalog note in the Verdict section');
+  await openSaved(ids.good);
   ok(errors.length === 0, `no page errors on the signed-in page${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
   await page.close();
 

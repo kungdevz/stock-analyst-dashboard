@@ -31,9 +31,11 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-cli-'));
 try {
   await store.ensureTables();
   // ---- --list prints saved runs and writes nothing
-  const seeded = await store.backtests.put({ schema: 1, config: { market: 'US', universe: ['A'], from: '2020-01-01', to: '2020-12-31' }, verdict: { level: 'ok', reasons: [] }, notes: [], strategy: { segments: { all: { totalReturn: 0.1 } } }, trialCount: 1 });
+  const CV = crypto.createHash('sha256').update(JSON.stringify(JSON.parse(fs.readFileSync(new URL('../data/metrics-catalog.json', import.meta.url), 'utf8')))).digest('hex').slice(0, 12);
+  const seeded = await store.backtests.put({ schema: 1, catalogVersion: CV, config: { market: 'US', universe: ['A'], from: '2020-01-01', to: '2020-12-31' }, verdict: { level: 'ok', reasons: [] }, notes: [], strategy: { segments: { all: { totalReturn: 0.1 } } }, trialCount: 1 });
   let r = await cli(['--list']);
   ok(r.code === 0 && r.out.includes(seeded.runId) && r.out.includes('ok'), '--list prints the saved runs');
+  ok(r.out.includes(CV), `--list prints the catalog version ${CV}`);
   ok((await saved()) === 1 && loads === 0, '--list saves nothing and loads no data (it runs nothing)');
   // ---- a full run: order Verdict -> Coverage -> Disclaimer -> signal -> figures, and it is saved
   const outFile = path.join(tmp, 'report.md');

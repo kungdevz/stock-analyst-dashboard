@@ -1,6 +1,6 @@
 # Stock Analyst Dashboard
 
-A web dashboard for analyzing stocks with Yahoo Finance data: price charts, key financial metrics, health scores for 104 catalog metrics with history and sector rank, company description, and upcoming and recent events.
+A web dashboard for analyzing stocks with Yahoo Finance data: price charts, key financial metrics, health scores for 97 catalog metrics (95 scored, 2 info-only: the 1-day and 5-day price changes, which feed the Event check) with history and sector rank, company description, and upcoming and recent events.
 
 The API code runs in Express on the PC and in AWS Lambda in prod (same `lib/api.js`). The cache and daily score snapshots are in DynamoDB: DynamoDB Local on the PC, Amazon DynamoDB in AWS. User accounts (in progress) use Amazon Cognito, emulated locally by the official AWS Emulator.
 
@@ -92,6 +92,8 @@ npm run capture -- --list   # print the tracked list and capture nothing
 
 A run that uses up its time budget saves a resume point and continues from it next time. Running it twice on unchanged Yahoo data changes nothing. The weekly schedule (`CaptureFunction` in `template.yaml`) is defined but not deployed.
 
+The tabs are Overview, Price Momentum, Profitability & Balance Sheet, Cash Flow, Growth, Relative Value, Health and History. Each category tab shows only that category's metrics. The Overview is a summary: company panels, the key cards, the **Event check**, the category chart (click a bar to open that category's tab), the top and bottom 5 metrics, and a coverage summary ("N of M metrics scored ...") with a link to each category. The Event check it shows the 1-day and 5-day price moves as multiples of the stock's normal move, the market-adjusted move, the volume spike and the news of those days. You set the threshold (1 to 6, default 2.5, kept in your browser). It is not in the score and is not investment advice.
+
 The **History** tab shows category scores per saved period, a table of key metrics with a picker to add or remove metrics, and Price Momentum over 10 years of daily prices. Statement history starts with 4 fiscal years and 5 quarters at the first capture and reaches 10 years of annual data about 2032.
 
 ## Backtest (localhost only)
@@ -117,11 +119,13 @@ Defaults: market `US`; buy when health score >= 3.5, sell when below 3.0; rebala
 The **Backtest** page (http://localhost:3000/backtest.html, linked from the dashboard header, needs sign-in) has the same settings and a signal-only toggle. To test a strategy there:
 
 1. Open **How a backtest works** at the top if you are new to backtesting.
-2. Pick a template: **Custom** (the defaults), **Buy quality, hold**, **Momentum rotation** or **Monthly DCA into my watchlist**. A template fills the form; change anything afterwards and the picker shows "Custom (edited)".
+2. Pick a template: **Custom** (the defaults), **Buy quality, hold**, **Momentum rotation**, **Monthly DCA into my watchlist** or **Buy unusual drops of healthy companies**. A template fills the form; change anything afterwards and the picker shows "Custom (edited)".
 3. Fill in the basic settings: market, stocks (or **Use my watchlist**), dates, the buy and sell rules, the rebalance schedule and the money plan. Every setting has a one-line hint, and **ⓘ** opens a longer explanation with an example. Costs, sizing, the cash reserve, fixed assets and the test settings are under **Advanced**, collapsed, with the defaults; a badge shows when one is changed.
 4. Press **Check data** or **Run backtest**. The form is checked in the browser first, with the same rules as the server: a mistake is shown in plain words next to the setting and nothing is sent. Then the readiness check (`POST /api/backtest/check`) loads the same data as a run and says whether the run would be **ready**, **thin** (low-confidence: offers "Run anyway") or **blocked** (it would be refused: shows the saved data per stock and what to do, for example star the stocks and run `npm run capture`). The check runs no simulation, saves nothing and is not counted as a trial. Run starts only when the data is ready, or after "Run anyway".
 
 The result shows the disclaimer, verdict, signal summary, performance figures, equity curve against both benchmarks, allocation over time and trades.
+
+Every saved run records the `catalogVersion` (a hash of the metric catalog; `npm run backtest -- --list` shows it). A run scored with a different catalog is flagged as not comparable. The fifth template, **Buy unusual drops of healthy companies**, buys when `event:move5d` is at or below -2.5 and the health score is 3.5 or more, and sells below 3.0. Rules can use the event fields `event:move1d`, `event:move5d`, `event:excess5d` and `event:volumeSpike`; news headlines are not used because Yahoo keeps no dated news history.
 
 A backtest cannot promise profit and is not investment advice. Results rest on a short statement history (Yahoo gives 4 fiscal years and 5 quarters) that grows over time as the capture job saves periods, so early runs are thin and may be refused or marked low-confidence. Real AWS deployment comes later and is not part of this feature.
 
@@ -129,7 +133,7 @@ A backtest cannot promise profit and is not investment advice. Results rest on a
 
 ```
 index.html, styles.css     Front end entry point and styles
-glossary.html              Every metric: formula, Yahoo inputs, scoring rule and its source
+glossary.html              Every metric: "What it means · how to read it", formula, Yahoo inputs, scoring rule and its source; "How scores work" with a worked example (#scoring)
 src/                       Dashboard, charts, metrics, metric docs, events (ES modules)
 backtest.html, src/backtest*.js   Backtest page: form, browser checks, help text, templates, results
 data/metrics-catalog.json  Metric definitions and scoring

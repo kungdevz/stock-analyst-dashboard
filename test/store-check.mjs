@@ -70,6 +70,20 @@ try {
   ok(list.map((x) => x.day).join(',') === '2026-11-28,2026-11-29,2026-11-30', `snapshots in date order (${list.map((x) => x.day).join(',')})`);
   ok(list[1].health === 3.5 && list[1].scores['Cash Flow'] === 3.1 && list[1].scores.Growth === null, 'same-day snapshot overwritten; null scores kept');
   ok((await store.listSnapshots('NONE')).length === 0, 'no snapshots -> empty list');
+  // api.snapshots: a Snapshot saved under the old "Profitability" name comes back under the current Catalog name
+  {
+    const { createApi } = require('../lib/api.js');
+    const quiet = { log() {}, error() {}, info() {}, warn() {} };
+    const api = createApi({ store, logger: quiet });
+    const P = 'Profitability & Balance Sheet';
+    const mk = (day, scores) => ({ symbol: 'OLD.BK', day, name: 'Old', sector: 'Energy', region: 'th', health: 3, scores });
+    await store.saveSnapshot(mk('2026-01-01', { Profitability: 2.5, Growth: 3 }));
+    await store.saveSnapshot(mk('2026-01-02', { Profitability: 1, [P]: 4 }));
+    const r = await api.snapshots('OLD.BK');
+    const [a, b] = r.body;
+    ok(r.status === 200 && a.scores[P] === 2.5 && !('Profitability' in a.scores) && a.scores.Growth === 3, 'api.snapshots: old "Profitability" key returned as "Profitability & Balance Sheet"');
+    ok(b.scores[P] === 4 && !('Profitability' in b.scores), 'api.snapshots: existing new key wins over the old key');
+  }
   // periods table: keys symbol/period, TTL on ttl
   const raw0 = new DynamoDBClient({ region: 'ap-southeast-7', endpoint, credentials: { accessKeyId: 'local', secretAccessKey: 'local' } });
   const keysOf = async (name) => (await raw0.send(new DescribeTableCommand({ TableName: name }))).Table.KeySchema.map((k) => `${k.AttributeName}:${k.KeyType}`).join(',');

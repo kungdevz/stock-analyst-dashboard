@@ -65,6 +65,7 @@ let KNOWN; // catalog keys for the browser checks; undefined when the catalog di
 async function loadFieldOptions() {
   const sleeves = '<option value="sleeve:value">Value sleeve score</option><option value="sleeve:quality">Quality sleeve score</option><option value="sleeve:momentum">Momentum sleeve score</option>';
   let html = `<optgroup label="Scores"><option value="health">Overall health score</option>${sleeves}</optgroup>`;
+  html += '<optgroup label="Event check"><option value="event:move1d">1-day unusual move (× normal move)</option><option value="event:move5d">5-day unusual move (× normal move)</option><option value="event:excess5d">5-day move vs market (%)</option><option value="event:volumeSpike">Volume spike (× 30-day average)</option></optgroup>';
   try {
     const cat = await (await fetch('data/metrics-catalog.json')).json();
     KNOWN = { categoryIds: new Set(cat.categories.map((c) => c.id)), metricKeys: new Set(cat.categories.flatMap((c) => c.metrics.map((m) => m.key))) };
@@ -332,6 +333,9 @@ function drawCharts(st) {
     options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend }, scales: { x: axes.x, y: { stacked: true, min: 0, max: 100, ticks: { color: '#94a3b8', callback: (v) => `${v}%` } } } }
   }));
 }
+// Catalog_Version of today's metric catalog, taken from GET /runs (and the check answer); null until known.
+let currentCatalogVersion = null;
+const CATALOG_NOTE = 'Scored with an earlier metric catalog; not comparable with runs scored today.';
 function resultHtml(r) {
   const v = r.verdict || {};
   const refused = v.level === 'refused';
@@ -342,6 +346,7 @@ function resultHtml(r) {
     <p class="bt-fig-size"><span class="bt-verdict ${esc(v.level)}" data-level="${esc(v.level)}">${esc(verdictLabel(v.level))}</span>${refused ? ' No performance figure is shown.' : ''}</p>
     ${(v.reasons || []).length ? `<ul>${v.reasons.map((x) => `<li data-reason="${esc(x.name)}">${esc(x.message || `${x.name}: ${text(x.value)} (limit ${text(x.limit)})`)}</li>`).join('')}</ul>` : ''}
     ${v.hint ? `<p class="bt-hint" id="bt-hint"><strong>What to do:</strong> ${esc(v.hint)}</p>` : ''}
+    ${!r.catalogVersion || (currentCatalogVersion && r.catalogVersion !== currentCatalogVersion) ? `<p class="bt-hint" id="bt-catalog-note" role="note">${esc(CATALOG_NOTE)}</p>` : ''}
     <p class="health-note">Run ${esc(text(r.runId))}${r.createdAt ? `, saved ${esc(r.createdAt)}` : ''}${signalMode ? ', signal-only run' : ''}.</p></section>`);
   parts.push(coverageHtml(r.coverage));
   if (!refused) {
@@ -383,6 +388,7 @@ function renderSaved(runs) {
 async function loadSaved() {
   const res = await api('GET', '/runs');
   if (showFailure(res, loadSaved)) return false;
+  if (res.data.catalogVersion) currentCatalogVersion = res.data.catalogVersion;
   renderSaved(res.data.runs || []);
   return true;
 }
@@ -631,6 +637,7 @@ async function checkData(cfg, { autoRun }) {
   try { res = await api('POST', '/check', cfg); } finally { setBusy(false); }
   if (!res.ok) { showServerErrors(res, () => checkData(cfg, { autoRun })); return; }
   clearProblems();
+  if (res.data.catalogVersion) currentCatalogVersion = res.data.catalogVersion;
   const level = res.data.readiness?.level;
   const panel = $('bt-readiness');
   panel.innerHTML = readinessHtml(res.data);

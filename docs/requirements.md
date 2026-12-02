@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document describes the requirements for the Stock Analyst Dashboard, a web application for analyzing stock market data, financial metrics, and investment insights. It also holds the full metric catalog (five categories, 104 metrics) that the dashboard scores.
+This document describes the requirements for the Stock Analyst Dashboard, a web application for analyzing stock market data, financial metrics, and investment insights. It also holds the full metric catalog (five categories, 97 metrics: 95 scored and 2 info-only) that the dashboard scores.
 
 **Data source:** Yahoo Finance, fetched by a local Express server (`server.js`) and cached in DynamoDB (DynamoDB Local on the PC, selected with `DYNAMODB_ENDPOINT`; Amazon DynamoDB in prod). The Cache and Snapshots tables use TTL.
 **Reference stocks:** `data/TSLA.json` (Tesla, Inc., NASDAQ, USD) and `data/UNKNOWN2.json` (placeholder sample, USD) are sample files used for layout and import testing. Live data is loaded by symbol, for example `TSLA`, `KBANK`, `PTT.BK`.
@@ -23,7 +23,7 @@ Five health series, each scored 0 to 5 and shown with a history line chart built
 |---|---|
 | Cash Flow Health | Cash Flow |
 | Price Momentum | Price Momentum |
-| Profitability Health | Profitability |
+| Profitability Health | Profitability & Balance Sheet |
 | Growth Health | Growth |
 | Relative Value | Relative Value |
 
@@ -37,11 +37,9 @@ Five health series, each scored 0 to 5 and shown with a history line chart built
 
 | Tab | Content |
 |---|---|
-| **Overview** | Health score, overall grade, recommendation, growth score, value score. Category Performance chart, Metric Rankings (best and worst scored metrics), and an All Metrics table with a coverage indicator. |
+| **Overview** | Health score, overall grade, recommendation, growth score, value score. Category Performance chart (a bar opens that category's tab), top and bottom five metrics, a coverage summary with a link per category, and the Event check. No metric table. |
 | **Health** | Health Checks, score history chart, and Sector Peers (score position against the sector's min/max range, and a peer table sorted by health score). |
-| **Financials** | Profitability and Cash Flow metrics. |
-| **Valuation** | Relative Value metrics. |
-| **Growth** | Growth and Price Momentum metrics. |
+| **Price Momentum, Profitability & Balance Sheet, Cash Flow, Growth, Relative Value** | One tab per catalog category, in catalog order, each with only that category's metrics. The tab names and colours come from the catalog. |
 
 ### Metric rows
 - Each metric shows its value, a 1 to 5 rating (Poor, Weak, Fair, Good, Great) and a color.
@@ -74,8 +72,8 @@ The dashboard must provide a responsive layout with the following sections:
 - **Main Content Area:**
   - Stock health strip
   - Stock overview card (price, change, after hours, analyst target, market cap, volume)
-  - Tabbed views (Overview, Health, Financials, Valuation, Growth)
-  - Category performance chart, metric rankings, all-metrics table
+  - Tabbed views (Overview, one tab per catalog category, Health, History)
+  - Category performance chart, top and bottom metrics, coverage summary, Event check
 - **Footer:** Data source attribution (Yahoo Finance), version info
 
 ### 2. Data Display Components
@@ -193,7 +191,6 @@ The authoritative schema is `data/stock.schema.json`. The structures below summa
       "cashFlow": {
         "operatingCashFlow": "number",
         "freeCashFlow": "number",
-        "freeCashFlowMargin": "number",
         "capex": "number",
         "netChangeInCash": "number"
       },
@@ -258,8 +255,8 @@ The catalog is stored in `data/metrics-catalog.json`.
 | Category | Count | Description |
 |----------|-------|-------------|
 | **Price Momentum** | 12 | Price trends, momentum indicators, and technical analysis |
-| **Profitability** | 24 | Profitability, margins, balance-sheet strength, and earnings quality |
-| **Cash Flow** | 20 | Operating, investing, and financing cash flows |
+| **Profitability & Balance Sheet** | 16 | Profitability, margins, and balance-sheet strength (category id `profitability`) |
+| **Cash Flow** | 21 | Operating, investing, and financing cash flows |
 | **Growth** | 24 | Revenue, earnings, and asset growth rates |
 | **Relative Value** | 24 | Valuation multiples and comparative analysis |
 
@@ -280,7 +277,7 @@ Metric `key` values (for example `grossMargin`, `peRatioTTM`) are defined in `da
 11. **MACD Line** - Moving Average Convergence Divergence
 12. **Volume Change** - Volume vs. 30-day average
 
-#### Profitability (24 Metrics)
+#### Profitability & Balance Sheet (16 Metrics)
 
 1. **Gross Margin** - Gross profit / Revenue
 2. **Operating Margin** - Operating income / Revenue
@@ -292,44 +289,36 @@ Metric `key` values (for example `grossMargin`, `peRatioTTM`) are defined in `da
 8. **Operating ROIC** - Operating income / Invested capital
 9. **EPS (Basic)** - Earnings per share (basic)
 10. **EPS (Diluted)** - Earnings per share (diluted)
-11. **EPS Growth (YoY)** - Year-over-year EPS growth
-12. **Net Income Growth (YoY)** - Year-over-year net income growth
-13. **Revenue Growth (YoY)** - Year-over-year revenue growth
-14. **EBITDA Growth (YoY)** - Year-over-year EBITDA growth
-15. **Profit Margin Trend** - 5-year profit margin trend
-16. **ROE Trend** - 5-year ROE trend
-17. **Debt-to-Equity Ratio** - Total debt / Shareholder equity
-18. **Current Ratio** - Current assets / Current liabilities
-19. **Quick Ratio** - (Current assets - Inventory) / Current liabilities
-20. **Interest Coverage Ratio** - EBIT / Interest expense
-21. **Dividend Payout Ratio** - Dividends / Net income
-22. **Free Cash Flow Margin** - Free cash flow / Revenue
-23. **Operating Cash Flow Margin** - Operating cash flow / Revenue
-24. **Quality of Earnings** - Operating cash flow / Net income
+11. **Profit Margin Trend** - 5-year profit margin trend
+12. **ROE Trend** - 5-year ROE trend
+13. **Debt-to-Equity Ratio** - Total debt / Shareholder equity
+14. **Current Ratio** - Current assets / Current liabilities
+15. **Quick Ratio** - (Current assets - Inventory) / Current liabilities
+16. **Interest Coverage Ratio** - EBIT / Interest expense
 
-#### Cash Flow (20 Metrics)
+#### Cash Flow (21 Metrics)
 
 1. **Operating Cash Flow (OCF)** - Net cash from operating activities
 2. **Investing Cash Flow (ICF)** - Net cash from investing activities
-3. **Financing Cash Flow (FCF)** - Net cash from financing activities
+3. **Financing Cash Flow (CFF)** - Net cash from financing activities
 4. **Free Cash Flow (FCF)** - OCF - Capital expenditures
 5. **FCF Margin** - Free cash flow / Revenue
 6. **OCF Growth (YoY)** - Year-over-year operating cash flow growth
-7. **FCF Growth (YoY)** - Year-over-year free cash flow growth
-8. **CapEx** - Capital expenditures
-9. **CapEx as % of Revenue** - Capital expenditures / Revenue
-10. **CapEx as % of OCF** - Capital expenditures / Operating cash flow
-11. **Debt Repayment** - Principal debt repayments
-12. **Dividends Paid** - Dividend distributions
-13. **Stock Issuance/Repurchase** - Net stock issuance or repurchase
-14. **Net Change in Cash** - Net increase/(decrease) in cash
-15. **Operating Cash Flow Coverage** - OCF / Total debt
-16. **FCF Coverage** - FCF / Total debt
-17. **Cash Conversion Cycle** - Days inventory + Days receivable - Days payable
-18. **Days Sales Outstanding (DSO)** - Average collection period
-19. **Days Inventory Outstanding (DIO)** - Average inventory period
-20. **Days Payable Outstanding (DPO)** - Average payment period
-
+7. **CapEx** - Capital expenditures
+8. **CapEx as % of Revenue** - Capital expenditures / Revenue
+9. **CapEx as % of OCF** - Capital expenditures / Operating cash flow
+10. **Debt Repayment** - Principal debt repayments
+11. **Dividends Paid** - Dividend distributions
+12. **Stock Issuance/Repurchase** - Net stock issuance or repurchase
+13. **Net Change in Cash** - Net increase/(decrease) in cash
+14. **Operating Cash Flow Coverage** - OCF / Total debt
+15. **FCF Coverage** - FCF / Total debt
+16. **Cash Conversion Cycle** - Days inventory + Days receivable - Days payable
+17. **Days Sales Outstanding (DSO)** - Average collection period
+18. **Days Inventory Outstanding (DIO)** - Average inventory period
+19. **Days Payable Outstanding (DPO)** - Average payment period
+20. **Operating Cash Flow Margin** - Operating cash flow / Revenue
+21. **Quality of Earnings** - Operating cash flow / Net income
 #### Growth (24 Metrics)
 
 1. **Revenue Growth (YoY)** - Year-over-year revenue percentage change
@@ -353,7 +342,7 @@ Metric `key` values (for example `grossMargin`, `peRatioTTM`) are defined in `da
 19. **Revenue CAGR (5-Year)** - 5-year compound annual growth rate
 20. **EPS CAGR (5-Year)** - 5-year EPS compound annual growth rate
 21. **Operating Income CAGR (5-Year)** - 5-year operating income CAGR
-22. **Asset Growth Rate** - Current period assets vs. prior period
+22. **Total Assets Growth (QoQ)** - Current period assets vs. prior period
 23. **Working Capital Growth** - Change in working capital
 24. **Shareholder Equity Growth** - Year-over-year equity growth
 
@@ -403,12 +392,14 @@ Each metric must include:
 ### 3. Scoring
 
 - Metrics are scored 1 to 5 against peers: the largest companies (up to 12) in the same industry, or the sector when the industry has fewer than 5 others. Better than 0–20% of peers = 1 Poor … 80–100% = 5 Great. A metric needs at least 5 peers with a value; otherwise, and for stocks without a peer group, the fixed thresholds in the catalog are used. Each score is labelled "peer" or "fixed rule".
-- Metrics marked `inHealthScore: false` (short-term trading signals, size-dependent dollar amounts, EPS) are shown but not scored.
-- Five metrics appear in two categories (four growth rates in Profitability and Growth, dividend payout ratio in Profitability and Relative Value) and count in both. `fcfMargin` and `freeCashFlowMargin` use the same formula; `evMultiple` is EV ÷ (EBITDA − interest), not EV/EBITDA.
+- Only `priceChange1Day` and `priceChange5Day` are info-only (`inHealthScore: false`): they are shown but not scored, and feed the Event check instead. The other 95 metrics are scored. RSI uses a fixed band rule. Volume change, basic and diluted EPS, operating, investing and financing cash flow, free cash flow and capex are peer-only: with fewer than 5 peers they stay unscored and the metric detail says why.
+- Every metric key appears once (the duplicate growth rates, dividend payout ratio, `freeCashFlowMargin` and `fcfGrowthYoY` were removed). The four YoY growth rates sit in Growth with the Growth thresholds. `evMultiple` is EV ÷ (EBITDA − interest), not EV/EBITDA.
 - The history chart uses the fixed rules. `glossary.html` lists every metric, its Yahoo inputs, its rule and the source of that rule.
 - Category score is the average of its scored metrics. Metrics with no data are excluded and reported as coverage.
 - Overall health is the average of the five category scores.
 - The same scoring code (`src/metrics.js`) runs in the browser and on the server (for snapshots and sector stats).
+- Every backtest result carries a Catalog_Version (the first 12 hex characters of the SHA-256 of the parsed catalog), so runs scored with different catalogs can be told apart.
+- The Event check (Overview) uses the 1-day and 5-day price changes, the stock's normal move over 252 trading days, the market-adjusted 5-day move and the 30-day volume spike. The threshold is set by the user (1 to 6, default 2.5). It is not part of the score.
 
 ### 4. Data Freshness
 
@@ -446,11 +437,11 @@ Each metric must include:
 **Priority:** High
 **Status:** Required for v1
 
-- **Overview:** Health score, grade, recommendation, category performance, metric rankings, all metrics
+- **Overview:** Health score, grade, recommendation, category performance, top and bottom metrics
 - **Health:** Health checks, score history, sector peers
-- **Financials:** Profitability and cash flow metrics
-- **Valuation:** Relative value metrics
-- **Growth:** Growth and price momentum metrics
+- **Category tabs (Price Momentum, Profitability & Balance Sheet, Cash Flow, Growth, Relative Value):** one per catalog category, each showing only its own metrics
+- **Overview** shows a summary only: company panels, key cards, category chart (a bar opens that tab), top and bottom five metrics, a coverage summary with a link per category, and the Event check
+- **Event check:** 1-day and 5-day moves as multiples of the stock's normal move, market-adjusted move, volume spike, recent news and earnings or dividend events, and a verdict. The user sets the threshold (1 to 6, default 2.5, kept in the browser). Not in the score and not investment advice.
 
 ### 3. Data Visualization
 
@@ -535,7 +526,7 @@ Yahoo's fundamentals timeseries returns only the latest 4 fiscal years and 5 qua
 - the raw statement values, with a field Yahoo did not report left missing and not set to zero
 - the price at period end
 - the metric values, scores, scoring method (`peer`, `fixed`, `hybrid` or `info`) and Value_Source
-- `capturedAt`, and `revisedAt`, which changes only when a later capture changes a value
+- `capturedAt`; `revisedAt`, which changes only when Yahoo changes a reported value (a statement value, price, period end, kind or fiscal label); and `scoredAt`, which changes when only the derived values (metrics, scores, methods, value sources) change, for example after a catalog change. Re-scoring is not a revision.
 
 When Yahoo returns a different value for a saved period, the saved value is replaced. When Yahoo stops returning a period, the saved record is kept. The daily snapshots table is unchanged.
 
@@ -653,4 +644,4 @@ Owner spec: `.kiro/specs/backtest`. The feature runs only against DynamoDB Local
 | `DELETE /api/backtest/runs/:runId` | Delete a saved run |
 | `POST /api/backtest/check` | Readiness check: validates, loads the same data as a run and returns `{ readiness, coverage, universe }` with `readiness` of `blocked` (a run would be refused), `thin` (a run would be low-confidence) or `ready`. No simulation, nothing saved, not a trial; 400 invalid, 401 no session, 403 non-local endpoint, 409 while a run is in progress, 502 data cannot be loaded |
 **Backtests_Table:** `stock-dashboard-local-backtests` (partition key `runId`), created by `ensureTables()` only against a local endpoint. It holds one summary item per run; the full gzipped result goes to the cache table under `backtest:result:<runId>`. It is not in `template.yaml`.
-**Command:** `npm run backtest` (see README). **Page:** `backtest.html`, with browser-side validation matching the server's, per-setting help and settings templates, a "Check data" button that calls the readiness check (Run also calls it first, and does not start a run that would be refused; a thin result offers "Run anyway"), basic settings with the expert ones in a collapsed Advanced section, a "How a backtest works" guide, and "Use my watchlist" (`src/backtest-validate.js`, `backtest-help.js`, `backtest-templates.js`; check: `npm run test:backtest-form`). A backtest cannot promise profit and is not investment advice.
+**Command:** `npm run backtest` (see README). **Page:** `backtest.html`, with browser-side validation matching the server's, per-setting help and five settings templates (Custom, Buy quality hold, Momentum rotation, Monthly DCA into my watchlist, Buy unusual drops of healthy companies), a "Check data" button that calls the readiness check (Run also calls it first, and does not start a run that would be refused; a thin result offers "Run anyway"), basic settings with the expert ones in a collapsed Advanced section, a "How a backtest works" guide, and "Use my watchlist" (`src/backtest-validate.js`, `backtest-help.js`, `backtest-templates.js`; check: `npm run test:backtest-form`). A backtest cannot promise profit and is not investment advice.

@@ -1,6 +1,7 @@
 // Engine orchestrator checks (offline: fixtures only, no network, no database).
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { dataFor, baseConfig, chartOf, closesFor } from './backtest-fixtures.mjs';
@@ -177,6 +178,27 @@ ok(a.strategy.allocationSeries.every((x) => Math.abs(x.stocks + x.staticSleeve +
   ok(inv.valid === false && inv.errors.some((e) => e.setting === 'from'), 'preflight of an invalid config returns the validation errors');
   const again = runBacktest(cfg, data);
   ok(again.fingerprint === a.fingerprint && JSON.stringify(again) === JSON.stringify(a), 'runBacktest output is unchanged after preflight calls');
+}
+
+// ---- catalogVersion on every result and preflight output (category-tabs Requirement 4, Property 3)
+{
+  const catalog = JSON.parse(fs.readFileSync(new URL('../data/metrics-catalog.json', import.meta.url), 'utf8'));
+  const expected = crypto.createHash('sha256').update(JSON.stringify(catalog)).digest('hex').slice(0, 12);
+  const engine = require('../lib/backtest/index.js');
+  ok(/^[0-9a-f]{12}$/.test(expected), 'the expected catalog version is 12 hex characters');
+  ok(engine.CATALOG_VERSION === expected, `CATALOG_VERSION is exported and equals the catalog hash (${engine.CATALOG_VERSION})`);
+  const safe = (fn) => { try { return fn(); } catch { return {}; } };
+  const okRun = safe(() => runBacktest(baseConfig(8), dataFor(8)));
+  const lowRun = safe(() => runBacktest(baseConfig(8, { contribution: { plan: 'lump', startingCapital: 10000 } }), dataFor(8)));
+  const refRun = safe(() => runBacktest(baseConfig(8, { from: '2023-08-01' }), dataFor(8)));
+  ok(okRun.verdict?.level === 'ok' || okRun.verdict?.level === 'low-confidence', 'catalogVersion fixture: a completed run');
+  ok(lowRun.verdict?.level === 'low-confidence', 'catalogVersion fixture: a low-confidence run');
+  ok(refRun.verdict?.level === 'refused', 'catalogVersion fixture: a refused run');
+  for (const [name, r] of [['ok/completed', okRun], ['low-confidence', lowRun], ['refused', refRun]]) {
+    ok(r.catalogVersion === expected, `a ${name} result carries catalogVersion ${expected} (got ${r.catalogVersion})`);
+  }
+  const pf = safe(() => preflight(baseConfig(8), dataFor(8)));
+  ok(pf.catalogVersion === expected, `preflight output carries catalogVersion ${expected} (got ${pf.catalogVersion})`);
 }
 
 globalThis.fetch = realFetch;

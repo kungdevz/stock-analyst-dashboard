@@ -133,5 +133,28 @@ const score = (inputs, date, minCoverage) => scoreUniverse({ inputs, date, metri
   ok(s.sleeves.quality === (q.length ? Math.round((q.reduce((a, b) => a + b, 0) / q.length) * 10) / 10 : null), 'quality sleeve combines Profitability and Cash Flow');
 }
 
+// Events: each score carries { move1d, move5d, excess5d, volumeSpike } from eventCheck on the data up to the date.
+{
+  const KEYS = ['move1d', 'move5d', 'excess5d', 'volumeSpike'];
+  const idxCloses = TS.map((_, i) => 4000 + i * 2 + 30 * Math.cos(i / 15));
+  const withIdx = (k, closes = closesFor(k)) => ({ symbol: `S${k}`, chart: chartOf(closes), index: { chart: chartOf(idxCloses) } });
+  const date = '2023-12-15';
+  const asOf = Date.UTC(2023, 11, 15) / 1000 + DAY - 1;
+  const full = (k, closes) => ({ chart: chartOf(closes ?? closesFor(k)), index: { chart: chartOf(idxCloses) } });
+  const mk = (closes) => ({ S0: { base: withIdx(0, closes), records: recordsFor(0) } });
+  const s = score(mk(), date).S0;
+  const expected = metricsModule.eventCheck(full(0), { asOf });
+  ok(KEYS.every((k) => s.events && k in s.events), 'every score has the four event fields');
+  ok(KEYS.every((k) => s.events[k] === (Number.isFinite(expected[k]) ? expected[k] : null)), 'events equal eventCheck on the truncated input');
+  ok(Number.isFinite(s.events.move1d) && Number.isFinite(s.events.move5d) && Number.isFinite(s.events.excess5d) && Number.isFinite(s.events.volumeSpike), 'the fixture yields finite event values');
+  ok(JSON.stringify(s) === JSON.stringify(JSON.parse(JSON.stringify(s))), 'score with events is plain JSON');
+  // a later price spike cannot change an earlier date's events
+  const spiked = closesFor(0).map((c, i) => (TS[i] > asOf ? c * 5 : c));
+  ok(JSON.stringify(score(mk(spiked), date).S0.events) === JSON.stringify(s.events), 'a later price spike does not change earlier event values');
+  // too little history: null, not NaN
+  const early = score(mk(), iso(TS[10])).S0;
+  ok(KEYS.every((k) => early.events[k] === null || Number.isFinite(early.events[k])) && early.events.move1d === null, 'no event history gives null, not NaN');
+}
+
 if (fail) { console.log(`${fail} check(s) failed`); process.exit(1); }
 console.log('backtest-pit-check: all checks passed');

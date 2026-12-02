@@ -1,7 +1,7 @@
 // Stock Analyst Dashboard - main application script.
 // Data: GET /api/stock/:symbol/full (server.js proxies Yahoo Finance).
 // Metrics: every entry in data/metrics-catalog.json, computed in ./metrics.js.
-import { buildStockData, buildHistory, fmtMoney, pointsFor, higherIsBetter } from './metrics.js';
+import { buildStockData, buildHistory, fmtMoney, pointsFor, higherIsBetter, eventCheck, eventVerdict } from './metrics.js';
 import { getMetricDoc, sourceLinks, resolveInputs } from './metric-docs.js';
 import { buildProfile, buildUpcoming, buildRecent } from './events.js';
 
@@ -12,17 +12,17 @@ const extLink = (url, text) => `<a href="${esc(url)}" target="_blank" rel="noope
 
 // Health tab: order, titles and colours follow the reference design
 const HEALTH_SERIES = [
-  { category: 'Cash Flow', title: 'Cash Flow Health', color: '#6ab04c' },
-  { category: 'Price Momentum', title: 'Price Momentum', color: '#3b82f6' },
-  { category: 'Profitability', title: 'Profitability Health', color: '#f0883e' },
-  { category: 'Growth', title: 'Growth Health', color: '#5eead4' },
-  { category: 'Relative Value', title: 'Relative Value', color: '#e5534b' }
+  { id: 'cash-flow', title: 'Cash Flow Health', color: '#6ab04c' },
+  { id: 'price-momentum', title: 'Price Momentum', color: '#3b82f6' },
+  { id: 'profitability', title: 'Profitability & Balance Sheet Health', color: '#f0883e' },
+  { id: 'growth', title: 'Growth Health', color: '#5eead4' },
+  { id: 'relative-value', title: 'Relative Value', color: '#e5534b' }
 ];
 // History tab table: default rows. 'health' = average of the category scores, 'raw:*' = saved statement
 // values, 'm:<key>' = a catalog metric saved with the period.
 const HISTORY_DEFAULT_METRICS = [
   'health', 'raw:TotalRevenue', 'raw:NetIncome', 'raw:EPS', 'm:netProfitMargin', 'm:returnOnEquity',
-  'm:freeCashFlowMargin', 'm:debtToEquity', 'm:peRatioTTM', 'm:dividendYield'
+  'm:fcfMargin', 'm:debtToEquity', 'm:peRatioTTM', 'm:dividendYield'
 ];
 const HISTORY_FIXED_ROWS = [
   { id: 'health', name: 'Health score' },
@@ -32,20 +32,7 @@ const HISTORY_FIXED_ROWS = [
 ];
 const REGION_NAMES = { th: 'Thailand (SET)', us: 'United States' };
 
-const CATEGORY_COLORS = {
-  'Price Momentum': '#3b82f6',
-  'Profitability': '#22c55e',
-  'Cash Flow': '#eab308',
-  'Growth': '#8b5cf6',
-  'Relative Value': '#ec4899'
-};
-
-// Which catalog categories each tab shows (Overview shows all of them)
-const TAB_CATEGORIES = {
-  financials: ['profitability', 'cash-flow'],
-  valuation: ['relative-value'],
-  growth: ['growth', 'price-momentum']
-};
+const FALLBACK_COLOR = '#64748b';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -113,9 +100,32 @@ class StockDashboard {
     });
     this.$('close-error').addEventListener('click', () => this.hideError());
 
-    document.querySelectorAll('.tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => this.showTab(btn.dataset.tab));
+    // Delegated, so the category tab buttons added after the catalog loads work too
+    this.$('dashboard-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.tab-btn');
+      if (btn) this.showTab(btn.dataset.tab);
     });
+    this.$('category-links').addEventListener('click', (e) => {
+      const a = e.target.closest('a[data-tab]');
+      if (!a) return;
+      e.preventDefault();
+      this.showTab(a.dataset.tab);
+    });
+
+    // Event check threshold: saved, recomputes the verdict at once
+    const thrInput = this.$('event-threshold');
+    if (thrInput) {
+      try { const saved = parseFloat(localStorage.getItem('eventThreshold')); if (saved >= 1 && saved <= 6) thrInput.value = String(saved); } catch { /* storage blocked */ }
+      const onThr = () => {
+        const v = parseFloat(thrInput.value);
+        if (v >= 1 && v <= 6) {
+          try { localStorage.setItem('eventThreshold', String(v)); } catch { /* storage blocked */ }
+        }
+        if (this.currentStockData) this.renderEventCheck(this.currentStockData);
+      };
+      thrInput.addEventListener('input', onThr);
+      thrInput.addEventListener('change', onThr);
+    }
 
     // Overview company panels: description toggle, event filters, show more
     document.addEventListener('click', (e) => {
@@ -162,12 +172,38 @@ class StockDashboard {
     if (on) this.$('no-data-panel').classList.add('hidden');
   }
 
+  // Category display name and colour come from the catalog (fallback: the id)
+  catName(id) { return this.catalog?.categories.find((c) => c.id === id)?.name ?? id; }
+  catColor(id) { return this.catalog?.categories.find((c) => c.id === id)?.color ?? FALLBACK_COLOR; }
+
   async getCatalog() {
     if (this.catalog) return this.catalog;
     const r = await fetch('data/metrics-catalog.json');
     if (!r.ok) throw new Error(`Could not load metrics catalog (${r.status})`);
     this.catalog = await r.json();
+    this.buildCategoryTabs(this.catalog);
     return this.catalog;
+  }
+
+  // One tab button and panel per catalog category, between Overview and Health (runs once)
+  buildCategoryTabs(catalog) {
+    const bar = this.$('dashboard-tabs');
+    const health = this.$('tab-health');
+    if (!bar || !health) return;
+    const healthBtn = bar.querySelector('.tab-btn[data-tab="health"]');
+    for (const c of catalog.categories) {
+      if (bar.querySelector(`.tab-btn[data-tab="cat-${c.id}"]`)) continue;
+      const btn = document.createElement('button');
+      btn.className = 'tab-btn';
+      btn.dataset.tab = `cat-${c.id}`;
+      btn.textContent = c.name;
+      bar.insertBefore(btn, healthBtn);
+      const panel = document.createElement('div');
+      panel.className = 'tab-content';
+      panel.id = `tab-cat-${c.id}`;
+      panel.innerHTML = `<div id="cat-${esc(c.id)}-content"></div>`;
+      health.parentNode.insertBefore(panel, health);
+    }
   }
 
   async loadStockData(symbol) {
@@ -212,13 +248,17 @@ class StockDashboard {
   render(data) {
     this.renderHeader(data);
     this.renderKeyCards(data);
+    this.renderEventCheck(data);
     this.renderCategoryChart(data);
     this.renderTopBottom(data);
-    this.$('all-metrics-content').innerHTML = this.scoringLegend(data) + this.categoryTables(data.categories);
     this.$('metrics-coverage').textContent =
       `${data.coverage.available} of ${data.coverage.total} metrics scored for ${data.symbol} · ${this.methodSummary(data)}`;
-    for (const [tab, ids] of Object.entries(TAB_CATEGORIES)) {
-      this.$(`${tab}-content`).innerHTML = this.scoringLegend(data, false) + this.categoryTables(data.categories.filter((c) => ids.includes(c.id)));
+    this.$('overview-legend').innerHTML = this.scoringLegend(data, false);
+    this.$('category-links').innerHTML = data.categories.map((c) =>
+      `<a href="#" data-tab="cat-${esc(c.id)}" style="border-left:4px solid ${c.color || FALLBACK_COLOR}">${esc(c.category)} · ${c.categoryScore != null ? c.categoryScore.toFixed(1) : 'N/A'} / 5 · ${c.available} of ${c.total} scored →</a>`).join('');
+    for (const c of data.categories) {
+      const el = this.$(`cat-${c.id}-content`);
+      if (el) el.innerHTML = this.scoringLegend(data, false) + this.categoryTables([c]);
     }
 
     document.querySelector('.stock-overview').classList.remove('hidden');
@@ -280,7 +320,7 @@ class StockDashboard {
 
   renderKeyCards(data) {
     const h = data.overallHealth;
-    const cat = Object.fromEntries(data.categories.map((c) => [c.category, c.categoryScore]));
+    const cat = Object.fromEntries(data.categories.map((c) => [c.id, c.categoryScore]));
     const fmt = (s) => (s != null ? `${s.toFixed(1)} / 5` : 'N/A');
 
     this.$('health-score-value').textContent = fmt(h.score);
@@ -294,10 +334,10 @@ class StockDashboard {
       ? `Analysts: ${a.key.replace(/_/g, ' ')}${a.count ? ` (${a.count})` : ''}`
       : '';
 
-    this.$('health-growth-value').textContent = fmt(cat['Growth']);
-    this.setBadge('health-growth-rating', cat['Growth']);
-    this.$('health-value-value').textContent = fmt(cat['Relative Value']);
-    this.setBadge('health-value-rating', cat['Relative Value']);
+    this.$('health-growth-value').textContent = fmt(cat.growth);
+    this.setBadge('health-growth-rating', cat.growth);
+    this.$('health-value-value').textContent = fmt(cat['relative-value']);
+    this.setBadge('health-value-rating', cat['relative-value']);
   }
 
   renderCategoryChart(data) {
@@ -312,8 +352,8 @@ class StockDashboard {
         datasets: [{
           label: 'Category score',
           data: cats.map((c) => c.categoryScore),
-          backgroundColor: cats.map((c) => (CATEGORY_COLORS[c.category] || '#64748b') + '66'),
-          borderColor: cats.map((c) => CATEGORY_COLORS[c.category] || '#64748b'),
+          backgroundColor: cats.map((c) => (c.color || FALLBACK_COLOR) + '66'),
+          borderColor: cats.map((c) => c.color || FALLBACK_COLOR),
           borderWidth: 2,
           borderRadius: 4
         }]
@@ -321,6 +361,8 @@ class StockDashboard {
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        onClick: (evt, elements) => { if (elements[0]) this.showTab(`cat-${cats[elements[0].index].id}`); },
+        onHover: (evt, elements) => { if (evt.native?.target) evt.native.target.style.cursor = elements.length ? 'pointer' : 'default'; },
         plugins: {
           legend: { display: false },
           tooltip: { callbacks: { label: (ctx) => `Score: ${ctx.raw.toFixed(1)} / 5` } }
@@ -367,7 +409,7 @@ class StockDashboard {
         labels,
         datasets: HEALTH_SERIES.map((s) => ({
           label: s.title,
-          data: points.map((p) => p.scores[s.category]),
+          data: points.map((p) => p.scores[this.catName(s.id)]),
           borderColor: s.color,
           backgroundColor: s.color,
           borderWidth: 2,
@@ -502,13 +544,12 @@ class StockDashboard {
       this.$('hist-category-legend').innerHTML = '<span class="health-note">No saved periods yet for this symbol.</span>';
       return;
     }
-    const cats = this.history.catalog.categories.map((c) => c.name);
+    const cats = this.history.catalog.categories.map((c) => ({ name: c.name, color: c.color || FALLBACK_COLOR }));
     this.histCatChart = new window.Chart(canvas.getContext('2d'), {
       type: 'line',
       data: {
         labels: periods.map((p) => p.period),
-        datasets: cats.map((name) => {
-          const color = CATEGORY_COLORS[name] || '#64748b';
+        datasets: cats.map(({ name, color }) => {
           return {
             label: name,
             data: periods.map((p) => p.categoryScores?.[name] ?? null),   // null = gap, not zero
@@ -529,8 +570,8 @@ class StockDashboard {
         }
       }
     });
-    this.$('hist-category-legend').innerHTML = cats.map((name, i) =>
-      `<span class="legend-pill" data-i="${i}"><span class="dot" style="background:${CATEGORY_COLORS[name] || '#64748b'}"></span>${esc(name)}</span>`).join('');
+    this.$('hist-category-legend').innerHTML = cats.map(({ name, color }, i) =>
+      `<span class="legend-pill" data-i="${i}"><span class="dot" style="background:${color}"></span>${esc(name)}</span>`).join('');
     this.$('hist-category-legend').querySelectorAll('.legend-pill').forEach((pill) => {
       pill.addEventListener('click', () => {
         const i = Number(pill.dataset.i);
@@ -627,7 +668,7 @@ class StockDashboard {
     const labels = series.map((s) => s.date);
     const momentum = labels.map(() => null);
     for (const p of points) {
-      const score = p.scores['Price Momentum'];
+      const score = p.scores[this.catName('price-momentum')];
       if (score == null) continue;
       let i = series.length - 1;
       while (i > 0 && series[i].t > p.t) i--;   // last trading day at or before the point
@@ -639,7 +680,7 @@ class StockDashboard {
       data: {
         labels,
         datasets: [
-          { label: 'Price Momentum (score)', data: momentum, yAxisID: 'y', borderColor: CATEGORY_COLORS['Price Momentum'], backgroundColor: CATEGORY_COLORS['Price Momentum'], borderWidth: 2, pointRadius: 0, spanGaps: true, tension: 0.2 },
+          { label: 'Price Momentum (score)', data: momentum, yAxisID: 'y', borderColor: this.catColor('price-momentum'), backgroundColor: this.catColor('price-momentum'), borderWidth: 2, pointRadius: 0, spanGaps: true, tension: 0.2 },
           { label: `Close${this.history.body.currency ? ` (${this.history.body.currency})` : ''}`, data: series.map((s) => s.close), yAxisID: 'y1', borderColor: '#8b949e', borderWidth: 1, pointRadius: 0, spanGaps: false }
         ]
       },
@@ -666,6 +707,7 @@ class StockDashboard {
     const loading = '<p class="company-muted">Loading…</p>';
     ['company-profile', 'upcoming-events', 'recent-events'].forEach((id) => this.setCompanyBody(id, loading));
     this.recent = null;
+    this.renderEventNews();
     try {
       const r = await fetch(`/api/stock/${encodeURIComponent(data.symbol)}/events`);
       const ev = await r.json();
@@ -678,11 +720,70 @@ class StockDashboard {
       this.recentFilter = 'all';
       this.recentShown = RECENT_PAGE;
       this.renderRecent();
+      this.renderEventNews();
     } catch (e) {
       if (seq !== this.requestSeq) return;
+      this.renderEventNews('Company events unavailable, so news could not be checked.');
       const msg = `<p class="company-muted">Company events unavailable (${esc(e.message)}).</p>`;
       ['company-profile', 'upcoming-events', 'recent-events'].forEach((id) => this.setCompanyBody(id, msg));
     }
+  }
+
+  eventThreshold() {
+    const v = parseFloat(this.$('event-threshold')?.value);
+    return v >= 1 && v <= 6 ? v : 2.5;
+  }
+
+  renderEventCheck(data) {
+    const body = this.$('event-check-body');
+    if (!body || !this.full) return;
+    const check = eventCheck(this.full, { threshold: this.eventThreshold() });
+    const verdict = eventVerdict(check, data?.overallHealth?.score ?? null);
+    this.eventCheckResult = { check, verdict };
+    const pct = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%`;
+    const x = (v) => `${Math.abs(v).toFixed(1)}×`;
+    const lines = [];
+    if (check.change1d != null) {
+      lines.push(`<p class="event-line" data-line="1d">1 day: ${pct(check.change1d)}${check.move1d != null ? ` (${x(check.move1d)} its normal daily move)` : ''}</p>`);
+    }
+    if (check.change5d != null) {
+      let t = `5 days: ${pct(check.change5d)}${check.move5d != null ? ` (${x(check.move5d)} its normal 5-day move)` : ''}`;
+      if (check.excess5d != null) {
+        const mkt = check.change5d - check.excess5d;
+        t += `; market ${pct(mkt)} over the same days (stock-specific ${check.excess5d >= 0 ? '+' : '−'}${Math.abs(check.excess5d).toFixed(1)} pp)`;
+      }
+      lines.push(`<p class="event-line" data-line="5d">${t}</p>`);
+    }
+    if (!lines.length) lines.push('<p class="event-line">Not enough price history for a 1-day or 5-day move.</p>');
+    if (check.volumeSpike != null) lines.push(`<p class="event-line" data-line="volume">Volume ${x(check.volumeSpike)} the 30-day average</p>`);
+    if (check.normalMove != null) lines.push(`<p class="event-line" data-line="normal">Normal daily move (σ): ${check.normalMove.toFixed(2)}%</p>`);
+    if (check.reason) lines.push(`<p class="event-line event-reason" data-line="reason">Multiples of the normal move are not shown: ${esc(check.reason)}.</p>`);
+    body.innerHTML = lines.join('');
+    const v = this.$('event-check-verdict');
+    v.className = `event-verdict ${verdict.level}`;
+    v.innerHTML = `<span class="event-verdict-text">${esc(verdict.text)}</span>${verdict.marketNote ? `<span class="event-market-note">${esc(verdict.marketNote)}</span>` : ''}`;
+    this.renderEventNews();
+  }
+
+  // News and events dated within the last 5 trading days (start = 5th-last chart timestamp)
+  renderEventNews(errorMsg) {
+    const el = this.$('event-check-news');
+    if (!el) return;
+    if (errorMsg) { el.innerHTML = `<p class="company-muted">${esc(errorMsg)}</p>`; return; }
+    if (!this.recent) { el.innerHTML = '<p class="company-muted">Loading news and events…</p>'; return; }
+    const q = this.full?.chart?.indicators?.quote?.[0]?.close || [];
+    const ts = (this.full?.chart?.timestamp || []).filter((t, i) => q[i] != null && Number.isFinite(q[i]));
+    const start = ts.length ? ts[Math.max(0, ts.length - 5)] : null;
+    const dayStart = start == null ? null : Math.floor(start / 86400) * 86400;
+    const items = dayStart == null ? [] : this.recent.items.filter((i) => i.date >= dayStart);
+    const sym = this.currentStockData?.symbol || this.full?.symbol || '';
+    const yahoo = `https://finance.yahoo.com/quote/${encodeURIComponent(sym)}/`;
+    if (!items.length) { el.innerHTML = '<p class="company-muted" data-empty="1">No news or events in the last 5 trading days</p>'; return; }
+    el.innerHTML = `<h3>News and events in the last 5 trading days</h3><ul>${items.map((i) => {
+      const label = i.type === 'news' ? i.title : i.type === 'dividend' ? `Dividend ${i.amount} ${i.currency}`.trim() : i.title;
+      const meta = [i.dateLabel, i.type === 'news' ? i.publisher : i.type].filter(Boolean).join(' · ');
+      return `<li data-type="${esc(i.type)}">${extLink(i.type === 'news' ? i.link : yahoo, label)} <span class="company-muted">${esc(meta)}</span></li>`;
+    }).join('')}</ul>`;
   }
 
   renderProfile(p) {
@@ -836,8 +937,8 @@ class StockDashboard {
     const where = sector?.available ? `${esc(g.name)} (${esc(g.type)}) · ${esc(REGION_NAMES[sector.region] || sector.region)}` : '';
 
     this.$('sector-rank-content').innerHTML = HEALTH_SERIES.map((s) => {
-      const score = own[s.category];
-      const st = sector?.available ? sector.stats[s.category] : null;
+      const score = own[this.catName(s.id)];
+      const st = sector?.available ? sector.stats[this.catName(s.id)] : null;
       let sub, track, labels;
       if (!sector) {
         sub = 'Peer Rank · loading peers…';
@@ -854,7 +955,7 @@ class StockDashboard {
       labels = min != null && max != null
         ? `<div class="rank-labels"><span style="left:${pos(min)}">${min.toFixed(2)}</span><span class="max" style="left:${pos(max)}">${max.toFixed(2)}</span></div>`
         : `<div class="rank-labels"></div>`;
-      return `<div class="rank-row ${!sector ? 'loading' : ''}" data-category="${esc(s.category)}">
+      return `<div class="rank-row ${!sector ? 'loading' : ''}" data-category="${esc(s.id)}">
           <div class="rank-title">${esc(s.title)}</div>
           <div class="rank-sub">${sub}</div>
           ${track}${labels}
@@ -869,11 +970,11 @@ class StockDashboard {
     peersEl.innerHTML = `
       <p class="health-note" style="margin:0 0 0.75rem">${peers.length} largest ${where} companies by market cap. Each is scored against the others (the peer group used for every score above). Bar range above = lowest to highest peer score. <a href="glossary.html#scoring" target="_blank" rel="noopener">How peer scoring works</a></p>
       <table class="metrics-table peers-table">
-        <thead><tr><th>#</th><th>Symbol</th><th>Company</th><th class="num">Health</th>${HEALTH_SERIES.map((s) => `<th class="num">${esc(s.category)}</th>`).join('')}</tr></thead>
+        <thead><tr><th>#</th><th>Symbol</th><th>Company</th><th class="num">Health</th>${HEALTH_SERIES.map((s) => `<th class="num">${esc(this.catName(s.id))}</th>`).join('')}</tr></thead>
         <tbody>${peers.map((p, i) => `
           <tr class="${p.symbol === sector.symbol ? 'self' : ''}">
             <td>${i + 1}</td><td class="m-name">${esc(p.symbol)}</td><td>${esc(p.name)}</td>${cell(p.health)}
-            ${HEALTH_SERIES.map((s) => cell(p.scores[s.category])).join('')}
+            ${HEALTH_SERIES.map((s) => cell(p.scores[this.catName(s.id)])).join('')}
           </tr>`).join('')}
         </tbody>
       </table>`;
@@ -890,15 +991,15 @@ class StockDashboard {
       <details class="calc-legend" ${open ? 'open' : ''}>
         <summary>How the scores are calculated</summary>
         <ol>
-          <li><b>Metric value</b> is computed from Yahoo Finance data: daily prices, the last 4 fiscal years and 5 quarters of income statement, balance sheet and cash flow, and Yahoo key statistics. Click any metric row for its formula, the raw numbers used and links to check them.</li>
-          <li><b>Metric score (1–5), peer method</b> (label <span class="m-method peer">peer</span>): the company is compared with the largest companies in its industry (its sector when the industry has fewer than 5 others). Better than 0–20% of peers = 1 Poor, 20–40% = 2 Weak, 40–60% = 3 Fair, 60–80% = 4 Good, 80–100% = 5 Great. Used when at least 5 peers have a value.</li>
-          <li><b>Score mode</b> (small label “mode” beside each metric name): <b>peer</b> = peer bands, fixed rule when fewer than 5 peers have a value; <b>fixed</b> = always the fixed rule, never peers; <b>hybrid</b> (label <span class="m-method hybrid">hybrid</span>) = the score is the worse (lower) of the peer-band score and the fixed-rule score, fixed rule when fewer than 5 peers; <b>info</b> = not scored.</li>
-          <li><b>Fixed rule</b> (label <span class="m-method fixed">fixed rule</span>): otherwise the value is compared with the metric's thresholds in <code>data/metrics-catalog.json</code>: Poor threshold = 1 … Great = 5, straight-line in between. Shown first while peers load, and always for the history chart.</li>
-          <li><b>Info</b> (label <span class="m-method info">info</span>): shown but not scored, e.g. 1-day price change, RSI and dollar amounts that grow with company size.</li>
-          <li>Where each rule and number comes from: <a href="glossary.html">Glossary</a>.</li>
-          <li><b>Rating</b> from the score: ${band('great', 'Great ≥ 4.5')} ${band('good', 'Good ≥ 3.5')} ${band('fair', 'Fair ≥ 2.5')} ${band('weak', 'Weak ≥ 1.5')} ${band('poor', 'Poor < 1.5')} ${band('na', 'N/A = data not reported')}</li>
-          <li><b>Category score</b> = average score of the category's metrics that have data (N/A rows are skipped, not counted as 0).</li>
-          <li><b>Health Score</b> = average of the 5 category scores. <b>Grade</b>: A ≥ 4.5 · A- ≥ 4.0 · B+ ≥ 3.5 · B ≥ 3.0 · C+ ≥ 2.5 · C ≥ 2.0 · D ≥ 1.5 · F. <b>Recommendation</b>: Strong Buy ≥ 4.0 · Buy ≥ 3.5 · Hold ≥ 2.5 · Sell ≥ 1.5 · Strong Sell. <b>Growth Score</b> = Growth category, <b>Value Score</b> = Relative Value category.</li>
+          <li><b>Metric value</b> is computed from Yahoo Finance data: daily prices, the last 4 fiscal years and 5 quarters of statements, and key statistics. Click any metric row for its formula, raw numbers and source links.</li>
+          <li><b>Peer group</b>: up to 12 largest companies in the same industry (the sector when the industry has fewer than 5 others).</li>
+          <li><b>Fixed rule</b> (label <span class="m-method fixed">fixed rule</span>): straight line between the five thresholds in <code>data/metrics-catalog.json</code>, Poor = 1 … Great = 5; past Great stays 5, below Poor fades to 0. <b>RSI</b> uses a band shape instead: 50–60 = 5, 45–70 = 4, 40–75 = 3, 30–80 = 2, else 1.</li>
+          <li><b>Peer bands</b> (label <span class="m-method peer">peer</span>): better than 0–20% of peers = 1 Poor, 20–40% = 2, 40–60% = 3, 60–80% = 4, 80–100% = 5 Great; a tie counts half. Needs at least 5 peers with a value.</li>
+          <li><b>Score mode</b>: <b>peer</b> = peer bands, fixed rule with fewer than 5 peers; <b>fixed</b> = fixed rule only; <b>hybrid</b> (<span class="m-method hybrid">hybrid</span>) = the lower of peer and fixed score; <b>info</b> (<span class="m-method info">info</span>) = not scored. <b>Peer-only</b> metrics (volume change, EPS, cash-flow amounts, capex) have no fixed rule: with fewer than 5 peers they are not scored.</li>
+          <li><b>Event check</b>: the 1-day and 5-day price moves are not scored; they feed the Event check.</li>
+          <li><b>Rating</b>: ${band('great', 'Great ≥ 4.5')} ${band('good', 'Good ≥ 3.5')} ${band('fair', 'Fair ≥ 2.5')} ${band('weak', 'Weak ≥ 1.5')} ${band('poor', 'Poor < 1.5')} ${band('na', 'N/A = no score')}</li>
+          <li><b>Category score</b> = average of its scored metrics (missing ones skipped, not 0). <b>Health Score</b> = equal-weight average of the 5 category scores. <b>Grade</b>: A ≥ 4.5 · A- ≥ 4.0 · B+ ≥ 3.5 · B ≥ 3.0 · C+ ≥ 2.5 · C ≥ 2.0 · D ≥ 1.5 · F. <b>Recommendation</b>: Strong Buy ≥ 4.0 · Buy ≥ 3.5 · Hold ≥ 2.5 · Sell ≥ 1.5 · Strong Sell. <b>Growth Score</b> = Growth category, <b>Value Score</b> = Relative Value category.</li>
+          <li><a href="glossary.html#scoring">How scores work in full</a> (history rules, backtest groupings, worked example) · <a href="glossary.html">Glossary</a>.</li>
           ${fxLine}
           <li><b>Company panels</b> (Description, Upcoming Events, Recent Events) come from Yahoo Finance: company profile, earnings calendar and analyst estimates, earnings history, 10 years of dividends and splits, and Yahoo news. They are shown for information and are not part of the scores. When Yahoo has no upcoming earnings date, the date is estimated from the legal filing deadline and labelled “Estimated”.</li>
           <li>The recommendation comes from this scoring model only. It is not investment advice; compare it with the analyst consensus shown under the card.</li>
@@ -957,6 +1058,8 @@ class StockDashboard {
       : '';
     return `
       <div class="calc-box">
+        <div class="calc-line"><span class="calc-k">What it means</span><span>${esc(doc.about)}</span></div>
+        <div class="calc-line"><span class="calc-k">How to read it</span><span>${esc(doc.read)}</span></div>
         <div class="calc-line"><span class="calc-k">Formula</span><span>${esc(doc.f)}</span></div>
         <div class="calc-line"><span class="calc-k">Result</span><span><b>${esc(m.display)}</b> · ${esc(m.period)}${m.score != null ? ` → score <b>${m.score.toFixed(1)}</b> (${esc(m.rating)})` : ''}</span></div>
         ${m.source === 'yahoo-estimate' ? '<div class="calc-line"><span class="calc-k">Source</span><span>Yahoo analyst estimate</span></div>' : ''}
@@ -996,6 +1099,7 @@ class StockDashboard {
         : g ? `fewer than 5 ${esc(g.type)} peers have a value for this metric` : 'this stock has no peer group';
       return `${modeNote}Fixed rule${m.scoreMode === 'fixed' ? '' : `, because ${why}`}.`;
     }
+    if (m.peerOnly && m.value != null) return 'Not scored: fewer than 5 peers have a value (this metric is only scored against peers).';
     return 'Not scored: no value.';
   }
 
@@ -1011,14 +1115,14 @@ class StockDashboard {
             <td class="m-period">${esc(m.period)}</td>
             <td class="m-score">${m.score != null
               ? `<span class="score-bar"><span style="width:${pctWidth}%;background:${scoreColor(m.score)}"></span></span>${m.score.toFixed(1)}`
-              : '—'}${m.method ? ` <span class="m-method ${m.method}">${m.method === 'fixed' ? 'fixed rule' : m.method}</span>` : ''}</td>
+              : (m.peerOnly && m.value != null ? 'Not scored' : '—')}${m.method ? ` <span class="m-method ${m.method}">${m.method === 'fixed' ? 'fixed rule' : m.method}</span>` : ''}</td>
             <td><span class="metric-rating ${cls}">${esc(m.rating)}</span></td>
           </tr>`;
       }).join('');
       const s = c.categoryScore;
       return `
         <section class="metric-category" data-category="${esc(c.id)}">
-          <div class="metric-category-header" style="border-left:4px solid ${CATEGORY_COLORS[c.category] || '#64748b'}">
+          <div class="metric-category-header" style="border-left:4px solid ${c.color || FALLBACK_COLOR}">
             <h3>${esc(c.category)}</h3>
             <span class="metric-rating ${ratingClass(s)}">${s != null ? s.toFixed(1) + ' / 5' : 'N/A'}</span>
             <span class="cat-count">${c.available} of ${c.total} metrics scored</span>

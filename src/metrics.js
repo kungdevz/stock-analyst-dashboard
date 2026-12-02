@@ -405,7 +405,6 @@ export function computeMetrics(full, opts = {}) {
   const payoutSelf = divPaidFY != null && T.ni.value > 0 ? (divPaidFY / T.ni.value) * 100 : null;
   putOwn('dividendPayoutRatio', paysDividend ? payoutSelf : null, paysDividend && payoutLive != null ? payoutLive * 100 : null, F.pct,
     `${T.divPaid.label || FY}, dividends / net income`, { reason: 'Company pays no dividend' });
-  put('freeCashFlowMargin', div(T.fcf.value, T.rev.value) != null ? div(T.fcf.value, T.rev.value) * 100 : null, F.pct, T.fcf.label || FY);
   put('operatingCashFlowMargin', div(T.ocf.value, T.rev.value) != null ? div(T.ocf.value, T.rev.value) * 100 : null, F.pct, T.ocf.label || FY);
   put('qualityOfEarnings', div(T.ocf.value, T.ni.value), F.x, `${T.ocf.label || FY}, OCF / net income`);
 
@@ -423,7 +422,6 @@ export function computeMetrics(full, opts = {}) {
   put('freeCashFlow', fcf(), M, fxNote, { scoreValue: usd(fcf()) });
   put('fcfMargin', div(fcf(), rev()) != null ? div(fcf(), rev()) * 100 : null, F.pct, FY);
   put('ocfGrowthYoY', pct(ocf(), ocf(1)), F.chg, YOY);
-  put('fcfGrowthYoY', pct(fcf(), fcf(1)), F.chg, YOY);
   const capex = abs(fy('CapitalExpenditure'));
   put('capex', capex, M, fxNote, { scoreValue: usd(capex) });
   put('capexRevenueRatio', div(capex, rev()) != null ? div(capex, rev()) * 100 : null, F.pct, FY);
@@ -596,12 +594,30 @@ export function gradeFromScore(s) {
 //   better than 0–20% of peers = 1 Poor, 20–40% = 2 Weak, 40–60% = 3 Fair, 60–80% = 4 Good, 80–100% = 5 Great.
 // Ties count as half better. Direction (higher or lower is better) comes from the catalog thresholds.
 export const MIN_PEERS = 5;
+export const PEER_ONLY_REASON = 'fewer than 5 peers';
 
 export const inHealthScore = (def) => def.inHealthScore !== false;
 
 export function higherIsBetter(def) {
+  if (def.direction === 'higher') return true;
+  if (def.direction === 'lower') return false;
   const p = pointsFor(def);
   return p ? p[4] >= p[0] : true;
+}
+
+// Band shape (middle is best): bands are [low, high] pairs, narrowest first, for scores 5, 4, 3 and 2.
+// A value inside a pair (ends included) scores that pair's grade; outside the last pair it scores 1.
+export function scoreBand(value, bands) {
+  if (value == null || !Number.isFinite(value) || !Array.isArray(bands)) return null;
+  for (let i = 0; i < bands.length; i++) {
+    if (value >= bands[i][0] && value <= bands[i][1]) return 5 - i;
+  }
+  return 1;
+}
+
+// The Fixed_Rule score of one metric: the band shape or the five thresholds. Unrounded.
+function fixedScoreOf(def, sv) {
+  return def.scoreShape === 'band' ? scoreBand(sv, def.bands) : scoreAgainst(sv, pointsFor(def));
 }
 
 export function peerBand(value, peerValues, higherBetter = true) {
@@ -633,12 +649,12 @@ export function metricScoreValues(full) {
 // Used by buildStockData (live) and by the Capture_Job's period scoring, so both score the same way.
 export function resolveScore(def, r, peerValues) {
   const sv = r.scoreValue !== undefined ? r.scoreValue : r.value;
-  let score = null, method = null, peer = null;
+  let score = null, method = null, peer = null, reason = null;
   const mode = def.scoreMode || 'peer';
   if (mode === 'info' || !inHealthScore(def) || r.liveOnly) {
     method = 'info';
   } else if (r.value != null) {
-    const fixedScore = round1(scoreAgainst(sv, pointsFor(def)));
+    const fixedScore = def.peerOnly ? null : round1(fixedScoreOf(def, sv));
     if (mode === 'fixed') {
       score = fixedScore; method = fixedScore == null ? null : 'fixed';
     } else {
@@ -650,10 +666,11 @@ export function resolveScore(def, r, peerValues) {
           peer.binding = fixedScore != null && fixedScore < peer.score ? 'fixed' : 'peer';
           method = 'hybrid';
         } else { score = peer.score; method = 'peer'; }
-      } else { score = fixedScore; method = fixedScore == null ? null : 'fixed'; }
+      } else if (def.peerOnly) { reason = PEER_ONLY_REASON; }
+      else { score = fixedScore; method = fixedScore == null ? null : 'fixed'; }
     }
   }
-  return { score, method, peer, mode };
+  return { score, method, peer, mode, ...(reason ? { reason } : {}) };
 }
 
 // opts.peers = { values: { metricKey: [peer score values] }, group: { type, name, count } }
@@ -664,7 +681,7 @@ export function buildStockData(full, catalog, opts = {}) {
   const categories = catalog.categories.map((cat) => {
     const metrics = cat.metrics.map((def) => {
       const r = results[def.key] || { value: null, display: 'N/A', period: 'Not calculated' };
-      const { score, method, peer, mode } = resolveScore(def, r, peerValues);
+      const { score, method, peer, mode, reason } = resolveScore(def, r, peerValues);
       return {
         key: def.key, name: r.nameSuffix ? withNameSuffix(def.name, r.nameSuffix) : def.name, tooltip: def.tooltip || '', unit: def.unit,
         value: r.value, display: r.display, period: r.period, score,
@@ -672,12 +689,13 @@ export function buildStockData(full, catalog, opts = {}) {
         scoreMode: (mode === 'info' || !inHealthScore(def)) ? 'info' : mode,
         ...(r.peerPEs ? { peerPEs: r.peerPEs, median: r.median, peerCount: r.peerCount } : {}),
         ...(r.yahooValue != null ? { yahooValue: r.yahooValue, yahooDisplay: r.yahooDisplay } : {}),
-        rating: method === 'info' ? 'Info' : ratingFromScore(score), method, peer
+        rating: method === 'info' ? 'Info' : ratingFromScore(score), method, peer,
+        ...(def.peerOnly ? { peerOnly: true } : {}), ...(reason ? { reason } : {})
       };
     });
     const scored = metrics.filter((m) => m.score != null);
     return {
-      id: cat.id, category: cat.name, description: cat.description,
+      id: cat.id, category: cat.name, color: cat.color, description: cat.description,
       categoryScore: round1(avg(scored.map((m) => m.score))),
       available: scored.length, total: metrics.filter((m) => m.method !== 'info').length, metrics
     };
@@ -743,11 +761,11 @@ export function buildStockData(full, catalog, opts = {}) {
 function categoryScores(results, catalog) {
   return catalog.categories.map((cat) => {
     // History always uses the fixed rules: past values of the peers are not available.
-    const scores = cat.metrics.filter(inHealthScore).map((def) => {
+    const scores = cat.metrics.filter((def) => inHealthScore(def) && !def.peerOnly).map((def) => {
       const r = results[def.key];
       if (!r || r.value == null) return null;
       // rounded exactly like buildStockData so today's point matches the cards
-      return round1(scoreAgainst(r.scoreValue !== undefined ? r.scoreValue : r.value, pointsFor(def)));
+      return round1(fixedScoreOf(def, r.scoreValue !== undefined ? r.scoreValue : r.value));
     });
     const valid = scores.filter((x) => x != null);
     // a category needs at least a quarter of its metrics to be plotted
@@ -772,4 +790,69 @@ export function buildHistory(full, catalog, { months = 48 } = {}) {
   const now = categoryScores(computeMetrics(full), catalog);
   points.push({ t: lastT, date: new Date(lastT * 1000).toISOString().slice(0, 10), live: true, scores: Object.fromEntries(now.map((c) => [c.category, c.score])) });
   return points;
+}
+
+// ---------------------------------------------------------------- event check
+
+const MIN_EVENT_RETURNS = 60;
+const EVENT_WINDOW = 252;
+
+// Is the latest move unusual for this stock? Compares the 1-day and 5-day moves with the stock's own
+// Normal_Move (sample std dev of daily returns over up to 252 sessions before the last 5).
+// Pure: uses only full.chart / full.index.chart, optionally cut at asOf (unix seconds).
+export function eventCheck(full, { threshold = 2.5, asOf } = {}) {
+  const cut = (c) => (asOf == null ? c : truncateChart(c, asOf));
+  const s = priceSeries(cut(full?.chart));
+  const idx = priceSeries(cut(full?.index?.chart));
+  const n = s.length;
+  const out = { change1d: null, change5d: null, normalMove: null, move1d: null, move5d: null, excess5d: null, volumeSpike: null, unusual: false, direction: null, marketWide: false, threshold };
+  if (n < 2) return { ...out, reason: 'not enough price history' };
+  const r1 = s[n - 1].c / s[n - 2].c - 1;
+  const r5 = n >= 6 ? s[n - 1].c / s[n - 6].c - 1 : null;
+  out.change1d = r1 * 100;
+  out.change5d = r5 == null ? null : r5 * 100;
+  if (r5 != null && idx.length >= 6) {
+    const m = idx.length;
+    out.excess5d = out.change5d - (idx[m - 1].c / idx[m - 6].c - 1) * 100;
+  }
+  // volume spike: last volume / mean of the previous 30 volumes
+  const vols = s.map((x) => x.v);
+  const lastV = vols[n - 1];
+  const prevV = vols.slice(Math.max(0, n - 31), n - 1).filter((v) => v != null && Number.isFinite(v));
+  if (lastV != null && Number.isFinite(lastV) && prevV.length) {
+    const mean = prevV.reduce((a, b) => a + b, 0) / prevV.length;
+    if (mean > 0) out.volumeSpike = lastV / mean;
+  }
+  // Normal_Move: daily returns ending at close index <= n-6
+  const rets = [];
+  for (let j = 1; j <= n - 6; j++) rets.push(s[j].c / s[j - 1].c - 1);
+  const win = rets.slice(-EVENT_WINDOW);
+  if (win.length < MIN_EVENT_RETURNS) return { ...out, reason: `fewer than ${MIN_EVENT_RETURNS} daily returns` };
+  const mean = win.reduce((a, b) => a + b, 0) / win.length;
+  const sd = Math.sqrt(win.reduce((a, b) => a + (b - mean) ** 2, 0) / (win.length - 1));
+  out.normalMove = sd * 100;
+  if (!(sd > 0)) return { ...out, reason: 'no price variation' };
+  out.move1d = r1 / sd;
+  out.move5d = r5 == null ? null : r5 / (sd * Math.sqrt(5));
+  const a1 = Math.abs(out.move1d), a5 = out.move5d == null ? 0 : Math.abs(out.move5d);
+  out.unusual = Math.max(a1, a5) >= threshold;
+  if (out.unusual) {
+    const big = a5 > a1 ? out.move5d : out.move1d;
+    out.direction = big < 0 ? 'drop' : 'rise';
+  }
+  out.marketWide = out.excess5d != null && out.change5d != null && Math.abs(out.excess5d) < Math.abs(out.change5d) / 2;
+  return out;
+}
+
+export function eventVerdict(check, health) {
+  let level, text;
+  if (!check?.unusual) { level = 'none'; text = 'No unusual move'; }
+  else if (check.direction === 'drop') {
+    if (health != null && health >= 3.5) { level = 'opportunity'; text = 'Unusual drop on a healthy company: possible buying opportunity, check the news first'; }
+    else if (health != null && health < 2.5) { level = 'caution'; text = 'Unusual drop and weak fundamentals: caution'; }
+    else { level = 'check'; text = 'Unusual drop: check the news'; }
+  } else { level = 'check'; text = 'Unusual rise: check the news'; }
+  const v = { level, text };
+  if (check?.marketWide) v.marketNote = 'Mostly a market-wide move, not company news';
+  return v;
 }

@@ -145,6 +145,7 @@ export function report(result, { signalOnly = false } = {}) {
   const v = result.verdict || {};
   L.push(`# Backtest ${result.runId ? result.runId : ''}`.trim());
   if (result.createdAt) L.push(`Saved ${result.createdAt}`);
+  if (result.catalogVersion) L.push(`Metric catalog version ${result.catalogVersion}`);
   h('Verdict');
   const LABELS = { ok: 'OK', 'low-confidence': 'Low confidence: illustrative, not evidence', refused: 'Refused: not enough data for a result' };
   L.push(`${LABELS[v.level] || v.level} (verdict: ${v.level})${v.level === 'refused' ? '. No performance figure is shown.' : ''}`);
@@ -200,10 +201,10 @@ export function report(result, { signalOnly = false } = {}) {
 }
 function listReport(rows) {
   if (!rows.length) return 'No saved backtest runs.';
-  const out = ['runId                                 createdAt                 mode      market  symbols  range                        verdict         total return  trials'];
+  const out = ['runId                                 createdAt                 mode      market  symbols  range                        verdict         total return  trials  catalog'];
   for (const r of rows) {
     const range = `${r.dateRange?.from ?? na}..${r.dateRange?.to ?? na}`;
-    out.push([r.runId, r.createdAt, (r.mode || 'strategy').padEnd(9), String(r.market ?? na).padEnd(7), String(r.universeSize).padEnd(8), range.padEnd(28), String(r.verdict?.level ?? na).padEnd(15), pct(r.headline?.totalReturn).padEnd(13), r.trialCount].join('  '));
+    out.push([r.runId, r.createdAt, (r.mode || 'strategy').padEnd(9), String(r.market ?? na).padEnd(7), String(r.universeSize).padEnd(8), range.padEnd(28), String(r.verdict?.level ?? na).padEnd(15), pct(r.headline?.totalReturn).padEnd(13), String(r.trialCount).padEnd(6), r.catalogVersion ?? na].join('  '));
   }
   return out.join('\n');
 }

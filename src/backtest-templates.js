@@ -43,5 +43,17 @@ export const TEMPLATES = [
       strategy: { rebalance: { type: 'periodic', unit: 'months', every: 3 } },
       contribution: { plan: 'dca', startingCapital: 10000, amount: 1000, every: { unit: 'months', n: 1 } }
     }
+  },
+  {
+    id: 'event-dip',
+    name: 'Buy unusual drops of healthy companies',
+    description: 'Buys a stock when its price has fallen by an unusually large amount over 5 days (2.5 times its normal 5-day move or more) while the company is still healthy (health score 3.5 or more). Sells when health falls below 3.0. Trades when the rule changes, not on a calendar. News headlines are not used in a backtest.',
+    config: {
+      strategy: {
+        entry: { all: [{ field: 'event:move5d', op: '<=', value: -2.5 }, { field: 'health', op: '>=', value: 3.5 }] },
+        exit: { field: 'health', op: '<', value: 3.0 },
+        rebalance: { type: 'signal' }
+      }
+    }
   }
 ];

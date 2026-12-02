@@ -11,8 +11,18 @@ const catalog = JSON.parse(fs.readFileSync(new URL('../data/metrics-catalog.json
 const TOTAL = catalog.categories.reduce((a, c) => a + c.metrics.length, 0);
 const TOTAL_SCORED = catalog.categories.reduce((a, c) => a + c.metrics.filter((m) => m.inHealthScore !== false).length, 0);
 
+const CAT_IDS = catalog.categories.map((c) => c.id);
+const ALL_DEFS = catalog.categories.flatMap((c) => c.metrics);
+const defOf = (key) => ALL_DEFS.find((m) => m.key === key);
+const catIdOf = (key) => catalog.categories.find((c) => c.metrics.some((m) => m.key === key))?.id;
+const EXPECTED_TABS = ['overview', ...CAT_IDS.map((id) => `cat-${id}`), 'health', 'history'];
+const EXPECTED_TAB_TEXTS = ['Overview', ...catalog.categories.map((c) => c.name), 'Health', 'History'];
+// Rows of every category tab (hidden tabs included; textContent and dataset still work)
+const ROWS = '[id^="tab-cat-"] tr.metric-row';
+
 let fail = 0;
 const ok = (c, m) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fail++; };
+ok(JSON.stringify(CAT_IDS) === JSON.stringify(['price-momentum', 'profitability', 'cash-flow', 'growth', 'relative-value']), `catalog category ids ${CAT_IDS.join(',')}`);
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true });
 const page = await browser.newPage();
@@ -24,8 +34,30 @@ page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
 page.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) errors.push(`console: ${m.text()}`); });
 
 await page.goto(PAGE_URL, { waitUntil: 'networkidle0' });
+// Glossary: every catalog row has the "What it means · how to read it" cell, with unique anchors
+{
+  const gp = await browser.newPage();
+  await gp.setViewport({ width: 1400, height: 1000 });
+  await gp.goto(new URL('glossary.html', PAGE_URL).href, { waitUntil: 'networkidle0' });
+  const g = await gp.evaluate(() => ({
+    heads: [...document.querySelectorAll('table.glossary-metrics')].map((t) => t.querySelectorAll('thead th')[2]?.textContent.trim()),
+    cells: document.querySelectorAll('table.glossary-metrics tbody tr td.g-doc').length,
+    rows: document.querySelectorAll('table.glossary-metrics tbody tr').length,
+    emptyCells: [...document.querySelectorAll('td.g-doc')].filter((td) => !td.querySelector('.g-about')?.textContent.trim() || !td.querySelector('.g-read')?.textContent.trim()).length,
+    ids: [...document.querySelectorAll('table.glossary-metrics tbody tr')].map((r) => r.id),
+    intros: document.querySelectorAll('section.glossary-section p.g-intro').length,
+    cats: [...document.querySelectorAll('section[id^="cat-"]')].map((s) => s.id)
+  }));
+  ok(g.rows === TOTAL && g.cells === TOTAL && g.emptyCells === 0, `glossary: ${g.cells}/${g.rows} rows have about+read (catalog ${TOTAL})`);
+  ok(g.heads.length === CAT_IDS.length && g.heads.every((h) => /What it means/.test(h)), 'glossary: "What it means · how to read it" column in every category table');
+  ok(g.ids.every((id) => id && !id.startsWith('-')) && g.intros === CAT_IDS.length && JSON.stringify(g.cats) === JSON.stringify(CAT_IDS.map((i) => `cat-${i}`)), 'glossary: key anchors, #cat-<id> anchors and one intro per category');
+  await gp.close();
+}
+
 const visible = (sel) => page.$eval(sel, (el) => !el.classList.contains('hidden') && el.offsetParent !== null);
 const text = (sel) => page.$eval(sel, (el) => el.textContent.trim());
+const activeTab = () => page.$$eval('.tab-content', (els) => els.filter((e) => e.classList.contains('active') && e.offsetParent !== null).map((e) => e.id));
+const openTab = async (id) => { await page.click(`.tab-btn[data-tab="${id}"]`); };
 
 for (const sym of SYMBOLS) {
   errors.length = 0;
@@ -56,28 +88,70 @@ for (const sym of SYMBOLS) {
   await page.waitForFunction(() => /peers \(|no peer group|Peers unavailable/.test(document.getElementById('metrics-coverage')?.textContent || ''), { timeout: 90000 }).catch(() => {});
   const methodText = await text('#metrics-coverage');
   ok(!/loading/.test(methodText), `${sym}: peer scores arrived (${methodText})`);
-  const methods = await page.$$eval('#all-metrics-content tr.metric-row .m-method', (els) => els.map((e) => e.textContent));
+  // Tab order and labels (Requirement 5)
+  const tabBtns = await page.$$eval('.tab-btn', (bs) => bs.map((b) => ({ tab: b.dataset.tab, text: b.textContent.trim() })));
+  ok(JSON.stringify(tabBtns.map((b) => b.tab)) === JSON.stringify(EXPECTED_TABS), `${sym}: tab order ${tabBtns.map((b) => b.tab).join(',')}`);
+  ok(JSON.stringify(tabBtns.map((b) => b.text)) === JSON.stringify(EXPECTED_TAB_TEXTS), `${sym}: tab labels ${tabBtns.map((b) => b.text).join(' | ')}`);
+  // Each category tab holds exactly one table with exactly its catalog rows
+  for (const c of catalog.categories) {
+    const sel = `#tab-cat-${c.id}`;
+    const nCat = await page.$$eval(`${sel} .metric-category`, (els) => els.length);
+    const cat = await page.$eval(`${sel} .metric-category`, (el) => el.dataset.category).catch(() => null);
+    const keys = await page.$$eval(`${sel} tr.metric-row`, (trs) => trs.map((t) => t.dataset.key));
+    const want = c.metrics.map((m) => m.key);
+    ok(nCat === 1 && cat === c.id, `${sym}: ${c.id} tab has one .metric-category (data-category=${cat})`);
+    ok(keys.length === want.length && new Set(keys).size === keys.length && want.every((k) => keys.includes(k)), `${sym}: ${c.id} tab rows = catalog keys (${keys.length}/${want.length})`);
+  }
+  // Overview is a summary: no metric tables, coverage text, one link per category
+  ok(await page.$$eval('#tab-overview .metric-category, #tab-overview tr.metric-row', (e) => e.length) === 0, `${sym}: Overview has no metric tables`);
+  ok(/scored|peers|no peer group|Peers unavailable/.test(await text('#metrics-coverage')), `${sym}: Overview coverage summary "${await text('#metrics-coverage')}"`);
+  ok(await page.$('#tab-overview details.calc-legend') != null, `${sym}: Overview has the (collapsed) scoring legend`);
+  const links = await page.$$eval('#category-links a', (as) => as.map((a) => ({ href: a.getAttribute('href'), tab: a.dataset.tab || null, text: a.textContent.replace(/\s+/g, ' ').trim() })));
+  ok(links.length === CAT_IDS.length, `${sym}: ${links.length} category links: ${links.map((l) => l.text).join(' / ')}`);
+  for (let i = 0; i < CAT_IDS.length; i++) {
+    await openTab('overview');
+    const handles = await page.$$('#category-links a');
+    if (!handles[i]) { ok(false, `${sym}: category link ${i} missing`); continue; }
+    await handles[i].click();
+    ok((await activeTab()).join() === `tab-cat-${CAT_IDS[i]}`, `${sym}: category link ${i} opens #tab-cat-${CAT_IDS[i]}`);
+  }
+  await openTab('overview');
+  // Clicking a chart bar opens that category's tab
+  for (let i = 0; i < CAT_IDS.length; i++) {
+    await openTab('overview');
+    const fired = await page.evaluate((idx) => {
+      const ch = window.dashboard?.chart;
+      if (!ch?.options?.onClick) return false;
+      ch.options.onClick({ native: null, type: 'click' }, [{ index: idx, datasetIndex: 0 }], ch);
+      return true;
+    }, i);
+    ok(fired && (await activeTab()).join() === `tab-cat-${CAT_IDS[i]}`, `${sym}: chart bar ${i} opens #tab-cat-${CAT_IDS[i]}`);
+  }
+  await openTab('overview');
+
+  const methods = await page.$$eval(`${ROWS} .m-method`, (els) => els.map((e) => e.textContent));
   const nPeer = methods.filter((m) => m === 'peer' || m === 'hybrid').length;
   ok(!/peers \(/.test(methodText) || nPeer >= TOTAL_SCORED * 0.5, `${sym}: most metrics scored against peers (${nPeer} peer labels)`);
   ok(methods.filter((m) => m === 'info').length === TOTAL - TOTAL_SCORED, `${sym}: ${TOTAL - TOTAL_SCORED} info labels`);
   // All catalog metrics rendered in Overview
-  const rows = await page.$$eval('#all-metrics-content tr[data-key]', (trs) => trs.map((tr) => ({
+  const rows = await page.$$eval(`${ROWS}`, (trs) => trs.map((tr) => ({
     key: tr.dataset.key, text: tr.textContent.replace(/\s+/g, ' ').trim(), na: tr.classList.contains('na')
   })));
   ok(rows.length === TOTAL, `${sym}: ${rows.length}/${TOTAL} metric rows rendered`);
   // Score_Mode label shown on every metric row (Requirement 16.10)
   const modeOf = (key) => catalog.categories.flatMap((c) => c.metrics).find((m) => m.key === key)?.scoreMode || 'peer';
-  const modeLabels = await page.$$eval('#all-metrics-content tr.metric-row', (trs) => trs.map((tr) => ({
+  const modeLabels = await page.$$eval(ROWS, (trs) => trs.map((tr) => ({
     key: tr.dataset.key, label: tr.querySelector('.m-mode')?.textContent.trim() || ''
   })));
   const badModes = modeLabels.filter((r) => !r.label.includes(modeOf(r.key)));
   ok(modeLabels.length === TOTAL && badModes.length === 0, `${sym}: Score_Mode label shown on ${modeLabels.length}/${TOTAL} rows ${badModes.slice(0, 5).map((b) => `${b.key}=${b.label}`).join(',')}`);
   // A hybrid metric's detail states the score is the worse of the peer and fixed scores (Requirement 16.8)
   {
-    const hyKeys = await page.$$eval('#all-metrics-content tr.metric-row', (trs) => trs
+    const hyKeys = await page.$$eval(ROWS, (trs) => trs
       .filter((tr) => tr.querySelector('.m-method')?.textContent === 'hybrid').map((tr) => tr.dataset.key));
     if (hyKeys.length) {
-      const sel = `#all-metrics-content tr.metric-row[data-key="${hyKeys[0]}"]`;
+      const sel = `#tab-cat-${catIdOf(hyKeys[0])} tr.metric-row[data-key="${hyKeys[0]}"]`;
+      await openTab(`cat-${catIdOf(hyKeys[0])}`);
       await page.click(sel);
       const det = await page.$eval(`${sel} + tr.m-detail`, (el) => el.textContent.replace(/\s+/g, ' ').trim()).catch(() => '');
       ok(/worse (\(lower\) )?of the peer/i.test(det) && /fixed/i.test(det), `${sym}: hybrid ${hyKeys[0]} detail says worse of peer and fixed scores`);
@@ -88,9 +162,16 @@ for (const sym of SYMBOLS) {
   ok(bad.length === 0, `${sym}: no broken values ${bad.map((b) => b.key).join(',')}`);
   const scored = rows.filter((r) => !r.na).length;
   console.log(`       coverage: ${await text('#metrics-coverage')} (rows with score: ${scored})`);
-  ok(scored >= TOTAL_SCORED * 0.75, `${sym}: at least 75% of scored metrics have a score (${scored} of ${TOTAL_SCORED})`);
+  // Peer-only metrics (8) show "Not scored" when there are fewer than 5 peers; they are not counted against the threshold
+  const peerOnlyKeys = new Set(ALL_DEFS.filter((m) => m.peerOnly).map((m) => m.key));
+  const scoredNeedingRow = TOTAL_SCORED - peerOnlyKeys.size;
+  const scoredNonPeerOnly = rows.filter((r) => !r.na && !peerOnlyKeys.has(r.key)).length;
+  ok(scoredNonPeerOnly >= scoredNeedingRow * 0.75, `${sym}: at least 75% of scored non-peer-only metrics have a score (${scoredNonPeerOnly} of ${scoredNeedingRow})`);
+  const unscoredPeerOnly = rows.filter((r) => peerOnlyKeys.has(r.key) && r.na);
+  ok(unscoredPeerOnly.every((r) => /Not scored|N\/A/.test(r.text)), `${sym}: unscored peer-only rows read "Not scored" (${unscoredPeerOnly.length})`);
 
   // Overview company panels (Description, Upcoming Events, Recent Events)
+  await openTab('overview');   // the hybrid check above left a category tab open
   await page.waitForFunction(() => !/Loading…/.test(document.getElementById('recent-events').textContent), { timeout: 60000 });
   const today = new Date().toISOString().slice(0, 10);
   const prof = await page.evaluate(() => {
@@ -143,31 +224,42 @@ for (const sym of SYMBOLS) {
   await (await page.$('#tab-overview .company-panels')).screenshot({ path: `test/screenshot-overview-${sym.replace(/\W/g, '_')}.png` });
 
   // Calculation legend + click-to-expand metric detail
-  ok(await page.$('#all-metrics-content details.calc-legend[open]') != null, `${sym}: scoring legend shown`);
-  const rel = await page.$eval('#all-metrics-content tr.metric-row[data-key="relativePeVsSector"]', (el) => el.textContent.replace(/\s+/g, ' ').trim());
+  // The legend sits collapsed in each category tab (and on the Overview)
+  ok(await page.$$eval('[id^="tab-cat-"] details.calc-legend', (e) => e.length) === CAT_IDS.length, `${sym}: scoring legend present in every category tab`);
+  const rowSel = (key) => `#tab-cat-${catIdOf(key)} tr.metric-row[data-key="${key}"]`;
+  await openTab(`cat-${catIdOf('relativePeVsSector')}`);
+  ok(catIdOf('relativePeVsSector') === 'relative-value', `${sym}: relativePeVsSector is in the relative-value category`);
+  const rel = await page.$eval(rowSel('relativePeVsSector'), (el) => el.textContent.replace(/\s+/g, ' ').trim());
   console.log(`       Relative PE row: ${rel}`);
   ok(!/N\/A/.test(rel), `${sym}: Relative PE vs Sector has a value`);
   for (const key of ['roicBasedPe', 'returnOnInvestedCapital', 'relativePeVsSector']) {
-    await page.click(`#all-metrics-content tr.metric-row[data-key="${key}"]`);
-    const det = await page.$eval(`#all-metrics-content tr.metric-row[data-key="${key}"] + tr.m-detail`, (el) => ({
+    await openTab(`cat-${catIdOf(key)}`);
+    await page.click(rowSel(key));
+    const det = await page.$eval(`${rowSel(key)} + tr.m-detail`, (el) => ({
       text: el.textContent.replace(/\s+/g, ' ').trim(),
       links: [...el.querySelectorAll('a')].map((a) => a.href)
     })).catch(() => null);
     const external = det ? det.links.filter((u) => !u.includes('/glossary.html')) : [];
+    ok(det && /What it means/.test(det.text) && /How to read it/.test(det.text), `${sym}: ${key} detail has What it means and How to read it`);
     ok(det && /Formula/.test(det.text) && /Scored by/.test(det.text) && /Source of the rule/.test(det.text) && det.links.some((u) => u.endsWith(`/glossary.html#${key}`))
       && external.length >= 2 && external.every((u) => u.startsWith('https://')),
       `${sym}: ${key} detail: ${det ? det.text.slice(0, 230) : 'missing'} | ${det?.links.length} links`);
   }
   if (sym === 'KBANK.BK') {
-    await page.$eval('#all-metrics-content tr.metric-row[data-key="returnOnInvestedCapital"]', (el) => el.scrollIntoView({ block: 'center' }));
-    await (await page.$('#all-metrics-content section[data-category="profitability"]')).screenshot({ path: 'test/screenshot-calc-detail.png' });
+    await openTab('cat-profitability');
+    await page.$eval(rowSel('returnOnInvestedCapital'), (el) => el.scrollIntoView({ block: 'center' }));
+    await (await page.$('#tab-cat-profitability section[data-category="profitability"]')).screenshot({ path: 'test/screenshot-calc-detail.png' });
   }
   // Size-free Cash Flow rows: detail shows the dollar amount and the ratio (display = "<amount> (<ratio>% of <base>)")
   for (const key of ['stockIssuanceRepurchase', 'netChangeInCash', 'debtRepayment', 'dividendsPaid']) {
-    const sel = `#all-metrics-content tr.metric-row[data-key="${key}"]`;
-    const def = catalog.categories.flatMap((c) => c.metrics).find((m) => m.key === key);
+    const sel = rowSel(key);
+    await openTab('cat-cash-flow');
+    ok(catIdOf(key) === 'cash-flow', `${sym}: ${key} is in the cash-flow category`);
+    const def = defOf(key);
     ok(def && def.inHealthScore !== false && !def.infoNote, `${sym}: ${key} is scored in the catalog`);
     const row = await page.$eval(sel, (el) => ({ display: el.querySelector('.m-value').textContent.trim(), period: el.querySelector('.m-period').textContent.trim() }));
+    // Center the row first: after a tall detail closes the row can sit under the sticky tab bar
+    await page.$eval(sel, (el) => el.scrollIntoView({ block: 'center' }));
     await page.click(sel);
     const detail = await page.$eval(`${sel} + tr.m-detail`, (el) => el.textContent.replace(/\s+/g, ' ').trim()).catch(() => '');
     const hasValue = row.display && !/^N\/A$/.test(row.display);
@@ -180,12 +272,48 @@ for (const sym of SYMBOLS) {
     await page.click(sel);
   }
   // collapse again
-  await page.click(`#all-metrics-content tr.metric-row[data-key="roicBasedPe"]`);
-  ok(!(await page.$('#all-metrics-content tr.metric-row[data-key="roicBasedPe"] + tr.m-detail')), `${sym}: detail collapses`);
+  await openTab(`cat-${catIdOf('roicBasedPe')}`);
+  await page.click(rowSel('roicBasedPe'));
+  ok(!(await page.$(`${rowSel('roicBasedPe')} + tr.m-detail`)), `${sym}: detail collapses`);
 
   // Category chart drew one bar per category
   const bars = await page.evaluate(() => window.dashboard?.chart?.data?.datasets?.[0]?.data?.length || 0);
   ok(bars === catalog.categories.length, `${sym}: chart has ${bars} category bars`);
+
+  // Event check panel (Requirement 11)
+  {
+    await openTab('overview');
+    ok(await visible('#event-check'), `${sym}: #event-check visible`);
+    const lines = await page.$eval('#event-check-body', (el) => el.textContent);
+    ok(/1 day: [+−]\d/.test(lines) && /5 days: [+−]\d/.test(lines), `${sym}: event check 1-day and 5-day lines (${lines.slice(0, 120)})`);
+    ok((await text('#event-check-verdict')).length > 5, `${sym}: event verdict "${await text('#event-check-verdict')}"`);
+    ok(/Not investment advice/.test(await text('#event-check')), `${sym}: event check disclaimer`);
+    const setThr = async (v) => {
+      await page.$eval('#event-threshold', (el, val) => { el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); }, String(v));
+      return page.evaluate(() => ({
+        text: document.querySelector('#event-check-verdict .event-verdict-text')?.textContent || '',
+        cls: document.getElementById('event-check-verdict').className,
+        c: window.dashboard.eventCheckResult.check
+      }));
+    };
+    const low = await setThr(1);
+    const high = await setThr(6);
+    const maxMove = Math.max(Math.abs(low.c.move1d ?? 0), Math.abs(low.c.move5d ?? 0));
+    const expectNone = (t) => maxMove < t;
+    ok((low.text === 'No unusual move') === expectNone(1), `${sym}: threshold 1 verdict matches multiples (max ${maxMove.toFixed(2)}×): ${low.text}`);
+    ok((high.text === 'No unusual move') === expectNone(6), `${sym}: threshold 6 verdict matches multiples: ${high.text}`);
+    if (maxMove >= 1 && maxMove < 6) ok(low.text !== high.text, `${sym}: verdict differs between threshold 1 and 6 without reload`);
+    ok(await page.evaluate(() => localStorage.getItem('eventThreshold')) === '6', `${sym}: threshold saved in localStorage`);
+    await setThr(2.5);
+    ok(await page.evaluate(() => localStorage.getItem('eventThreshold')) === '2.5', `${sym}: threshold reset to 2.5`);
+    // News/events block: either linked items (new tab, noopener) or the empty message
+    await page.waitForFunction(() => !/Loading/.test(document.getElementById('event-check-news')?.textContent || ''), { timeout: 30000 }).catch(() => {});
+    const news = await page.evaluate(() => ({
+      empty: /No news or events in the last 5 trading days/.test(document.getElementById('event-check-news').textContent),
+      links: [...document.querySelectorAll('#event-check-news a')].map((a) => ({ t: a.target, r: a.rel }))
+    }));
+    ok(news.empty || (news.links.length > 0 && news.links.every((l) => l.t === '_blank' && /noopener/.test(l.r))), `${sym}: event news (${news.links.length} links, empty=${news.empty})`);
+  }
 
   // Health tab: history chart + sector rank (wait for peers)
   await page.click('.tab-btn[data-tab="health"]');
@@ -207,13 +335,7 @@ for (const sym of SYMBOLS) {
   ok(peerRows >= 5, `${sym}: ${peerRows} sector peers listed`);
   await (await page.$('#tab-health')).screenshot({ path: `test/screenshot-health-${sym.replace(/\W/g, '_')}.png` });
 
-  // Tabs show their categories
-  for (const [tab, n] of [['financials', 2], ['valuation', 1], ['growth', 2]]) {
-    await page.click(`.tab-btn[data-tab="${tab}"]`);
-    const shown = await page.$$eval(`#tab-${tab} .metric-category`, (els) => els.filter((e) => e.offsetParent !== null).length);
-    ok(shown === n, `${sym}: ${tab} tab shows ${shown} categories`);
-  }
-  await page.click('.tab-btn[data-tab="overview"]');
+  await openTab('overview');
 
   ok(errors.length === 0, `${sym}: no JS errors ${errors.length ? JSON.stringify(errors) : ''}`);
   await page.screenshot({ path: `test/screenshot-${sym.replace(/\W/g, '_')}.png`, fullPage: true });
@@ -295,7 +417,7 @@ for (const sym of SYMBOLS) {
   ok(!(await visible('#history-tab-error')), `${HS} history: Retry loads the history and clears the error`);
 
   // 4. Default table, gap, category lines
-  const defaultIds = ['health', 'raw:TotalRevenue', 'raw:NetIncome', 'raw:EPS', 'm:netProfitMargin', 'm:returnOnEquity', 'm:freeCashFlowMargin', 'm:debtToEquity', 'm:peRatioTTM', 'm:dividendYield'];
+  const defaultIds = ['health', 'raw:TotalRevenue', 'raw:NetIncome', 'raw:EPS', 'm:netProfitMargin', 'm:returnOnEquity', 'm:fcfMargin', 'm:debtToEquity', 'm:peRatioTTM', 'm:dividendYield'];
   const rowIds = await page.$$eval('#history-table tr[data-row]', (trs) => trs.map((t) => t.dataset.row));
   ok(defaultIds.every((id) => rowIds.includes(id)) && rowIds.length === defaultIds.length, `${HS} history: default table rows ${rowIds.join(',')}`);
   const cells = await page.$$eval('#history-table tr[data-row="raw:TotalRevenue"] td', (tds) => tds.slice(1).map((t) => ({ gap: t.classList.contains('gap'), t: t.textContent.trim() })));

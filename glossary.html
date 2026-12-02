@@ -46,17 +46,34 @@
       <h2>How scores work</h2>
       <ol>
         <li><b>Peer group.</b> The largest companies (up to 12, by market cap) in the same <b>industry</b> and region (SET or US). If the industry has fewer than 5 other companies, the <b>sector</b> is used instead. Stocks outside SET and the US have no peer group.</li>
-        <li><b>Peer score</b> <span class="m-method peer">peer</span>. For each metric, count how many peers the company beats (a tie counts as half). Better than 0–20% of peers = <b>1 Poor</b>, 20–40% = <b>2 Weak</b>, 40–60% = <b>3 Fair</b>, 60–80% = <b>4 Good</b>, 80–100% = <b>5 Great</b>. Whether higher or lower is better comes from the direction of the metric's fixed thresholds. Used when at least 5 peers have a value for that metric.</li>
-        <li><b>Fixed rule</b> <span class="m-method fixed">fixed rule</span>. When fewer than 5 peers have a value, or the stock has no peer group, the value is compared with the five thresholds listed below: the Poor threshold scores 1, Weak 2, Fair 3, Good 4, Great 5, straight-line in between; past Great stays 5, past Poor fades to 0. The dashboard shows fixed-rule scores first and switches to peer scores when the peers have loaded (about 1–2 seconds).</li>
-        <li><b>Score modes.</b> Each metric has one of four modes, shown as a label in the "How it is scored" column of each metric below. <b>peer</b>: scored against peers, falling back to the fixed rule when fewer than 5 peers have a value. <b>fixed</b>: always the fixed rule, never compared with peers. <b>hybrid</b> <span class="m-method hybrid">hybrid</span>: when at least 5 peers have a value, the score is the <b>worse (lower) of the peer-band score and the fixed-rule score</b>, so a metric cannot score well just because its peers are weak; with fewer than 5 peers the fixed rule is used. <b>info</b>: not scored.</li>
-        <li><b>Info</b> <span class="m-method info">info</span>. Shown but not scored: short-term trading signals and dollar amounts that grow with company size (each one's reason is in the table).</li>
-        <li><b>Category score</b> = average of the category's scored metrics. Metrics without data are skipped, not counted as 0.</li>
-        <li><b>Health score</b> = average of the 5 category scores. Grade: A ≥ 4.5 · A- ≥ 4.0 · B+ ≥ 3.5 · B ≥ 3.0 · C+ ≥ 2.5 · C ≥ 2.0 · D ≥ 1.5 · F. These grade steps are dashboard choices.</li>
-        <li><b>History chart</b> (Health tab) always uses the fixed rules: it re-scores the stock at each month end from its own past data, and past values of the peers are not available.</li>
+        <li><b>Fixed rule</b> <span class="m-method fixed">fixed rule</span>. The value is compared with the metric's five thresholds (listed in the tables below): the Poor threshold scores 1, Weak 2, Fair 3, Good 4, Great 5, with a straight line between them. Past Great the score stays 5. Below Poor it fades down to 0.</li>
+        <li><b>RSI band shape.</b> RSI (14 day) is best in the middle, so it uses bands instead of a line: 50–60 = 5, 45–70 = 4, 40–75 = 3, 30–80 = 2, anything else = 1. It is always scored this way and never against peers.</li>
+        <li><b>Peer bands</b> <span class="m-method peer">peer</span>. Count how many peers the company beats; a tie counts as half. Better than 0–20% of peers = <b>1 Poor</b>, 20–40% = <b>2 Weak</b>, 40–60% = <b>3 Fair</b>, 60–80% = <b>4 Good</b>, 80–100% = <b>5 Great</b>. Whether higher or lower is better comes from the metric's direction. Needs at least 5 peers with a value for that metric.</li>
+        <li><b>Score modes.</b> Shown as a label in the "How it is scored" column of each metric below. <b>peer</b>: peer bands, falling back to the fixed rule when fewer than 5 peers have a value. <b>fixed</b>: always the fixed rule, never compared with peers. <b>hybrid</b> <span class="m-method hybrid">hybrid</span>: the <b>lower of the peer-band score and the fixed-rule score</b>, so a metric cannot score well just because its peers are weak; with fewer than 5 peers the fixed rule is used. <b>info</b> <span class="m-method info">info</span>: shown but not scored.</li>
+        <li><b>Peer-only metrics.</b> 8 metrics (volume change, EPS basic and diluted, operating, investing, financing and free cash flow, capex) are scored <b>only against peers</b>. They have no fixed rule: with fewer than 5 peers that have a value, the metric is left unscored (shown as "Not scored") and does not count.</li>
+        <li><b>Event check.</b> The 1-day and 5-day price moves are not scored. They feed the Event check on the Overview, which flags unusual recent moves.</li>
+        <li><b>Category score</b> = average of the category's scored metrics. A metric without a score is skipped, not counted as 0.</li>
+        <li><b>Health score</b> = equal-weight average of the 5 category scores.</li>
+        <li><b>Scales</b> (dashboard choices, with no external source).
+          <ul>
+            <li><b>Rating</b>: Great ≥ 4.5 · Good ≥ 3.5 · Fair ≥ 2.5 · Weak ≥ 1.5 · Poor below 1.5.</li>
+            <li><b>Grade</b>: A ≥ 4.5 · A- ≥ 4.0 · B+ ≥ 3.5 · B ≥ 3.0 · C+ ≥ 2.5 · C ≥ 2.0 · D ≥ 1.5 · F.</li>
+            <li><b>Recommendation</b>: Strong Buy ≥ 4.0 · Buy ≥ 3.5 · Hold ≥ 2.5 · Sell ≥ 1.5 · Strong Sell below 1.5.</li>
+          </ul></li>
+        <li><b>History rules.</b> The Health tab chart re-scores the stock at each month end from its own past data using the fixed rules only, because past values of the peers are not available. It skips peer-only metrics, and a category is drawn only when at least a quarter of its metrics have a score. Saved periods (History tab) use peer bands when at least 5 peers have a value in the same period, otherwise the fixed rule.</li>
+        <li><b>Backtest groupings.</b> <b>Value</b> = the Relative Value category. <b>Quality</b> = the mean of Profitability &amp; Balance Sheet and Cash Flow. <b>Momentum</b> = Price Momentum. <b>Growth</b> is in none of them. A score is usable only when at least 60% of the metrics have a value (default; a run can set another minimum).</li>
         <li><b>Saved daily snapshots</b> made before peer scoring started are marked <code>"method": "old"</code>; new ones are marked <code>"peer"</code>. The two are not directly comparable.</li>
       </ol>
+      <h3>Worked example</h3>
+      <ol>
+        <li><b>Value.</b> Return on equity (ROE) is 18%. Thresholds Poor to Great: 5 / 10 / 15 / 20 / 25.</li>
+        <li><b>Fixed rule.</b> 18% lies between Fair 15 (score 3) and Good 20 (score 4), three fifths of the way: <b>3.6</b>.</li>
+        <li><b>Peer band.</b> The company beats 7 of 10 peers = 70%, which is in the 60–80% band: <b>4</b>.</li>
+        <li><b>Hybrid.</b> The lower of 4 and 3.6 = <b>3.6</b>.</li>
+        <li><b>Category.</b> Metric scores 3.6, 4, 2.5 and one without data (skipped, not 0): (3.6 + 4 + 2.5) ÷ 3 = <b>3.4</b>.</li>
+        <li><b>Result.</b> A category score of 3.4 is grade <b>B</b> (≥ 3.0) and recommendation <b>Hold</b> (≥ 2.5). The health score repeats the average over all 5 categories.</li>
+      </ol>
     </section>
-
     <section id="thresholds" class="glossary-section">
       <h2>About the thresholds</h2>
       <p>There is no published standard that defines Poor-to-Great steps for these metrics. Where a step follows a well-known rule (for example Benjamin Graham's P/E of 15, or Peter Lynch's PEG of 1), the source is named in the table. Every other number is a <b>dashboard choice with no external source</b>. Peer scoring uses only the direction of these thresholds, not the numbers, so for most stocks the numbers matter only as a fallback.</p>
@@ -93,7 +110,7 @@
         <li><b>Period keys.</b> A fiscal year is keyed <code>FY2025</code>. A quarter is keyed by the <b>calendar quarter that contains the quarter end</b>, for example <code>2026-Q3</code>; a September 2025 quarter end is <code>2025-Q3</code> even if the company calls it fiscal Q1. The company's own fiscal label is kept alongside.</li>
         <li><b>What is saved.</b> For each symbol and period: the raw statement values, the price at period end, the metric values, the scores, the method of each score (<code>peer</code>, <code>fixed</code>, <code>hybrid</code> or <code>info</code>), the value source, when it was captured and when it was last revised.</li>
         <li><b>Missing is not zero.</b> A field Yahoo does not report is saved as missing, and the History tab shows a gap.</li>
-        <li><b>Revisions.</b> If Yahoo later reports a different value for a saved period, the saved value is replaced and the revised time is set. Unchanged values are left alone.</li>
+        <li><b>Revisions.</b> If Yahoo later reports a different value for a saved period, the saved value is replaced and the revised time (<code>revisedAt</code>) is set. Re-scoring is not a revision: when metric values or scores are recomputed (for example after a catalog change), the scored time (<code>scoredAt</code>) is set and <code>revisedAt</code> is left as it was. Unchanged values are left alone.</li>
         <li><b>Nothing is dropped.</b> A saved period that Yahoo no longer returns is kept, and still feeds TTM and span calculations. Each period expires 10 years after its period end.</li>
         <li><b>Past scores.</b> A period is scored from data dated at its period end. Peer bands are used when at least 5 peers have a value in the same calendar period, otherwise the fixed rule. The newest period matches the live dashboard, except for Yahoo analyst estimates.</li>
         <li><b>How long history is.</b> Yahoo returns only <b>4 fiscal years and 5 quarters</b> of statements, so history starts at that length at the first capture and grows as periods are captured and kept. It reaches <b>10 years of annual history about 2032</b> and <b>40 quarters about 2035</b>. Price history is separate and always covers 10 years.</li>

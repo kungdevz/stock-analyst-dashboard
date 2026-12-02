@@ -426,7 +426,8 @@ Default strategy rules (the owner can change any of them):
 #### Acceptance Criteria
 
 1. THE Signal_Diagnostics SHALL build the Value_Sleeve, the Quality_Sleeve and the Momentum_Sleeve from the catalog category scores produced by `buildStockData`.
-2. THE Signal_Diagnostics SHALL set the Value_Sleeve equal to the Relative Value category score, the Quality_Sleeve equal to the Profitability and Cash Flow category scores combined, and the Momentum_Sleeve equal to the Price Momentum category score.
+2. THE Signal_Diagnostics SHALL set the Value_Sleeve equal to the Relative Value category score, the Quality_Sleeve equal to the mean of the Profitability & Balance Sheet and Cash Flow category scores, and the Momentum_Sleeve equal to the Price Momentum category score. Because the category-tabs feature moved metrics between categories, a metric move changes the Quality_Sleeve.
+2a. THE Backtest_Engine SHALL record the Catalog_Version (a 12-character hash of the metric catalog) in every result, so that results scored with different catalogs can be told apart.
 3. THE Signal_Diagnostics SHALL run the Quantile_Group forward returns, the Top_Minus_Bottom_Spread, the Average_IC, the Signal_Hit_Rate and the Benchmark comparison for each Factor_Family, by the same method as for the overall health score.
 4. THE result SHALL show the three Factor_Families side by side with their Average_IC, Signal_Hit_Rate and Top_Minus_Bottom_Spread.
 
@@ -559,7 +560,7 @@ Default strategy rules (the owner can change any of them):
 8. THE Backtest_API SHALL offer the Readiness_Check as `POST /api/backtest/check`: 200 with the readiness level, the reasons in plain words, a hint and the per-symbol Coverage_Report; 400 on an invalid Run_Config; 409 while a Run is in progress; 502 when the data cannot be loaded; 403 on a non-local endpoint; 401 without a session. It SHALL NOT save anything.
 9. THE Readiness_Check SHALL be `blocked` exactly when a Run on the same Run_Config and data would be `refused`, SHALL be `thin` when the Run would be `low-confidence` for a reason other than the completed-Trade count, and SHALL never name the Trade count, which is only known after a Run.
 10. WHEN the user presses Run and the form is valid, THE Backtest_Page SHALL first run the Readiness_Check: `ready` starts the Run; `thin` lists the warnings and offers "Run anyway"; `blocked` shows the reasons, the hint and the per-symbol data and does not start the Run. A "Check data" button SHALL run the Readiness_Check without starting a Run.
-11. THE Backtest_Page SHALL offer Strategy_Templates "Custom (start from the defaults)", "Buy quality, hold", "Momentum rotation" and "Monthly DCA into my watchlist", each with a description. Applying one SHALL reset every setting to its default first. After the user edits a setting, the picker SHALL show "Custom (edited)". Every Strategy_Template SHALL be a valid Run_Config.
+11. THE Backtest_Page SHALL offer Strategy_Templates "Custom (start from the defaults)", "Buy quality, hold", "Momentum rotation", "Monthly DCA into my watchlist" and "Buy unusual drops of healthy companies" (id `event-dip`: entry all of [`event:move5d` <= -2.5, health >= 3.5], exit health < 3.0, signal-driven trigger), five in all, each with a description. Applying one SHALL reset every setting to its default first. After the user edits a setting, the picker SHALL show "Custom (edited)". Every Strategy_Template SHALL be a valid Run_Config.
 12. THE Backtest_Page SHALL offer "Use my watchlist", which fills the stocks from the signed-in user's watchlist for the chosen market and says when the watchlist has no stock of that market.
 13. THE Advanced section SHALL show a "changed from default" badge while any of its settings differs from the default.
 14. THE Backtest_Page SHALL keep every element id of Requirement 16, and the untouched form SHALL still send exactly the default Run_Config.
@@ -573,4 +574,4 @@ Default strategy rules (the owner can change any of them):
 - Runs that mix Thai and United States stocks, and currency conversion.
 - Tax, dividend withholding, liquidity limits and market impact.
 - Data sources other than Yahoo.
-- Changes to the dashboard's score formulas or catalog thresholds.
+- Changes to the dashboard's score formulas or catalog thresholds. Exception: the category-tabs feature (`.kiro/specs/category-tabs`) changed the catalog: category membership moved, the four YoY growth metrics now use Growth thresholds, nine former info-only metrics are now scored, and event fields were added as Rule_Fields. Backtest results record the Catalog_Version, so results scored with a different catalog are flagged as not comparable.

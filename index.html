@@ -129,9 +129,6 @@
     <div class="dashboard-tabs hidden" id="dashboard-tabs">
       <button class="tab-btn active" data-tab="overview">Overview</button>
       <button class="tab-btn" data-tab="health">Health</button>
-      <button class="tab-btn" data-tab="financials">Financials</button>
-      <button class="tab-btn" data-tab="valuation">Valuation</button>
-      <button class="tab-btn" data-tab="growth">Growth</button>
       <button class="tab-btn" data-tab="history">History</button>
     </div>
 
@@ -207,6 +204,19 @@
           </div>
         </section>
 
+        <!-- Event check: is the latest move unusual for this stock? -->
+        <section class="event-check" id="event-check">
+          <div class="event-check-head">
+            <h2 class="section-title">Event check</h2>
+            <label class="event-threshold-label" for="event-threshold">Unusual when a move is at least
+              <input type="number" id="event-threshold" min="1" max="6" step="0.5" value="2.5"> × its normal move</label>
+          </div>
+          <div id="event-check-body" class="event-check-body"></div>
+          <div id="event-check-verdict" class="event-verdict none"></div>
+          <div id="event-check-news" class="event-check-news"></div>
+          <p class="event-disclaimer">Not investment advice. A sharp drop after a scandal can keep falling; check the news before acting.</p>
+        </section>
+
         <!-- Radar Chart Section -->
         <section class="chart-section">
           <h2 class="section-title">Category Performance</h2>
@@ -232,10 +242,12 @@
           </div>
         </div>
 
-        <!-- Every metric from data/metrics-catalog.json -->
+        <!-- Metrics by category: summary and links to the category tabs -->
         <section class="all-metrics-section">
-          <h2 class="section-title">All Metrics <span id="metrics-coverage" class="metrics-coverage"></span></h2>
-          <div id="all-metrics-content"></div>
+          <h2 class="section-title">Metrics by category</h2>
+          <p id="metrics-coverage" class="metrics-coverage"></p>
+          <div id="category-links" class="category-links"></div>
+          <div id="overview-legend"></div>
         </section>
       </div>
 
@@ -255,22 +267,6 @@
           <div id="sector-peers-content"></div>
         </section>
       </div>
-
-      <!-- Financials Tab Content -->
-      <div class="tab-content" id="tab-financials">
-        <div id="financials-content"></div>
-      </div>
-
-      <!-- Valuation Tab Content -->
-      <div class="tab-content" id="tab-valuation">
-        <div id="valuation-content"></div>
-      </div>
-
-      <!-- Growth Tab Content -->
-      <div class="tab-content" id="tab-growth">
-        <div id="growth-content"></div>
-      </div>
-
       <!-- History Tab Content: saved statement periods (GET /api/stock/:symbol/history) + 10 years of prices -->
       <div class="tab-content" id="tab-history">
         <div id="history-tab-error" class="history-tab-error hidden">

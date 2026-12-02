@@ -1,5 +1,6 @@
 // Backtest store checks against DynamoDB Local (start it with compose first).
 // Uses throwaway tables, so it never touches the dashboard's data.
+import fs from 'node:fs';
 import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -13,8 +14,9 @@ const tables = {
 };
 let fail = 0;
 const ok = (c, m) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fail++; };
+const CATALOG_VERSION = crypto.createHash('sha256').update(JSON.stringify(JSON.parse(fs.readFileSync(new URL('../data/metrics-catalog.json', import.meta.url), 'utf8')))).digest('hex').slice(0, 12);
 const result = (market, from, to, extra = {}) => ({
-  schema: 1, config: { market, universe: ['A', 'B', 'C'], from, to }, verdict: { level: 'ok', reasons: [] },
+  schema: 1, catalogVersion: CATALOG_VERSION, config: { market, universe: ['A', 'B', 'C'], from, to }, verdict: { level: 'ok', reasons: [] },
   disclaimer: 'Past results do not predict future results.', nonPointInTime: ['x'], notes: ['survivors'],
   coverage: { perSymbol: [], window: { firstDate: from, lastDate: to } }, seed: 1, fingerprint: 'f', trialCount: 1,
   sample: { decisionDates: 20, symbols: 3, trades: 12 },
@@ -62,6 +64,7 @@ try {
   ok(s && s.market === 'US' && s.universeSize === 3 && s.dateRange.from === '2020-01-01' && s.dateRange.to === '2022-12-31' && s.verdict.level === 'ok' && s.trialCount === 1, 'the summary item holds runId, createdAt, market, Universe size, date range, Verdict and Trial_Count');
   ok(s.headline && s.headline.totalReturn === 0.12 && s.headline.maxDrawdown === -0.2 && s.headline.averageIC === 0.05, 'the summary holds the headline figures');
   ok(!('strategy' in s) && !('coverage' in s), 'the summary does not carry the full result');
+  ok(s.catalogVersion === CATALOG_VERSION && /^[0-9a-f]{12}$/.test(s.catalogVersion || ''), `the saved summary has catalogVersion ${CATALOG_VERSION} (got ${s.catalogVersion})`);
   // ---- a big result is chunked and still round-trips
   const bigRun = await store.backtests.put(result('TH', '2019-01-01', '2019-06-30', { blob: crypto.randomBytes(750_000).toString('base64') }));
   const bigBack = await store.backtests.get(bigRun.runId);

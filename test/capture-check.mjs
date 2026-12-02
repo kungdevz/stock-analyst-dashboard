@@ -157,5 +157,48 @@ const clockedRun = async (store, symbols, timeBudgetMs) => {
   ok(logs.every((l) => !/@|cookie|crumb/i.test(l)), 'log output has no email, cookie or crumb text');
 }
 
+// Re-scoring is not a revision (category-tabs task 3.1)
+// **Validates: Requirements 3.1, 3.2, 3.3**
+{
+  const tsWith = (rev) => ({ TotalRevenue: { annual: [{ date: '2025-09-30', value: rev }], quarterly: [{ date: '2025-09-30', value: 32 }] } });
+  const buildWith = (rev) => async () => ({ timeseries: tsWith(rev) });
+  let t = Date.UTC(2026, 0, 1);
+  const now = () => (t += 1000);
+  const store = fakeStore();
+  const run = () => runCapture({ store, buildFull: buildWith(120), symbols: ['AAA'], timeBudgetMs: Number.MAX_SAFE_INTEGER, now, logger: quiet });
+  await run();
+  const fy = () => store.periods.get('AAA', 'FY2025');
+
+  // Derived-only change: tamper with the saved metrics/methods/valueSource, then capture the same raw data.
+  const saved = await fy();
+  ok(saved && Object.keys(saved.metrics).length > 0, 'fixture produces derived metrics to tamper with');
+  const mKey = Object.keys(saved.metrics)[0];
+  store.periods.put('AAA', 'FY2025', { ...saved, metrics: { ...saved.metrics, [mKey]: { ...saved.metrics[mKey], value: 999 } },
+    methods: { ...saved.methods, priceChange1Day: 'stale' }, valueSource: { ...saved.valueSource, [mKey]: 'stale' } });
+  const tampered = await fy();
+  const r1 = await run();
+  const afterScore = await fy();
+  ok(r1.written === 1, 'a derived-only change writes the record');
+  ok(JSON.stringify(afterScore.metrics) === JSON.stringify(saved.metrics), 'derived-only change: metrics restored');
+  ok(typeof afterScore.scoredAt === 'string' && afterScore.scoredAt !== tampered.scoredAt, 'derived-only change sets scoredAt');
+  ok(afterScore.revisedAt === saved.revisedAt && afterScore.revisedAt === null, 'derived-only change keeps revisedAt');
+  ok(JSON.stringify(afterScore.raw) === JSON.stringify(saved.raw), 'derived-only change keeps raw');
+
+  // A second unchanged capture writes nothing.
+  const tableBefore = JSON.stringify(await store.periods.list('AAA'));
+  let puts = 0;
+  const origPut = store.periods.put;
+  store.periods.put = async (...a) => { puts++; return origPut(...a); };
+  const r2 = await run();
+  ok(puts === 0 && r2.written === 0 && JSON.stringify(await store.periods.list('AAA')) === tableBefore, 'second unchanged capture writes nothing and leaves the table identical');
+  store.periods.put = origPut;
+
+  // A changed statement value sets revisedAt and leaves scoredAt untouched by the revision rule.
+  const r3 = await runCapture({ store, buildFull: buildWith(130), symbols: ['AAA'], timeBudgetMs: Number.MAX_SAFE_INTEGER, now, logger: quiet });
+  const afterRaw = await fy();
+  ok(r3.written >= 1 && afterRaw.raw.TotalRevenue === 130, 'a raw change is written');
+  ok(typeof afterRaw.revisedAt === 'string' && afterRaw.revisedAt !== null, 'a raw change sets revisedAt');
+}
+
 if (fail) { console.log(`${fail} failure(s)`); process.exit(1); }
 console.log('capture-check OK');

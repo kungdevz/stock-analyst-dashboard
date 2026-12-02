@@ -87,6 +87,8 @@ export function marketOf(symbol) {
 }
 const fmt = (n) => (isNum(n) ? String(Math.round(n * 1000) / 1000) : String(n));
 
+const EVENT_FIELDS = ['move1d', 'move5d', 'excess5d', 'volumeSpike'];
+
 // known: optional { categoryIds: Set, metricKeys: Set }; without it any category/score/value key is accepted.
 function fieldKnown(field, known) {
   if (typeof field !== 'string' || !field) return false;
@@ -96,6 +98,7 @@ function fieldKnown(field, known) {
   if (kind === 'sleeve') return SLEEVES.includes(key);
   if (kind === 'category') return known ? known.categoryIds.has(key) : !!key;
   if (kind === 'score' || kind === 'value') return known ? known.metricKeys.has(key) : !!key;
+  if (kind === 'event') return EVENT_FIELDS.includes(key);
   return false;
 }
 const isScoreField = (f) => f === 'health' || /^(category|sleeve|score):/.test(f);

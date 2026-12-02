@@ -231,6 +231,6 @@ flowchart TD
 
 ## What this design does not do
 
-- No change to score formulas or catalog thresholds.
+- No change to score formulas or catalog thresholds, with one exception: the category-tabs feature (`.kiro/specs/category-tabs`) changed the catalog (category membership moved; the four YoY growth metrics now use Growth thresholds; nine former info-only metrics are now scored; event fields were added). The Quality_Sleeve is the mean of the Profitability & Balance Sheet and Cash Flow category scores, so those moves change it. Each result records a Catalog_Version, and the page notes runs scored with another catalog as not comparable.
 - No new metrics from the research PDF (turnover ratios, debt-to-asset) — out of scope.
 - No AWS resource, no `template.yaml`/`lambda/` change, no deploy. Real AWS deployment is tracked separately in `aws-deployment` and comes after this.

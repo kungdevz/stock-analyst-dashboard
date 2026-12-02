@@ -74,17 +74,17 @@ const recordArb = fc.record({
   ...s, capturedAt: '2025-12-01T00:00:00.000Z', revisedAt: null, ttl: ttlForPeriodEnd('2025-09-28')
 }));
 
-// Feature: quarterly-history, Property 6: Merge updates changed fields and sets revisedAt if and only if something changed
+// Feature: quarterly-history, Property 6: Merge updates changed fields and sets revisedAt if and only if a reported value changed (derived-only changes set scoredAt)
 // **Validates: Requirements 7.4, 7.11, 7.12**
 fc.assert(fc.property(recordArb, recordArb, (existing, incoming) => {
   const before = JSON.stringify(existing);
   const { record, changed } = mergePeriod(existing, incoming, NOW);
   if (JSON.stringify(existing) !== before) return false; // inputs not mutated
 
-  let expectChanged = false;
+  let expectChanged = false, expectReported = false;
   for (const s of SECTION_NAMES) {
     for (const [k, v] of Object.entries(incoming[s])) {
-      if (!(k in existing[s]) || existing[s][k] !== v) expectChanged = true;
+      if (!(k in existing[s]) || existing[s][k] !== v) { expectChanged = true; if (s === 'raw') expectReported = true; }
       if (record[s][k] !== v) return false; // incoming value wins
     }
     for (const [k, v] of Object.entries(existing[s])) {
@@ -92,12 +92,13 @@ fc.assert(fc.property(recordArb, recordArb, (existing, incoming) => {
     }
   }
   if (incoming.price !== null) {
-    if (incoming.price !== existing.price) expectChanged = true;
+    if (incoming.price !== existing.price) { expectChanged = true; expectReported = true; }
     if (record.price !== incoming.price) return false;
   } else if (record.price !== existing.price) return false;
 
   if (changed !== expectChanged) return false;
-  if (expectChanged) return record.revisedAt === STAMP;
+  if (expectReported) return record.revisedAt === STAMP;
+  if (expectChanged) return record.revisedAt === null && record.scoredAt === STAMP;
   return record.revisedAt === null && JSON.stringify(record) === JSON.stringify(existing);
 }), { numRuns: 200 });
 
@@ -110,6 +111,42 @@ fc.assert(fc.property(recordArb, recordArb, (existing, incoming) => {
   ok(!same.changed && same.record.revisedAt === null, 'equal incoming leaves record and revisedAt untouched');
   const diff = mergePeriod(base, { ...base, raw: { TotalRevenue: 11 } }, NOW);
   ok(diff.changed && diff.record.raw.TotalRevenue === 11 && diff.record.revisedAt === STAMP, 'changed value is replaced and revisedAt set');
+}
+
+// Re-scoring is not a revision (category-tabs task 3.1)
+// **Validates: Requirements 3.1, 3.2, 3.3**
+{
+  const base = { period: '2025-Q3', kind: 'quarterly', periodEnd: '2025-09-28', fiscalLabel: 'FY2025 Q4',
+    raw: { TotalRevenue: 10 }, price: 5, metrics: { m: { value: 1 } }, scores: { s: 3 }, methods: { s: 'peer' }, valueSource: { m: 'self' },
+    capturedAt: 'x', revisedAt: null, ttl: ttlForPeriodEnd('2025-09-28') };
+  for (const [name, patch] of [
+    ['scores', { scores: { s: 4 } }], ['metrics', { metrics: { m: { value: 2 } } }],
+    ['methods', { methods: { s: 'fixed' } }], ['valueSource', { valueSource: { m: 'yahoo' } }]
+  ]) {
+    const r = mergePeriod(base, { ...base, ...patch }, NOW);
+    ok(r.changed && r.record.scoredAt === STAMP && r.record.revisedAt === null, `${name}-only change: changed, scoredAt set, revisedAt kept`);
+  }
+  const keep = mergePeriod({ ...base, revisedAt: 'R' }, { ...base, scores: { s: 9 } }, NOW);
+  ok(keep.record.revisedAt === 'R' && keep.record.scoredAt === STAMP, 'derived-only change keeps an existing revisedAt');
+  for (const [name, patch] of [
+    ['raw', { raw: { TotalRevenue: 11 } }], ['price', { price: 6 }], ['periodEnd', { periodEnd: '2025-09-29' }],
+    ['kind', { kind: 'annual' }], ['fiscalLabel', { fiscalLabel: 'FY2025 Q5' }]
+  ]) {
+    const r = mergePeriod(base, { ...base, ...patch }, NOW);
+    ok(r.changed && r.record.revisedAt === STAMP, `${name} change sets revisedAt`);
+  }
+  const none = mergePeriod(base, { ...base }, NOW);
+  ok(!none.changed && none.record.scoredAt === undefined && none.record.revisedAt === null, 'unchanged incoming sets neither stamp');
+
+  // Feature: category-tabs, Property 2: Re-scoring keeps revisedAt
+  // **Validates: Requirements 3.1, 3.2**
+  fc.assert(fc.property(recordArb, recordArb, fc.option(fc.constant('2025-12-02T00:00:00.000Z'), { nil: null }), (existing, other, rev) => {
+    const ex = { ...existing, revisedAt: rev };
+    const inc = { ...ex, metrics: other.metrics, scores: other.scores, methods: other.methods, valueSource: other.valueSource };
+    const { record, changed } = mergePeriod(ex, inc, NOW);
+    if (record.revisedAt !== rev) return false;
+    return changed ? record.scoredAt === STAMP : record.scoredAt === ex.scoredAt;
+  }), { numRuns: 200 });
 }
 
 // Property 7: kept periods

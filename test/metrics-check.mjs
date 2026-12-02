@@ -1,7 +1,8 @@
 // Fetch live /full data, run src/metrics.js, print every catalog metric and sanity-check it.
 import fs from 'node:fs';
 import fc from 'fast-check';
-import { buildStockData, computeMetrics, ttm, relativePeVsSector, scoreAgainst, peerBand } from '../src/metrics.js';
+import { buildStockData, computeMetrics, ttm, relativePeVsSector, scoreAgainst, pointsFor, gradeFromScore, peerBand, resolveScore, buildHistory } from '../src/metrics.js';
+import * as M from '../src/metrics.js'; // namespace import: a missing export (scoreBand) fails its checks instead of crashing the file
 let fail = 0;
 const ok = (c, m) => { if (!c) { console.log('FAIL', m); fail++; } };
 
@@ -218,8 +219,7 @@ const spanOk = (R, key, cap, n) => {
   const cat = JSON.parse(fs.readFileSync(new URL('../data/metrics-catalog.json', import.meta.url), 'utf8'));
   const rows = cat.categories.flatMap((c) => c.metrics);
   const RATIO_KEYS = ['stockIssuanceRepurchase', 'netChangeInCash', 'debtRepayment', 'dividendsPaid'];
-  const INFO_KEYS = ['priceChange1Day', 'priceChange5Day', 'rsi14Day', 'volumeChange', 'epsBasic', 'epsDiluted',
-    'operatingCashFlow', 'investingCashFlow', 'financingCashFlow', 'freeCashFlow', 'capex'];
+  const INFO_KEYS = ['priceChange1Day', 'priceChange5Day'];
   const LABELS = { stockIssuanceRepurchase: [5, 2, 0, -1, -3], netChangeInCash: [-10, -3, 0, 3, 10], debtRepayment: [0, 5, 10, 20, 30], dividendsPaid: [120, 100, 80, 60, 40] };
   for (const k of RATIO_KEYS) {
     const r = rows.filter((m) => m.key === k);
@@ -228,7 +228,7 @@ const spanOk = (R, key, cap, n) => {
   }
   const infoRows = rows.filter((m) => m.inHealthScore === false);
   const scoredRows = rows.filter((m) => m.inHealthScore !== false);
-  ok(infoRows.length === INFO_KEYS.length && INFO_KEYS.every((k) => infoRows.some((m) => m.key === k)), 'the other 11 rows stay info-only');
+  ok(infoRows.length === INFO_KEYS.length && INFO_KEYS.every((k) => infoRows.some((m) => m.key === k)), 'only the 2 price-change rows stay info-only');
   ok(infoRows.every((m) => !RATIO_KEYS.includes(m.key)), 'no ratio row is info-only');
   ok(scoredRows.length + infoRows.length === rows.length && scoredRows.length > 0, `catalog totals: ${scoredRows.length} scored, ${infoRows.length} info-only`);
 
@@ -347,27 +347,36 @@ const spanOk = (R, key, cap, n) => {
   const cat16 = JSON.parse(fs.readFileSync(new URL('../data/metrics-catalog.json', import.meta.url), 'utf8'));
   const rows = cat16.categories.flatMap((c) => c.metrics);
   const MODES = ['peer', 'fixed', 'hybrid', 'info'];
-  const FIXED = ['movingAverage50Day', 'movingAverage200Day', 'macdLine', 'profitMarginTrend', 'roeTrend', 'qualityOfEarnings', 'grahamNumber'];
+  const FIXED = ['movingAverage50Day', 'movingAverage200Day', 'macdLine', 'profitMarginTrend', 'roeTrend', 'qualityOfEarnings', 'grahamNumber', 'rsi14Day'];
   const HYBRID = ['returnOnEquity', 'returnOnInvestedCapital', 'operatingROIC', 'debtToEquity', 'currentRatio', 'quickRatio', 'interestCoverage',
-    'dividendPayoutRatio', 'revenueGrowthYoY', 'epsGrowthYoY', 'netIncomeGrowthYoY', 'ebitdaGrowthYoY', 'ocfGrowthYoY', 'fcfGrowthYoY', 'dividendsPaid',
+    'dividendPayoutRatio', 'revenueGrowthYoY', 'epsGrowthYoY', 'netIncomeGrowthYoY', 'ebitdaGrowthYoY', 'ocfGrowthYoY', 'dividendsPaid',
     'ocfCoverage', 'fcfCoverage', 'revenueGrowthQoQ', 'epsGrowthQoQ', 'netIncomeGrowthQoQ', 'ebitdaGrowthQoQ', 'operatingIncomeGrowthYoY',
     'grossProfitGrowthYoY', 'freeCashFlowGrowthYoY', 'freeCashFlowGrowthQoQ', 'bookValueGrowthYoY', 'dividendGrowthYoY', 'averageRevenueGrowth3Year',
     'averageEpsGrowth3Year', 'averageNetIncomeGrowth3Year', 'revenueCAGR5Year', 'epsCAGR5Year', 'operatingIncomeCAGR5Year', 'shareholderEquityGrowth', 'dividendYield'];
-  const INFO = ['priceChange1Day', 'priceChange5Day', 'rsi14Day', 'volumeChange', 'epsBasic', 'epsDiluted', 'operatingCashFlow', 'investingCashFlow',
-    'financingCashFlow', 'freeCashFlow', 'capex'];
-  const PEER = ['priceChange1Month', 'priceChange3Month', 'priceChangeYTD', 'priceChange1Year', 'relativeStrength1Year', 'grossMargin', 'operatingMargin',
-    'netProfitMargin', 'ebitdaMargin', 'returnOnAssets', 'freeCashFlowMargin', 'operatingCashFlowMargin', 'fcfMargin', 'capexRevenueRatio', 'capexOcfRatio',
+  const INFO = ['priceChange1Day', 'priceChange5Day'];
+  const PEER = ['volumeChange', 'epsBasic', 'epsDiluted', 'operatingCashFlow', 'investingCashFlow', 'financingCashFlow', 'freeCashFlow', 'capex', 'priceChange1Month', 'priceChange3Month', 'priceChangeYTD', 'priceChange1Year', 'relativeStrength1Year', 'grossMargin', 'operatingMargin',
+    'netProfitMargin', 'ebitdaMargin', 'returnOnAssets', 'operatingCashFlowMargin', 'fcfMargin', 'capexRevenueRatio', 'capexOcfRatio',
     'debtRepayment', 'stockIssuanceRepurchase', 'netChangeInCash', 'cashConversionCycle', 'daysSalesOutstanding', 'daysInventoryOutstanding',
     'daysPayableOutstanding', 'totalAssetsGrowthYoY', 'assetGrowthRate', 'workingCapitalGrowth', 'peRatioTTM', 'peRatioForward', 'peRatioNTM', 'psRatioTTM',
     'pbRatio', 'pcRatio', 'evToEbitda', 'evToRevenue', 'evToFcf', 'evToInvestedCapital', 'pegRatio', 'pegRatio5Year', 'priceToTangibleBook',
     'priceToOperatingCashFlow', 'priceToFreeCashFlow', 'evMultiple', 'fcfYield', 'fcfYieldEnterprise', 'roeBasedPe', 'roicBasedPe', 'relativePeVsSector'];
   // 16.1: every row has a valid mode
   ok(rows.every((m) => MODES.includes(m.scoreMode)), `16.1 every row has a scoreMode (${rows.filter((m) => !MODES.includes(m.scoreMode)).map((m) => m.key).join(',')})`);
-  // 16.7: duplicated keys share one mode
+  // 16.7 (category-tabs 1.1): every metric key appears once
   const byKey = {};
   for (const m of rows) (byKey[m.key] ||= new Set()).add(m.scoreMode);
-  const dup = Object.entries(byKey).filter(([k]) => rows.filter((m) => m.key === k).length > 1);
-  ok(dup.length > 0 && dup.every(([, s]) => s.size === 1), `16.7 duplicated keys share a mode (${dup.filter(([, s]) => s.size > 1).map(([k]) => k).join(',')})`);
+  const dup = Object.keys(byKey).filter((k) => rows.filter((m) => m.key === k).length > 1);
+  ok(dup.length === 0, `16.7 every metric key appears once (duplicated: ${dup.join(',')})`);
+  // category-tabs 1.1 to 1.8: category membership, names, colours
+  const catOf = (k) => cat16.categories.filter((c) => c.metrics.some((m) => m.key === k)).map((c) => c.id);
+  const only = (k, id) => { const g = catOf(k); ok(g.length === 1 && g[0] === id, `1.x ${k} is only in ${id} (found in: ${g.join(',') || 'none'})`); };
+  only('operatingCashFlowMargin', 'cash-flow');
+  only('qualityOfEarnings', 'cash-flow');
+  for (const k of ['epsGrowthYoY', 'netIncomeGrowthYoY', 'revenueGrowthYoY', 'ebitdaGrowthYoY']) only(k, 'growth');
+  only('dividendPayoutRatio', 'relative-value');
+  for (const k of ['freeCashFlowMargin', 'fcfGrowthYoY']) ok(catOf(k).length === 0, `1.x removed key ${k} is absent (found in: ${catOf(k).join(',')})`);
+  ok(cat16.categories.find((c) => c.id === 'profitability')?.name === 'Profitability & Balance Sheet', `1.x profitability name is "Profitability & Balance Sheet" (${cat16.categories.find((c) => c.id === 'profitability')?.name})`);
+  ok(cat16.categories.every((c) => typeof c.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(c.color)), `1.x every category has a color (missing: ${cat16.categories.filter((c) => !c.color).map((c) => c.id).join(',')})`);
   // 16.11 to 16.15: assignments match the lists
   for (const [mode, keys] of [['fixed', FIXED], ['hybrid', HYBRID], ['info', INFO], ['peer', PEER]]) {
     ok(keys.every((k) => rows.some((m) => m.key === k) && rows.filter((m) => m.key === k).every((m) => m.scoreMode === mode)), `16.11-15 ${mode} list matches (${keys.filter((k) => !rows.filter((m) => m.key === k).length || rows.filter((m) => m.key === k).some((m) => m.scoreMode !== mode)).join(',')})`);
@@ -375,7 +384,7 @@ const spanOk = (R, key, cap, n) => {
   }
   // 16.16: totals
   const nInfo = rows.filter((m) => m.inHealthScore === false).length;
-  ok(rows.length === 104 && rows.length - nInfo === 93 && nInfo === 11, `16.16 catalog has ${rows.length} rows, ${rows.length - nInfo} scored, ${nInfo} info-only`);
+  ok(rows.length === 97 && rows.length - nInfo === 95 && nInfo === 2, `16.16 catalog has ${rows.length} rows, ${rows.length - nInfo} scored, ${nInfo} info-only`);
 
   // 16.9: methods on synthetic data, with and without injected peers
   const d16 = synth();
@@ -446,6 +455,155 @@ const spanOk = (R, key, cap, n) => {
     });
     try { fc.assert(propMode, { numRuns: 200 }); } catch (e) { ok(false, `Property 16 failed: ${e.message}`); }
   }
+}
+// Feature: category-tabs, Requirement 10: nine former info-only metrics are scored
+// Validates: Requirements 10.1, 10.2, 10.3, 10.4, 10.5
+{
+  const cat10 = JSON.parse(fs.readFileSync(new URL('../data/metrics-catalog.json', import.meta.url), 'utf8'));
+  const rows = cat10.categories.flatMap((c) => c.metrics);
+  const def = (k) => rows.find((m) => m.key === k);
+  const NINE = ['rsi14Day', 'volumeChange', 'epsBasic', 'epsDiluted', 'operatingCashFlow', 'investingCashFlow', 'financingCashFlow', 'freeCashFlow', 'capex'];
+  const DIR = { volumeChange: 'higher', epsBasic: 'higher', epsDiluted: 'higher', operatingCashFlow: 'higher', freeCashFlow: 'higher', capex: 'higher', investingCashFlow: 'lower', financingCashFlow: 'lower' };
+  const PEER_ONLY = Object.keys(DIR);
+  // 10.1
+  ok(NINE.every((k) => def(k) && def(k).inHealthScore !== false && !('infoNote' in def(k))), `10.1 the nine metrics are scored, no infoNote (${NINE.filter((k) => !def(k) || def(k).inHealthScore === false || 'infoNote' in def(k)).join(',')})`);
+  ok(['priceChange1Day', 'priceChange5Day'].every((k) => def(k)?.inHealthScore === false), '10.1 priceChange1Day and priceChange5Day stay info-only');
+  // 10.2: scoreBand with the RSI bands (5: 50-60, 4: 45-70, 3: 40-75, 2: 30-80, else 1), as [low, high] pairs
+  const BANDS = [[50, 60], [45, 70], [40, 75], [30, 80]];
+  const bandCases = [[55, 5], [47, 4], [65, 4], [42, 3], [72, 3], [35, 2], [78, 2], [25, 1], [85, 1]];
+  for (const [v, s] of bandCases) {
+    let got; try { got = M.scoreBand(v, BANDS); } catch (e) { got = `error: ${e.message}`; }
+    ok(got === s, `10.2 scoreBand(${v}) = ${s} (got ${got})`);
+  }
+  const rsi = def('rsi14Day');
+  ok(rsi?.scoreMode === 'fixed' && rsi?.scoreShape === 'band', `10.2 rsi14Day is fixed with scoreShape band (${rsi?.scoreMode}, ${rsi?.scoreShape})`);
+  if (rsi) {
+    const run = (pv) => resolveScore(rsi, { value: 55 }, pv);
+    const a = run(null), b = run({ rsi14Day: [1, 2, 3, 4, 5, 6, 7] }), c = run({ rsi14Day: [90, 91, 92, 93, 94, 95] });
+    ok(a.score === 5 && a.method === 'fixed', `10.2 rsi14Day 55 scores 5 fixed (${a.score}, ${a.method})`);
+    ok([b, c].every((x) => x.score === a.score && x.method === 'fixed' && x.peer == null), '10.2 rsi14Day score ignores injected peers');
+  }
+  // 10.3, 10.4: Peer_Only metrics
+  for (const k of PEER_ONLY) {
+    const d = def(k);
+    ok(d?.peerOnly === true && d?.scoreMode === 'peer' && d?.direction === DIR[k], `10.3/10.4 ${k} is peer, peerOnly, direction ${DIR[k]} (${d?.scoreMode}, ${d?.peerOnly}, ${d?.direction})`);
+    if (!d) continue;
+    const best = DIR[k] === 'higher' ? 1e12 : -1e12, worst = -best;
+    const p4 = [1, 2, 3, 4], p5 = [1, 2, 3, 4, 5];
+    const few = resolveScore(d, { value: best }, { [k]: p4 });
+    ok(few.score == null && few.method == null, `10.4 ${k} unscored with 4 peers (${few.score}, ${few.method})`);
+    const none = resolveScore(d, { value: best }, null);
+    ok(none.score == null, `10.4 ${k} unscored without peers (${none.score})`);
+    const top = resolveScore(d, { value: best }, { [k]: p5 }), bottom = resolveScore(d, { value: worst }, { [k]: p5 });
+    ok(top.score === 5 && top.method === 'peer', `10.4 ${k} beating 5 peers in the ${DIR[k]} direction scores 5 (${top.score}, ${top.method})`);
+    ok(bottom.score != null && bottom.score < top.score, `10.4 ${k} worse than 5 peers scores lower (${bottom.score})`);
+  }
+  // 10.5: history (fixed rules only) skips Peer_Only metrics. Peer_Only copy of movingAverage200Day with thresholds
+  // that give it 5 and, reversed, 1; the category score must equal the one without it.
+  {
+    const d = synth();
+    const R = computeMetrics(d);
+    const ma50 = rows.find((m) => m.key === 'movingAverage50Day'), ma200 = rows.find((m) => m.key === 'movingAverage200Day');
+    const v = R.movingAverage200Day?.value;
+    ok(Number.isFinite(v) && R.movingAverage50Day?.value != null, '10.5 setup: MA values exist in the synthetic data');
+    const labels = (pts) => Object.fromEntries(['Poor', 'Weak', 'Fair', 'Good', 'Great'].map((l, i) => [l, String(pts[i])]));
+    const up = [v - 40, v - 30, v - 20, v - 10, v - 1e-6 - 0.001], down = [v + 0.001, v - 10, v - 20, v - 30, v - 40];
+    const last = (cat) => buildHistory(d, { categories: [{ id: 'x', name: 'X', description: '', metrics: cat }] }, { months: 6 }).at(-1).scores.X;
+    const baseline = last([ma50]);
+    ok(baseline != null, `10.5 setup: baseline history score exists (${baseline})`);
+    for (const [label, pts] of [['high', up], ['low', down]]) {
+      const po = { ...ma200, scoreMode: 'peer', peerOnly: true, ratingLabels: labels(pts) };
+      delete po.inHealthScore;
+      const withPO = last([ma50, po]);
+      ok(withPO === baseline, `10.5 history skips a Peer_Only metric that would score ${label} (${withPO} vs ${baseline})`);
+    }
+  }
+}
+
+// ---- Worked example (Requirement 8): real ROE def, real code; src/score-example.js feeds the glossary text (offline)
+// Validates: Requirement 8
+{
+  const { SCORE_EXAMPLE: EX } = await import('../src/score-example.js');
+  const cat8 = JSON.parse(fs.readFileSync(new URL('../data/metrics-catalog.json', import.meta.url), 'utf8'));
+  const def = cat8.categories.flatMap((c) => c.metrics).find((m) => m.key === 'returnOnEquity');
+  ok(def?.scoreMode === 'hybrid', `8 returnOnEquity is hybrid (${def?.scoreMode})`);
+  if (def) {
+    const r1 = (x) => Math.round(x * 10) / 10;
+    const pts = pointsFor(def);
+    const fixed = r1(scoreAgainst(18, pts));
+    const peers = [5, 8, 10, 12, 14, 15, 16, 20, 22, 25]; // 18 beats 7 of 10
+    const band = peerBand(18, peers, true);
+    const hyb = resolveScore(def, { value: 18 }, { returnOnEquity: peers });
+    const inputs = [hyb.score, 4, 2.5, null];
+    const nn = inputs.filter((x) => x != null);
+    const catScore = r1(nn.reduce((s, x) => s + x, 0) / nn.length);
+    const { grade, rating } = gradeFromScore(catScore);
+    // hard-coded expectations from the current thresholds [5,10,15,20,25]
+    ok(JSON.stringify(pts) === '[5,10,15,20,25]', `8 ROE thresholds (${JSON.stringify(pts)})`);
+    ok(fixed === 3.6, `8 fixed score 3.6 (${fixed})`);
+    ok(band && band.better === 7 && band.of === 10 && band.share === 0.7 && band.score === 4, `8 peer band 4 (${JSON.stringify(band)})`);
+    ok(hyb.score === 3.6 && hyb.method === 'hybrid', `8 hybrid = min(4, 3.6) = 3.6 (${hyb.score}, ${hyb.method})`);
+    ok(catScore === 3.4 && grade === 'B' && rating === 'Hold', `8 category 3.4 B Hold (${catScore}, ${grade}, ${rating})`);
+    const computed = { metric: 'returnOnEquity', value: 18, thresholds: pts, fixedScore: fixed, peers, better: band.better, of: band.of, share: band.share, peerScore: band.score, hybridScore: hyb.score, categoryInputs: inputs, categoryScore: catScore, grade, rating };
+    ok(JSON.stringify(EX) === JSON.stringify(computed), `8 src/score-example.js matches the computed example (${JSON.stringify(EX)})`);
+    console.log('Worked example:', JSON.stringify(computed));
+  }
+}
+
+// ---- Event check (offline): Normal_Move, Move_Multiple, Market_Adjusted_Move, Volume_Spike
+{
+  const T0 = 1600000000;
+  // alternating +1% / -1% daily returns for `n` closes, then optional extra daily returns
+  const mkChart = (n, extra = [], vols = null) => {
+    const close = [100];
+    for (let i = 1; i < n; i++) close.push(close[i - 1] * (i % 2 ? 1.01 : 0.99));
+    for (const r of extra) close.push(close[close.length - 1] * (1 + r));
+    const volume = vols ? vols(close.length) : close.map(() => 1000);
+    return { timestamp: close.map((_, i) => T0 + i * 86400), indicators: { quote: [{ close, volume }] } };
+  };
+  const near = (a, b, tol) => a != null && Math.abs(a - b) <= tol;
+  const flat5 = [0.01, -0.01, 0.01, -0.01];
+  const full = { chart: mkChart(300, [...flat5, -0.08]) };
+  const e = M.eventCheck?.(full) || {};
+  ok(near(e.normalMove, 1, 0.02), `9.1 normalMove ~1% (${e.normalMove})`);
+  ok(near(e.change1d, -8, 1e-6), `9.1 change1d -8 (${e.change1d})`);
+  ok(near(e.move1d, -8, 0.2), `9.1 move1d ~-8 (${e.move1d})`);
+  const exp5 = e.change5d / 100 / ((e.normalMove / 100) * Math.sqrt(5));
+  ok(near(e.move5d, exp5, 1e-9) && e.move5d < -3, `9.1 move5d = r5/(sigma*sqrt5) (${e.move5d})`);
+  ok(e.unusual === true && e.direction === 'drop' && e.threshold === 2.5, '9.1 unusual drop');
+  ok(e.excess5d === null && e.marketWide === false, '9.1 no index: excess null, not marketWide');
+  // fewer than 60 returns
+  const sh = M.eventCheck?.({ chart: mkChart(40, [-0.08]) }) || {};
+  ok(sh.reason === 'fewer than 60 daily returns' && sh.move1d === null && sh.move5d === null && near(sh.change1d, -8, 1e-6), `9.1 short history (${JSON.stringify(sh)})`);
+  // index moving the same -> market-wide
+  const same = M.eventCheck?.({ chart: full.chart, index: { chart: full.chart } }) || {};
+  ok(near(same.excess5d, 0, 1e-9) && same.marketWide === true, `9.1 same index marketWide (${same.excess5d})`);
+  const flatIdx = M.eventCheck?.({ chart: full.chart, index: { chart: mkChart(305) } }) || {};
+  ok(flatIdx.marketWide === false && flatIdx.excess5d != null, '9.1 company-specific move is not marketWide');
+  // volume spike: last volume 3x the mean of the previous 30
+  const vs = M.eventCheck?.({ chart: mkChart(300, [-0.08], (n) => Array.from({ length: n }, (_, i) => (i === n - 1 ? 3000 : 1000))) }) || {};
+  ok(near(vs.volumeSpike, 3, 1e-9), `9.1 volumeSpike 3 (${vs.volumeSpike})`);
+  ok(M.eventCheck?.({ chart: { ...full.chart, indicators: { quote: [{ close: full.chart.indicators.quote[0].close }] } } })?.volumeSpike === null, '9.1 missing volume gives null');
+  // exactly at the threshold counts as unusual
+  const sig = e.normalMove / 100;
+  const at = M.eventCheck?.(full, { threshold: Math.abs(e.move1d) }) || {};
+  ok(at.unusual === true, '9.1 move equal to threshold is unusual');
+  ok((M.eventCheck?.(full, { threshold: Math.abs(e.move1d) + 0.01 }) || {}).unusual === false || Math.abs(e.move5d) >= Math.abs(e.move1d) + 0.01, '9.1 below threshold not unusual');
+  ok(sig > 0, '9.1 sigma positive');
+  // asOf truncation ignores later prices
+  const asOf = T0 + 299 * 86400; // before the extra 5 days
+  const tr = M.eventCheck?.(full, { asOf }) || {};
+  const base = M.eventCheck?.({ chart: mkChart(300) }) || {};
+  ok(near(tr.change1d, base.change1d, 1e-9) && near(tr.move1d, base.move1d, 1e-9) && tr.unusual === false, `9.1 asOf ignores later prices (${tr.change1d} vs ${base.change1d})`);
+  // verdict branches
+  const V = M.eventVerdict || (() => ({}));
+  const drop = { unusual: true, direction: 'drop', marketWide: false }, rise = { unusual: true, direction: 'rise', marketWide: false };
+  ok(V({ unusual: false, marketWide: false }, 4).text === 'No unusual move', '9.1 verdict none');
+  ok(V(drop, 3.5).text === 'Unusual drop on a healthy company: possible buying opportunity, check the news first', '9.1 verdict healthy drop');
+  ok(V(drop, 2.4).text === 'Unusual drop and weak fundamentals: caution', '9.1 verdict weak drop');
+  ok(V(drop, 3).text === 'Unusual drop: check the news' && V(drop, null).text === 'Unusual drop: check the news', '9.1 verdict middle/null drop');
+  ok(V(rise, 4).text === 'Unusual rise: check the news', '9.1 verdict rise');
+  ok(V({ ...drop, marketWide: true }, 3).marketNote === 'Mostly a market-wide move, not company news' && V(drop, 3).marketNote === undefined, '9.1 verdict marketNote');
 }
 import { installFetchCookie } from './lib/session.mjs';
 // Every /api/stock route needs a signed-in session

@@ -1,10 +1,10 @@
 // Every catalog metric has a formula, source links and resolvable inputs; spot-check inputs against the computed value.
 import fs from 'node:fs';
 import { getMetricDoc, sourceLinks, resolveInputs } from '../src/metric-docs.js';
+import * as metricDocs from '../src/metric-docs.js';
 import { computeMetrics } from '../src/metrics.js';
+import { SCORE_EXAMPLE as EX } from '../src/score-example.js';
 import { installFetchCookie } from './lib/session.mjs';
-// Every /api/stock route needs a signed-in session
-await installFetchCookie(process.env.BASE_URL || 'http://localhost:3000');
 
 const catalog = JSON.parse(fs.readFileSync(new URL('../data/metrics-catalog.json', import.meta.url), 'utf8'));
 const serverSrc = ['../server.js', '../lib/api.js'].map((p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8')).join('\n');
@@ -56,6 +56,50 @@ for (const cat of catalog.categories) for (const def of cat.metrics) {
   }
 }
 
+// Requirement 7: plain-words About_Text and Read_Text for every metric, and a category introduction (offline checks)
+{
+  const banned = [[/http/i, 'a URL (http)'], [/www\./i, 'a URL (www.)'], [/\[\d+\]/, 'a citation marker'], [/Of course|I can certainly|Hello!/i, 'chat text']];
+  for (const cat of catalog.categories) for (const def of cat.metrics) {
+    const d = getMetricDoc(def.key);
+    for (const field of ['about', 'read']) {
+      const t = d[field];
+      ok(typeof t === 'string' && t.trim().length > 0, `${def.key} has non-empty ${field}`);
+      if (typeof t === 'string') for (const [re, what] of banned) ok(!re.test(t), `${def.key} ${field} has no ${what}`);
+    }
+  }
+  const intro = metricDocs.CATEGORY_INTRO;
+  ok(intro && typeof intro === 'object', 'CATEGORY_INTRO is exported');
+  for (const cat of catalog.categories) ok(typeof intro?.[cat.id] === 'string' && intro[cat.id].trim().length > 0, `CATEGORY_INTRO has an entry for ${cat.id}`);
+}
+
+// Requirement 8: the #scoring section carries the rules and the worked example numbers from SCORE_EXAMPLE
+{
+  const html = readDoc('../glossary.html');
+  const m = html.match(/<section id="scoring"[\s\S]*?<\/section>/);
+  ok(!!m, 'glossary.html has a #scoring section');
+  const text = (m ? m[0] : '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&');
+  const has = (re, name) => ok(re.test(text), `#scoring covers ${name}`);
+  has(new RegExp(`ROE\\)? is ${EX.value}%`), 'example value');
+  has(new RegExp(EX.thresholds.join(' / ').replace(/\//g, '\\/')), 'example thresholds');
+  has(new RegExp(`\\*{0}${EX.fixedScore}\\b`), `fixed score ${EX.fixedScore}`);
+  has(new RegExp(`beats ${EX.better} of ${EX.of} peers = ${EX.share * 100}%`), 'example peer share');
+  has(new RegExp(`lower of ${EX.peerScore} and ${EX.hybridScore}`), 'example hybrid');
+  has(new RegExp(`\\(${EX.categoryInputs.filter((x) => x != null).join(' \\+ ')}\\) ÷ ${EX.categoryInputs.filter((x) => x != null).length} = ${EX.categoryScore}`), 'example category score');
+  has(new RegExp(`grade ${EX.grade}\\b[\\s\\S]*recommendation ${EX.rating}\\b`), 'example grade and recommendation');
+  has(/Great ≥ 4\.5 · Good ≥ 3\.5 · Fair ≥ 2\.5 · Weak ≥ 1\.5/, 'rating scale');
+  has(/A ≥ 4\.5 · A- ≥ 4\.0 · B\+ ≥ 3\.5 · B ≥ 3\.0 · C\+ ≥ 2\.5 · C ≥ 2\.0 · D ≥ 1\.5 · F/, 'grade scale');
+  has(/Strong Buy ≥ 4\.0 · Buy ≥ 3\.5 · Hold ≥ 2\.5 · Sell ≥ 1\.5 · Strong Sell/, 'recommendation scale');
+  has(/50–60 = 5, 45–70 = 4, 40–75 = 3, 30–80 = 2/, 'RSI band rule');
+  has(/only against peers/i, 'peer-only');
+  has(/60% of the metrics/, '60% coverage');
+  has(/Value<\/b> = the Relative Value|Value = the Relative Value/, 'value grouping');
+  has(/Quality = the mean of Profitability & Balance Sheet and Cash Flow/, 'quality grouping');
+  has(/Momentum = Price Momentum/, 'momentum grouping');
+  has(/Growth is in none/, 'growth in no grouping');
+  has(/Event check/, 'event check');
+}
+// Every /api/stock route needs a signed-in session (live part below)
+await installFetchCookie(process.env.BASE_URL || 'http://localhost:3000');
 for (const sym of ['KBANK.BK', 'TSLA']) {
   const full = await (await fetch(`${process.env.BASE_URL || 'http://localhost:3000'}/api/stock/${sym}/full`)).json();
   const R = computeMetrics(full);

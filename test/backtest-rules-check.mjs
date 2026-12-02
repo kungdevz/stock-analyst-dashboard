@@ -114,5 +114,20 @@ const score = (over = {}) => ({
   ok(throws(() => parse({})), 'empty object');
 }
 
+// Event fields: event:<name> reads score.events; a missing value makes the term false and incomplete.
+{
+  const ev = score({ events: { move1d: 1.2, move5d: -3.1, excess5d: null, volumeSpike: 2 } });
+  const r = parse('event:move5d <= -2.5');
+  ok(eq(r, { field: 'event:move5d', op: '<=', value: -2.5 }), 'event rule parses');
+  ok(serialise(r) === 'event:move5d <= -2.5', 'event rule serialises');
+  ok(evaluate(r, ev).result === true && evaluate(parse('event:move5d <= -9'), ev).result === false, 'event rule evaluates');
+  ok(evaluate(parse('event:volumeSpike >= 1.5'), ev).result === true, 'volumeSpike evaluates');
+  const miss = evaluate(parse('event:excess5d < 100'), ev);
+  ok(miss.result === false && eq(miss.incomplete, ['event:excess5d']), 'null event value makes the term false and incomplete');
+  const none = evaluate(parse('event:move1d > -100'), score());
+  ok(none.result === false && eq(none.incomplete, ['event:move1d']), 'a score without events makes the term false');
+  ok(throws(() => parse('event:bogus > 1')), 'unknown event field is rejected');
+}
+
 if (fail) { console.log(`${fail} check(s) failed`); process.exit(1); }
 console.log('backtest-rules-check: all checks passed');

@@ -32,14 +32,6 @@ function radarBarChart(data, containerId = 'radar-bar-chart') {
   const backgroundColors = [];
   const borderColors = [];
 
-  const categoryColors = {
-    'Price Momentum': '#3b82f6',
-    'Profitability': '#22c55e',
-    'Cash Flow': '#eab308',
-    'Growth': '#8b5cf6',
-    'Relative Value': '#ec4899'
-  };
-
   for (const category of categories) {
     if (!category.category || !category.metrics || category.metrics.length === 0) {
       continue;
@@ -61,7 +53,7 @@ function radarBarChart(data, containerId = 'radar-bar-chart') {
       labels.push(category.category);
       dataPoints.push(avgScore);
       
-      const categoryColor = categoryColors[category.category] || '#64748b';
+      const categoryColor = category.color || '#64748b';
       backgroundColors.push(categoryColor + '40');
       borderColors.push(categoryColor);
     }

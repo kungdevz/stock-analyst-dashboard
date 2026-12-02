@@ -24,11 +24,11 @@ export const HELP = {
   },
   'rule-entry': {
     hint: 'Buy a stock when this is true on a rebalance date.',
-    more: 'A condition compares a score or a metric with a number, for example "Overall health score >= 3.5". Scores run from 0 to 5. Combine conditions with "All of" (every one must be true), "Any of" (one is enough) or "At least N of". Example: All of [Quality sleeve score >= 3.5, Price momentum (category score) >= 3]. Groups can be nested up to 3 levels.'
+    more: 'A condition compares a score or a metric with a number, for example "Overall health score >= 3.5". Scores run from 0 to 5. Combine conditions with "All of" (every one must be true), "Any of" (one is enough) or "At least N of". Example: All of [Quality sleeve score >= 3.5, Price momentum (category score) >= 3]. Groups can be nested up to 3 levels. The "Event check" fields look at recent price moves: "5-day unusual move" measures the 5-day price change in multiples of the stock\'s normal 5-day move. Example: "5-day unusual move <= -2.5" means a drop of 2.5 times the normal 5-day move; set your own threshold in the rule. News headlines are not used in a backtest, because there is no dated news history.'
   },
   'rule-exit': {
     hint: 'Sell a stock you hold when this is true on a rebalance date.',
-    more: 'Keep a gap between the buy and the sell level (for example buy at 3.5, sell below 3.0). Without a gap, a stock whose score moves a little around one number is bought and sold again and again, and the costs add up.'
+    more: 'Keep a gap between the buy and the sell level (for example buy at 3.5, sell below 3.0). Without a gap, a stock whose score moves a little around one number is bought and sold again and again, and the costs add up. The "Event check" fields work here too (for example "5-day move vs market (%)" or "Volume spike"); news headlines are not used in a backtest.'
   },
   'f-trigger': {
     hint: 'When the strategy looks at the stocks again: on a fixed schedule, or whenever a rule changes.',
@@ -189,5 +189,6 @@ export const GUIDE_HTML = `
 <ul>
   <li>Some inputs are not point-in-time (for example today's sector and share count); the result lists them.</li>
   <li>Your stock list is chosen today, so companies that failed or were delisted are missing (survivorship bias), which flatters results.</li>
+  <li>News headlines are not used in a backtest, because Yahoo keeps no dated news history. The Event check fields use prices and volume only.</li>
   <li>Every run you try counts as a trial. The more variations you try, the more likely a good result is luck.</li>
 </ul>`;

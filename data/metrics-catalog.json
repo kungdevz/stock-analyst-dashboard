@@ -6,6 +6,7 @@
       "id": "price-momentum",
       "name": "Price Momentum",
       "description": "Metrics related to price trends, momentum indicators, and technical analysis",
+      "color": "#3b82f6",
       "metrics": [
         {
           "key": "priceChange1Day",
@@ -246,7 +247,7 @@
         },
         {
           "key": "rsi14Day",
-          "scoreMode": "info",
+          "scoreMode": "fixed",
           "name": "RSI (14-Day)",
           "category": "price-momentum",
           "unit": "",
@@ -269,8 +270,25 @@
             "Good": "#22c55e",
             "Great": "#16a34a"
           },
-          "inHealthScore": false,
-          "infoNote": "Trading signal: by Wilder's standard reading, RSI above 70 means overbought and below 30 oversold. Shown for information."
+          "scoreShape": "band",
+          "bands": [
+            [
+              50,
+              60
+            ],
+            [
+              45,
+              70
+            ],
+            [
+              40,
+              75
+            ],
+            [
+              30,
+              80
+            ]
+          ]
         },
         {
           "key": "macdLine",
@@ -296,7 +314,7 @@
         },
         {
           "key": "volumeChange",
-          "scoreMode": "info",
+          "scoreMode": "peer",
           "name": "Volume Change",
           "category": "price-momentum",
           "unit": "%",
@@ -315,15 +333,16 @@
             "Good": "#22c55e",
             "Great": "#16a34a"
           },
-          "inHealthScore": false,
-          "infoNote": "Short-term trading signal, not company health. Shown for information."
+          "peerOnly": true,
+          "direction": "higher"
         }
       ]
     },
     {
       "id": "profitability",
-      "name": "Profitability",
+      "name": "Profitability & Balance Sheet",
       "description": "Metrics related to profitability, margins, and earnings quality",
+      "color": "#22c55e",
       "metrics": [
         {
           "key": "grossMargin",
@@ -504,7 +523,7 @@
         },
         {
           "key": "epsBasic",
-          "scoreMode": "info",
+          "scoreMode": "peer",
           "name": "EPS (Basic)",
           "category": "profitability",
           "unit": "$",
@@ -523,12 +542,12 @@
             "Good": "#22c55e",
             "Great": "#16a34a"
           },
-          "inHealthScore": false,
-          "infoNote": "Earnings per share depends on how many shares exist, so it cannot be compared between companies. Scored instead as EPS growth."
+          "peerOnly": true,
+          "direction": "higher"
         },
         {
           "key": "epsDiluted",
-          "scoreMode": "info",
+          "scoreMode": "peer",
           "name": "EPS (Diluted)",
           "category": "profitability",
           "unit": "$",
@@ -547,96 +566,8 @@
             "Good": "#22c55e",
             "Great": "#16a34a"
           },
-          "inHealthScore": false,
-          "infoNote": "Earnings per share depends on how many shares exist, so it cannot be compared between companies. Scored instead as EPS growth."
-        },
-        {
-          "key": "epsGrowthYoY",
-          "scoreMode": "hybrid",
-          "name": "EPS Growth (YoY)",
-          "category": "profitability",
-          "unit": "%",
-          "tooltip": "Year-over-year EPS growth",
-          "ratingLabels": {
-            "Poor": -20,
-            "Weak": -10,
-            "Fair": 0,
-            "Good": 10,
-            "Great": 20
-          },
-          "colorMapping": {
-            "Poor": "#ef4444",
-            "Weak": "#f97316",
-            "Fair": "#eab308",
-            "Good": "#22c55e",
-            "Great": "#16a34a"
-          }
-        },
-        {
-          "key": "netIncomeGrowthYoY",
-          "scoreMode": "hybrid",
-          "name": "Net Income Growth (YoY)",
-          "category": "profitability",
-          "unit": "%",
-          "tooltip": "Year-over-year net income growth",
-          "ratingLabels": {
-            "Poor": -25,
-            "Weak": -10,
-            "Fair": 0,
-            "Good": 10,
-            "Great": 25
-          },
-          "colorMapping": {
-            "Poor": "#ef4444",
-            "Weak": "#f97316",
-            "Fair": "#eab308",
-            "Good": "#22c55e",
-            "Great": "#16a34a"
-          }
-        },
-        {
-          "key": "revenueGrowthYoY",
-          "scoreMode": "hybrid",
-          "name": "Revenue Growth (YoY)",
-          "category": "profitability",
-          "unit": "%",
-          "tooltip": "Year-over-year revenue growth",
-          "ratingLabels": {
-            "Poor": -15,
-            "Weak": -5,
-            "Fair": 0,
-            "Good": 5,
-            "Great": 15
-          },
-          "colorMapping": {
-            "Poor": "#ef4444",
-            "Weak": "#f97316",
-            "Fair": "#eab308",
-            "Good": "#22c55e",
-            "Great": "#16a34a"
-          }
-        },
-        {
-          "key": "ebitdaGrowthYoY",
-          "scoreMode": "hybrid",
-          "name": "EBITDA Growth (YoY)",
-          "category": "profitability",
-          "unit": "%",
-          "tooltip": "Year-over-year EBITDA growth",
-          "ratingLabels": {
-            "Poor": -20,
-            "Weak": -10,
-            "Fair": 0,
-            "Good": 10,
-            "Great": 20
-          },
-          "colorMapping": {
-            "Poor": "#ef4444",
-            "Weak": "#f97316",
-            "Fair": "#eab308",
-            "Good": "#22c55e",
-            "Great": "#16a34a"
-          }
+          "peerOnly": true,
+          "direction": "higher"
         },
         {
           "key": "profitMarginTrend",
@@ -773,95 +704,6 @@
             "Great": "#16a34a"
           },
           "thresholdSource": "Common rule of thumb in financial analysis (no single source): interest coverage below about 1.5 is a warning, 3 or more is comfortable. Steps are dashboard choices."
-        },
-        {
-          "key": "dividendPayoutRatio",
-          "scoreMode": "hybrid",
-          "name": "Dividend Payout Ratio",
-          "category": "profitability",
-          "unit": "%",
-          "tooltip": "Dividends / Net income",
-          "ratingLabels": {
-            "Poor": 80,
-            "Weak": 70,
-            "Fair": 60,
-            "Good": 50,
-            "Great": 40
-          },
-          "colorMapping": {
-            "Poor": "#ef4444",
-            "Weak": "#f97316",
-            "Fair": "#eab308",
-            "Good": "#22c55e",
-            "Great": "#16a34a"
-          }
-        },
-        {
-          "key": "freeCashFlowMargin",
-          "scoreMode": "peer",
-          "name": "Free Cash Flow Margin",
-          "category": "profitability",
-          "unit": "%",
-          "tooltip": "Free cash flow / Revenue",
-          "ratingLabels": {
-            "Poor": 3,
-            "Weak": 5,
-            "Fair": 8,
-            "Good": 12,
-            "Great": 15
-          },
-          "colorMapping": {
-            "Poor": "#ef4444",
-            "Weak": "#f97316",
-            "Fair": "#eab308",
-            "Good": "#22c55e",
-            "Great": "#16a34a"
-          }
-        },
-        {
-          "key": "operatingCashFlowMargin",
-          "scoreMode": "peer",
-          "name": "Operating Cash Flow Margin",
-          "category": "profitability",
-          "unit": "%",
-          "tooltip": "Operating cash flow / Revenue",
-          "ratingLabels": {
-            "Poor": 5,
-            "Weak": 8,
-            "Fair": 12,
-            "Good": 15,
-            "Great": 18
-          },
-          "colorMapping": {
-            "Poor": "#ef4444",
-            "Weak": "#f97316",
-            "Fair": "#eab308",
-            "Good": "#22c55e",
-            "Great": "#16a34a"
-          }
-        },
-        {
-          "key": "qualityOfEarnings",
-          "scoreMode": "fixed",
-          "name": "Quality of Earnings",
-          "category": "profitability",
-          "unit": "x",
-          "tooltip": "Operating cash flow / Net income",
-          "ratingLabels": {
-            "Poor": 0.6,
-            "Weak": 0.8,
-            "Fair": 0.9,
-            "Good": 1,
-            "Great": 1.1
-          },
-          "colorMapping": {
-            "Poor": "#ef4444",
-            "Weak": "#f97316",
-            "Fair": "#eab308",
-            "Good": "#22c55e",
-            "Great": "#16a34a"
-          },
-          "thresholdSource": "Common rule of thumb in financial analysis (no single source): operating cash flow above net income (ratio above 1) means earnings are backed by cash. Steps are dashboard choices."
         }
       ]
     },
@@ -869,10 +711,11 @@
       "id": "cash-flow",
       "name": "Cash Flow",
       "description": "Metrics related to operating, investing, and financing cash flows",
+      "color": "#eab308",
       "metrics": [
         {
           "key": "operatingCashFlow",
-          "scoreMode": "info",
+          "scoreMode": "peer",
           "name": "Operating Cash Flow (OCF)",
           "category": "cash-flow",
           "unit": "$",
@@ -891,12 +734,12 @@
             "Good": "#22c55e",
             "Great": "#16a34a"
           },
-          "inHealthScore": false,
-          "infoNote": "Dollar amount that grows with company size. Scored instead as Operating Cash Flow Margin."
+          "peerOnly": true,
+          "direction": "higher"
         },
         {
           "key": "investingCashFlow",
-          "scoreMode": "info",
+          "scoreMode": "peer",
           "name": "Investing Cash Flow (ICF)",
           "category": "cash-flow",
           "unit": "$",
@@ -915,13 +758,13 @@
             "Good": "#22c55e",
             "Great": "#16a34a"
           },
-          "inHealthScore": false,
-          "infoNote": "Dollar amount that grows with company size; more investing is not better or worse by itself."
+          "peerOnly": true,
+          "direction": "lower"
         },
         {
           "key": "financingCashFlow",
-          "scoreMode": "info",
-          "name": "Financing Cash Flow (FCF)",
+          "scoreMode": "peer",
+          "name": "Financing Cash Flow (CFF)",
           "category": "cash-flow",
           "unit": "$",
           "tooltip": "Net cash from financing activities",
@@ -939,12 +782,12 @@
             "Good": "#22c55e",
             "Great": "#16a34a"
           },
-          "inHealthScore": false,
-          "infoNote": "Dollar amount that grows with company size; its sign mixes borrowing, repayment, dividends and buybacks."
+          "peerOnly": true,
+          "direction": "lower"
         },
         {
           "key": "freeCashFlow",
-          "scoreMode": "info",
+          "scoreMode": "peer",
           "name": "Free Cash Flow (FCF)",
           "category": "cash-flow",
           "unit": "$",
@@ -963,8 +806,8 @@
             "Good": "#22c55e",
             "Great": "#16a34a"
           },
-          "inHealthScore": false,
-          "infoNote": "Dollar amount that grows with company size. Scored instead as Free Cash Flow Margin."
+          "peerOnly": true,
+          "direction": "higher"
         },
         {
           "key": "fcfMargin",
@@ -1011,30 +854,8 @@
           }
         },
         {
-          "key": "fcfGrowthYoY",
-          "scoreMode": "hybrid",
-          "name": "FCF Growth (YoY)",
-          "category": "cash-flow",
-          "unit": "%",
-          "tooltip": "Year-over-year free cash flow growth",
-          "ratingLabels": {
-            "Poor": -30,
-            "Weak": -15,
-            "Fair": 0,
-            "Good": 15,
-            "Great": 30
-          },
-          "colorMapping": {
-            "Poor": "#ef4444",
-            "Weak": "#f97316",
-            "Fair": "#eab308",
-            "Good": "#22c55e",
-            "Great": "#16a34a"
-          }
-        },
-        {
           "key": "capex",
-          "scoreMode": "info",
+          "scoreMode": "peer",
           "name": "CapEx",
           "category": "cash-flow",
           "unit": "$",
@@ -1053,8 +874,8 @@
             "Good": "#22c55e",
             "Great": "#16a34a"
           },
-          "inHealthScore": false,
-          "infoNote": "Dollar amount that grows with company size. Scored instead as Capex / Revenue and Capex / Operating Cash Flow."
+          "peerOnly": true,
+          "direction": "higher"
         },
         {
           "key": "capexRevenueRatio",
@@ -1327,6 +1148,51 @@
             "Good": "#22c55e",
             "Great": "#16a34a"
           }
+        },
+        {
+          "key": "operatingCashFlowMargin",
+          "scoreMode": "peer",
+          "name": "Operating Cash Flow Margin",
+          "category": "cash-flow",
+          "unit": "%",
+          "tooltip": "Operating cash flow / Revenue",
+          "ratingLabels": {
+            "Poor": 5,
+            "Weak": 8,
+            "Fair": 12,
+            "Good": 15,
+            "Great": 18
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          }
+        },
+        {
+          "key": "qualityOfEarnings",
+          "scoreMode": "fixed",
+          "name": "Quality of Earnings",
+          "category": "cash-flow",
+          "unit": "x",
+          "tooltip": "Operating cash flow / Net income",
+          "ratingLabels": {
+            "Poor": 0.6,
+            "Weak": 0.8,
+            "Fair": 0.9,
+            "Good": 1,
+            "Great": 1.1
+          },
+          "colorMapping": {
+            "Poor": "#ef4444",
+            "Weak": "#f97316",
+            "Fair": "#eab308",
+            "Good": "#22c55e",
+            "Great": "#16a34a"
+          },
+          "thresholdSource": "Common rule of thumb in financial analysis (no single source): operating cash flow above net income (ratio above 1) means earnings are backed by cash. Steps are dashboard choices."
         }
       ]
     },
@@ -1334,6 +1200,7 @@
       "id": "growth",
       "name": "Growth",
       "description": "Metrics related to revenue, earnings, and asset growth rates",
+      "color": "#8b5cf6",
       "metrics": [
         {
           "key": "revenueGrowthYoY",
@@ -1818,7 +1685,7 @@
         {
           "key": "assetGrowthRate",
           "scoreMode": "peer",
-          "name": "Asset Growth Rate",
+          "name": "Total Assets Growth (QoQ)",
           "category": "growth",
           "unit": "%",
           "tooltip": "Current period assets vs. prior period",
@@ -1887,6 +1754,7 @@
       "id": "relative-value",
       "name": "Relative Value",
       "description": "Metrics related to valuation multiples and comparative analysis",
+      "color": "#ec4899",
       "metrics": [
         {
           "key": "peRatioTTM",
