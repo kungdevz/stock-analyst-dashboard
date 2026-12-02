@@ -94,6 +94,8 @@ A run that uses up its time budget saves a resume point and continues from it ne
 
 The tabs are Overview, Price Momentum, Profitability & Balance Sheet, Cash Flow, Growth, Relative Value, Health and History. Each category tab shows only that category's metrics. The Overview is a summary: company panels, the key cards, the **Event check**, the category chart (click a bar to open that category's tab), the top and bottom 5 metrics, and a coverage summary ("N of M metrics scored ...") with a link to each category. The Event check it shows the 1-day and 5-day price moves as multiples of the stock's normal move, the market-adjusted move, the volume spike and the news of those days. You set the threshold (1 to 6, default 2.5, kept in your browser). It is not in the score and is not investment advice.
 
+The **Health** tab's Health Checks chart shows the five category scores at each month end. The **Close price** pill under it overlays the stock's close (the last close on or before each month end) on a left axis; it is off by default and the choice is kept in the browser.
+
 The **History** tab shows category scores per saved period, a table of key metrics with a picker to add or remove metrics, and Price Momentum over 10 years of daily prices. Statement history starts with 4 fiscal years and 5 quarters at the first capture and reaches 10 years of annual data about 2032.
 
 ## Backtest (localhost only)

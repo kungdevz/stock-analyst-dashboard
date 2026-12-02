@@ -68,6 +68,14 @@ Make the dashboard tabs follow the five Catalog categories, clean up the Catalog
   - [x] 10.2 `src/backtest.js` "Event check" option group, help text in `src/backtest-help.js`, the fifth template in `src/backtest-templates.js` (form check expects five and validates it), `test/backtest-ui-check.mjs` (the template fills the event rule and a signal-driven trigger). Amend backtest spec Requirement 29.11 to five templates.
     - _Requirements: 12.3, 12.4, 12.5_
 
+- [x] 11. Close price overlay on the Health Checks chart
+  - [x] 11.1 Checks first in `test/metrics-check.mjs` (offline part), then `closesAt(chart, points)` in `src/metrics.js`: last close on or before each point, `null` before the first price, previous finite close when a day's close is missing, latest close for today's point, same length as the points, nulls without a chart.
+    - _Requirements: 13.1, 13.7_
+  - [x] 11.2 `renderHistory` in `src/dashboard.js`: the close dataset on a left axis, the "Close price" pill (click and keyboard), hidden by default, the choice in `localStorage['healthShowClose']`, the tooltip with the currency, the chart note; pill style in `styles.css`. `test/browser-check.mjs` Health tab: 6 datasets (5 scores + close), default hidden with the axis, the pill shows and saves, a redraw keeps it, a second click hides it, no zeros; reset the setting at the end.
+    - _Requirements: 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8_
+  - [x] 11.3 One line in `README.md` and `docs/requirements.md` (Health tab); run `metrics-check`, `docs-check` and `browser-check` against a port-3100 server and stop it.
+    - _Requirements: 9.1, 9.4_
+
 - [x] 8. Documents and final checkpoint
   - [x] 8.1 Update `README.md` (tabs, Overview, Event check, glossary, 97 metrics), `docs/requirements.md` (lines on counts, the Health series table, the tab lists, the JSON example, the category table, the duplicates note, the revision rule, Catalog_Version), the quarterly-history spec (Requirement 15.11, 16.7, 16.12, 16.13, 16.14, 16.16 and design lines 172-176 as a dated amendment), and regenerate `docs/metric-self-calc-audit.md` with `node test/self-calc-audit.mjs`.
     - _Requirements: 9.1_
@@ -97,7 +105,10 @@ Make the dashboard tabs follow the five Catalog categories, clean up the Catalog
     { "id": 9, "tasks": ["7.2"] },
     { "id": 10, "tasks": ["9.2"] },
     { "id": 11, "tasks": ["8.1"] },
-    { "id": 12, "tasks": ["8.2"] }
+    { "id": 12, "tasks": ["8.2"] },
+    { "id": 13, "tasks": ["11.1"] },
+    { "id": 14, "tasks": ["11.2"] },
+    { "id": 15, "tasks": ["11.3"] }
   ]
 }
 ```

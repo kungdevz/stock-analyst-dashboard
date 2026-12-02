@@ -6,7 +6,7 @@ The dashboard tabs (Overview, Health, Financials, Valuation, Growth, History) do
 
 The change alters category scores, the health score and backtest scores. It needs no data migration: saved Period_Records are keyed by metric key and category scores are recomputed on every read. It adds a Catalog_Version to backtest results so runs scored with different catalogs can be told apart, and stops score-only re-scoring from looking like a Yahoo restatement.
 
-Owner decisions: Overview keeps a summary only; misplaced and duplicated metrics move; the glossary rewrites the report's content and drops its links; only exact twins are removed; debt and liquidity metrics stay in Profitability, renamed "Profitability & Balance Sheet"; re-scoring is not a revision (1=a); backtest results carry a catalog version (2=a); nine of the eleven info-only metrics become scored (RSI, volume change, basic and diluted EPS, operating, investing and financing cash flow, free cash flow, capex); only the 1-day and 5-day price changes stay info-only and feed a new Event check instead (an Overview panel, not in the score), which the backtest can also use; the unusual-move threshold is set by the user, default 2.5 times the normal move.
+Owner decisions: Overview keeps a summary only; misplaced and duplicated metrics move; the glossary rewrites the report's content and drops its links; only exact twins are removed; debt and liquidity metrics stay in Profitability, renamed "Profitability & Balance Sheet"; re-scoring is not a revision (1=a); backtest results carry a catalog version (2=a); nine of the eleven info-only metrics become scored (RSI, volume change, basic and diluted EPS, operating, investing and financing cash flow, free cash flow, capex); only the 1-day and 5-day price changes stay info-only and feed a new Event check; the Health Checks chart gets an optional close-price overlay (month-end close on a left axis, off by default, choice kept in the browser) instead (an Overview panel, not in the score), which the backtest can also use; the unusual-move threshold is set by the user, default 2.5 times the normal move.
 
 Constraints: no real AWS change, no commit without the owner's say-so, test servers on port 3100 (never stop the owner's port 3000 server).
 
@@ -171,13 +171,28 @@ Constraints: no real AWS change, no commit without the owner's say-so, test serv
 4. THE Backtest_Page SHALL offer a fifth Strategy_Template "Buy unusual drops of healthy companies": entry all of [`event:move5d` <= −2.5, health >= 3.5], exit health < 3.0, signal-driven trigger, which SHALL be a valid Run_Config.
 5. THE Non_Point_In_Time_List and the help text SHALL state that news headlines are not used in a backtest, because Yahoo keeps no dated news history.
 
+### Requirement 13: Close price overlay on the Health Checks chart
+
+**User Story:** As a user, I want to see the stock's close price on the Health Checks chart, so that I can tell whether a score change came before or after a price move.
+
+#### Acceptance Criteria
+
+1. THE Metrics_Engine SHALL provide `closesAt(chart, points)`, which returns for each history point the last finite close on or before the point's time, `null` when there is none, and one value per point.
+2. THE Health Checks chart SHALL draw the close price per point as a line on a left axis in the stock's currency, and SHALL keep the five category score lines on the 0 to 5 right axis unchanged.
+3. THE Health Checks legend SHALL show a "Close price" pill after the five score pills; clicking it, or pressing Enter or Space on it, SHALL show or hide the close line and the left axis together.
+4. THE close line SHALL be hidden by default, and THE dashboard SHALL keep the user's choice in the browser (`localStorage['healthShowClose']`) across stocks and reloads.
+5. WHEN the close line is hidden, THE chart SHALL look as it did before this requirement (no left axis).
+6. THE tooltip SHALL show the close with its currency, for example "Close (USD): 228.52".
+7. A point without a price SHALL be a gap, never zero.
+8. THE note under the chart SHALL say that the close price is the last close on or before each month end.
+
 ### Requirement 9: Documents and verification
 
 **User Story:** As the owner, I want every document and test to match the change, so that nothing is left stale.
 
 #### Acceptance Criteria
 
-1. THE README (including the Event check), `docs/requirements.md`, `docs/metric-self-calc-audit.md`, the quarterly-history spec (Requirement 16.7, 16.12, 16.14, 16.16 and its design) and the backtest spec SHALL describe the new tabs, catalog, counts and rules.
+1. THE README (including the Event check and the close-price overlay), `docs/requirements.md`, `docs/metric-self-calc-audit.md`, the quarterly-history spec (Requirement 16.7, 16.12, 16.14, 16.16 and its design) and the backtest spec SHALL describe the new tabs, catalog, counts and rules.
 2. `test/metrics-check.mjs` and `test/self-calc-audit.mjs` SHALL check 97 rows, 95 scored, 2 info-only and no duplicate key.
 3. `test/browser-check.mjs` SHALL check the tab order, that each Category_Tab shows only its own metrics, the Overview summary and links, the chart-bar navigation, and the metric detail texts.
 4. Every suite (`metrics`, `history`, `period-scoring`, `capture`, `store`, `handler`, `docs`, `browser`, `self-calc-audit`, `live-equality` and every `backtest-*`) SHALL pass against a server on port 3100.

@@ -773,6 +773,20 @@ function categoryScores(results, catalog) {
   });
 }
 
+// Close price under each history point: the last finite close on or before p.t (null when none).
+// Used for the Health Checks close-price overlay; same length as points.
+export function closesAt(chart, points) {
+  const s = priceSeries(chart);
+  let i = 0, last = null;
+  const out = new Array(points.length).fill(null);
+  const order = points.map((p, k) => k).sort((a, b) => points[a].t - points[b].t);
+  for (const k of order) {
+    while (i < s.length && s[i].t <= points[k].t) last = s[i++].c;
+    out[k] = last;
+  }
+  return out;
+}
+
 // Month-end category scores over the last `months` months, each computed only from
 // prices up to that day and statements already published by then; last point = today (live).
 export function buildHistory(full, catalog, { months = 48 } = {}) {

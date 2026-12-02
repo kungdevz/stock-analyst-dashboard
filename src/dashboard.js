@@ -1,7 +1,7 @@
 // Stock Analyst Dashboard - main application script.
 // Data: GET /api/stock/:symbol/full (server.js proxies Yahoo Finance).
 // Metrics: every entry in data/metrics-catalog.json, computed in ./metrics.js.
-import { buildStockData, buildHistory, fmtMoney, pointsFor, higherIsBetter, eventCheck, eventVerdict } from './metrics.js';
+import { buildStockData, buildHistory, closesAt, fmtMoney, pointsFor, higherIsBetter, eventCheck, eventVerdict } from './metrics.js';
 import { getMetricDoc, sourceLinks, resolveInputs } from './metric-docs.js';
 import { buildProfile, buildUpcoming, buildRecent } from './events.js';
 
@@ -401,13 +401,19 @@ class StockDashboard {
   renderHistory(points, data) {
     const canvas = this.$('history-chart');
     if (!window.Chart || !canvas) return;
+    this.lastHistoryPoints = points;   // kept so the chart can be redrawn (e.g. by the tests) without refetching
     if (this.historyChart) this.historyChart.destroy();
     const labels = points.map((p) => p.date);
+    // Close price overlay (left axis), off by default, choice kept in the browser across stocks and reloads
+    let showClose = false;
+    try { showClose = localStorage.getItem('healthShowClose') === '1'; } catch { /* storage blocked */ }
+    const closeLabel = `Close${data.currency ? ` (${data.currency})` : ''}`;
+    const CLOSE = HEALTH_SERIES.length; // dataset index after the score lines
     this.historyChart = new window.Chart(canvas.getContext('2d'), {
       type: 'line',
       data: {
         labels,
-        datasets: HEALTH_SERIES.map((s) => ({
+        datasets: [...HEALTH_SERIES.map((s) => ({
           label: s.title,
           data: points.map((p) => p.scores[this.catName(s.id)]),
           borderColor: s.color,
@@ -417,7 +423,12 @@ class StockDashboard {
           pointHoverRadius: 4,
           tension: 0.25,
           spanGaps: false
-        }))
+        })), {
+          label: closeLabel, isClose: true,
+          data: closesAt(this.full?.chart, points),   // null = gap, never zero
+          yAxisID: 'y1', borderColor: '#8b949e', backgroundColor: '#8b949e',
+          borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 3, tension: 0.2, spanGaps: false, hidden: !showClose
+        }]
       },
       options: {
         responsive: true,
@@ -429,6 +440,7 @@ class StockDashboard {
           tooltip: {
             callbacks: {
               title: (items) => (points[items[0].dataIndex].live ? `${items[0].label} (today)` : `Month end ${items[0].label}`),
+              // close: "Close (USD): 228.52"; scores keep 2 decimals as before
               label: (ctx) => ` ${ctx.dataset.label}: ${ctx.raw == null ? 'n/a' : ctx.raw.toFixed(2)}`
             }
           }
@@ -439,6 +451,7 @@ class StockDashboard {
             ticks: { stepSize: 1, color: '#c9d1d9' },
             grid: { color: 'rgba(255,255,255,0.12)' }, border: { display: false }
           },
+          y1: { position: 'left', display: showClose, ticks: { color: '#8b949e' }, grid: { display: false }, border: { display: false } },
           x: {
             grid: { display: false },
             ticks: {
@@ -452,8 +465,21 @@ class StockDashboard {
     });
 
     this.$('history-legend').innerHTML = HEALTH_SERIES.map((s, i) =>
-      `<span class="legend-pill" data-i="${i}"><span class="dot" style="background:${s.color}"></span>${esc(s.title)}</span>`).join('');
-    this.$('history-legend').querySelectorAll('.legend-pill').forEach((pill) => {
+      `<span class="legend-pill" data-i="${i}"><span class="dot" style="background:${s.color}"></span>${esc(s.title)}</span>`).join('') +
+      `<span class="legend-pill legend-pill-close${showClose ? '' : ' off'}" data-close="1" role="button" tabindex="0" aria-pressed="${showClose}" title="Show the close price on a left axis"><span class="dot" style="background:#8b949e"></span>Close price</span>`;
+    const closePill = this.$('history-legend').querySelector('.legend-pill-close');
+    const toggleClose = () => {
+      const on = !this.historyChart.isDatasetVisible(CLOSE);
+      this.historyChart.setDatasetVisibility(CLOSE, on);
+      this.historyChart.options.scales.y1.display = on;
+      closePill.classList.toggle('off', !on);
+      closePill.setAttribute('aria-pressed', String(on));
+      try { localStorage.setItem('healthShowClose', on ? '1' : '0'); } catch { /* storage blocked */ }
+      this.historyChart.update();
+    };
+    closePill.addEventListener('click', toggleClose);
+    closePill.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleClose(); } });
+    this.$('history-legend').querySelectorAll('.legend-pill:not(.legend-pill-close)').forEach((pill) => {
       pill.addEventListener('click', () => {
         const i = Number(pill.dataset.i);
         const visible = this.historyChart.isDatasetVisible(i);
@@ -469,7 +495,8 @@ class StockDashboard {
       `using only prices up to that day and financial statements already published by then (annual reports counted 75 days after ` +
       `fiscal year end). Statement-based lines move once per fiscal year because Yahoo provides 4 fiscal years; ` +
       `Price Momentum moves monthly.${first ? ` History starts ${first.date}.` : ''} Last point is today. ` +
-      `The history always uses the fixed rules, because past values of the peers are not available, so it can differ from the peer scores above.`;
+      `The history always uses the fixed rules, because past values of the peers are not available, so it can differ from the peer scores above. ` +
+      `Close price (toggle "Close price") is the last close on or before each month end, on the left axis.`;
   }
 
   // ------------------------------------------------------------ History tab

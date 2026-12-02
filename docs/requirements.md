@@ -38,7 +38,7 @@ Five health series, each scored 0 to 5 and shown with a history line chart built
 | Tab | Content |
 |---|---|
 | **Overview** | Health score, overall grade, recommendation, growth score, value score. Category Performance chart (a bar opens that category's tab), top and bottom five metrics, a coverage summary with a link per category, and the Event check. No metric table. |
-| **Health** | Health Checks, score history chart, and Sector Peers (score position against the sector's min/max range, and a peer table sorted by health score). |
+| **Health** | Health Checks, score history chart (with an optional close-price overlay on a left axis: the last close on or before each month end, toggled by a "Close price" pill, off by default, choice kept in the browser), and Sector Peers (score position against the sector's min/max range, and a peer table sorted by health score). |
 | **Price Momentum, Profitability & Balance Sheet, Cash Flow, Growth, Relative Value** | One tab per catalog category, in catalog order, each with only that category's metrics. The tab names and colours come from the catalog. |
 
 ### Metric rows
@@ -438,7 +438,7 @@ Each metric must include:
 **Status:** Required for v1
 
 - **Overview:** Health score, grade, recommendation, category performance, top and bottom metrics
-- **Health:** Health checks, score history, sector peers
+- **Health:** Health checks, score history (optional close-price overlay), sector peers
 - **Category tabs (Price Momentum, Profitability & Balance Sheet, Cash Flow, Growth, Relative Value):** one per catalog category, each showing only its own metrics
 - **Overview** shows a summary only: company panels, key cards, category chart (a bar opens that tab), top and bottom five metrics, a coverage summary with a link per category, and the Event check
 - **Event check:** 1-day and 5-day moves as multiples of the stock's normal move, market-adjusted move, volume spike, recent news and earnings or dividend events, and a verdict. The user sets the threshold (1 to 6, default 2.5, kept in the browser). Not in the score and not investment advice.

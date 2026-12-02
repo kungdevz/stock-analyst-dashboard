@@ -605,6 +605,23 @@ const spanOk = (R, key, cap, n) => {
   ok(V(rise, 4).text === 'Unusual rise: check the news', '9.1 verdict rise');
   ok(V({ ...drop, marketWide: true }, 3).marketNote === 'Mostly a market-wide move, not company news' && V(drop, 3).marketNote === undefined, '9.1 verdict marketNote');
 }
+// ---- closesAt: the close price under each Health Checks point (offline)
+{
+  const day = 86400, t0 = Date.UTC(2024, 0, 2) / 1000;
+  const ts = [], cl = [];
+  for (let i = 0; i < 120; i++) { ts.push(t0 + i * day); cl.push(100 + i); }
+  cl[29] = null; // a missing close on a "month-end" day
+  const chart = { timestamp: ts, indicators: { quote: [{ close: cl }] } };
+  const pts = [{ t: t0 - day }, { t: ts[10] + 3600 }, { t: ts[29] + 3600 }, { t: ts[60] }, { t: ts[119], live: true }];
+  const got = typeof M.closesAt === 'function' ? M.closesAt(chart, pts) : null;
+  ok(Array.isArray(got) && got.length === pts.length, 'closesAt returns one value per point');
+  ok(got && got[0] === null, 'closesAt: a point before the first price is null');
+  ok(got && got[1] === 110 && got[3] === 160, `closesAt: last close on or before each point (${got?.[1]}, ${got?.[3]})`);
+  ok(got && got[2] === 128, `closesAt: a missing close uses the previous finite close (${got?.[2]})`);
+  ok(got && got[4] === 219, 'closesAt: the live point gets the latest close');
+  ok(typeof M.closesAt === 'function' && M.closesAt(null, pts).every((v) => v === null), 'closesAt: no chart gives nulls');
+}
+
 import { installFetchCookie } from './lib/session.mjs';
 // Every /api/stock route needs a signed-in session
 await installFetchCookie(process.env.BASE_URL || 'http://localhost:3000');

@@ -92,6 +92,13 @@ flowchart LR
 - **Backtest.** `lib/backtest/pit-score.js` adds `events: eventCheck(truncated input)` to each Point_In_Time_Score; `lib/backtest/rules.js` reads `event:<name>` from `score.events`. `config.js` `fieldProblem` and `src/backtest-validate.js` accept `event:move1d|move5d|excess5d|volumeSpike` and treat them as value fields (no 0 to 5 check). `src/backtest.js` adds the "Event check" option group, `src/backtest-help.js` the help, `src/backtest-templates.js` the fifth template; `test/backtest-form-check.mjs` expects five templates. The backtest spec Requirement 29.11 is amended to five templates.
 - News is never a backtest input (not point in time); `limitations.js` gains that line.
 
+## Close price overlay (Health Checks)
+
+- **`closesAt(chart, points)`** in `src/metrics.js`, pure and exported: walks the finite daily closes (`priceSeries`) and the points in time order, giving each point the last close with `t <= p.t`; `null` before the first price or without a chart.
+- **`renderHistory(points, data)`** in `src/dashboard.js`: a sixth dataset after the five score lines (index 5, `isClose: true`, label `Close (<currency>)`, `yAxisID: 'y1'`, grey `#8b949e`, `spanGaps: false`, `hidden` from the saved choice). Scale `y1` is on the left with `display` following the same choice; scale `y` (0 to 5, right) is unchanged. The score pills keep toggling datasets 0 to 4 by index.
+- **Pill** `.legend-pill.legend-pill-close` (`role="button"`, `tabindex="0"`, `aria-pressed`), `off` class when hidden; a click or Enter/Space toggles dataset 5 and `scales.y1.display`, writes `localStorage['healthShowClose']` (`'1'`/`'0'`) and calls `update()`. `renderHistory` reads the value on every draw, so a new stock or a reload keeps the choice. `this.lastHistoryPoints` keeps the last points so the chart can be redrawn without refetching.
+- **Data**: the daily closes already loaded in `full.chart` (5 years); no API or Yahoo change.
+
 ## Components and Interfaces
 
 | Component | Change | Interface |
@@ -155,6 +162,8 @@ For every Category_Tab, the set of rendered metric keys equals the Catalog keys 
 - `metrics-check`: `eventCheck` on synthetic prices: known σ and returns give the expected multiples; fewer than 60 returns gives a reason; market-wide flag; `eventVerdict` for each verdict branch and threshold edge (exactly at the threshold counts as unusual).
 - `backtest-pit-check`, `backtest-rules-check`, `backtest-form-check`: event fields are point in time (a later price spike cannot change an earlier date's value), rules on them evaluate, validation parity and five templates.
 - `browser-check`: `#event-check` shows the values, a verdict and a threshold input; changing the threshold changes the verdict without a reload.
+- `metrics-check`: `closesAt` gives the last close on or before each point, `null` before the first price, the previous finite close when a day's close is missing, the latest close for today's point, one value per point, and nulls without a chart.
+- `browser-check` (Health tab): 5 score lines plus the close line; hidden by default with the left axis; the pill shows both and stores `'1'`; a redraw keeps the choice; a second click hides both and stores `'0'`; one close per point, no zeros.
 - `docs-check`: every Catalog key has `about` and `read`, no URL, no `[n]`, no chat text; `#scoring` holds the worked example and each scale.
 - Regression: every other suite, including `live-equality` and all `backtest-*`.
 

@@ -321,7 +321,40 @@ for (const sym of SYMBOLS) {
     const c = window.dashboard?.historyChart;
     return c ? { sets: c.data.datasets.length, points: c.data.labels.length, w: c.width } : null;
   });
-  ok(hist && hist.sets === 5 && hist.points >= 30 && hist.w > 300, `${sym}: Health Checks chart ${JSON.stringify(hist)}`);
+  ok(hist && hist.sets === 6 && hist.points >= 30 && hist.w > 300, `${sym}: Health Checks chart (5 score lines + close) ${JSON.stringify(hist)}`);
+  // Close price overlay: off by default, the pill shows it on a left axis, the choice is kept across reloads
+  {
+    const closeState = () => page.evaluate(() => {
+      const c = window.dashboard.historyChart;
+      const i = c.data.datasets.findIndex((d) => d.isClose);
+      const pill = document.querySelector('#history-legend .legend-pill-close');
+      return {
+        i, scoreSets: c.data.datasets.filter((d) => !d.isClose).length, label: c.data.datasets[i]?.label,
+        visible: i >= 0 && c.isDatasetVisible(i), axis: c.options.scales.y1?.display === true,
+        len: c.data.datasets[i]?.data.length, points: c.data.labels.length,
+        finite: (c.data.datasets[i]?.data || []).filter((v) => Number.isFinite(v)).length,
+        zeros: (c.data.datasets[i]?.data || []).filter((v) => v === 0).length,
+        pillOff: pill?.classList.contains('off'), stored: localStorage.getItem('healthShowClose')
+      };
+    });
+    await page.evaluate(() => localStorage.removeItem('healthShowClose'));
+    await page.evaluate(() => window.dashboard.renderHistory(window.dashboard.lastHistoryPoints, window.dashboard.currentStockData));
+    let st = await closeState();
+    ok(st.scoreSets === 5 && st.i === 5 && /^Close/.test(st.label), `${sym}: Health chart keeps 5 score lines and adds "${st.label}"`);
+    ok(!st.visible && !st.axis && st.pillOff, `${sym}: close price is hidden by default (left axis hidden too)`);
+    ok(st.len === st.points && st.finite >= st.points * 0.9 && st.zeros === 0, `${sym}: one close per score point, gaps not zeros (${st.finite}/${st.points} finite)`);
+    await page.$eval('#history-legend .legend-pill-close', (el) => el.scrollIntoView({ block: 'center' }));
+    await page.click('#history-legend .legend-pill-close');
+    st = await closeState();
+    ok(st.visible && st.axis && !st.pillOff && st.stored === '1', `${sym}: Close price pill shows the line and the left axis and saves the choice`);
+    await page.evaluate(() => window.dashboard.renderHistory(window.dashboard.lastHistoryPoints, window.dashboard.currentStockData));
+    st = await closeState();
+    ok(st.visible && st.axis && !st.pillOff, `${sym}: the saved choice is kept when the chart is drawn again`);
+    await page.click('#history-legend .legend-pill-close');
+    st = await closeState();
+    ok(!st.visible && !st.axis && st.pillOff && st.stored === '0', `${sym}: clicking again hides the line and the left axis`);
+    await page.evaluate(() => localStorage.removeItem('healthShowClose'));
+  }
   await page.waitForFunction(() => !document.querySelector('#sector-rank-content .rank-row.loading'), { timeout: 240000 });
   const ranks = await page.$$eval('#sector-rank-content .rank-row', (rows) => rows.map((r) => ({
     t: r.querySelector('.rank-title').textContent.trim(),
