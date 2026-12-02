@@ -35,6 +35,7 @@ Optional `.env` in the project root (git-ignored), read by `server.js`:
 | `npm run check:template` | Deploy `template.yaml` into the AWS Emulator, check every resource, delete the stack |
 | `npm run test:handler` | Same as `node test/handler-check.mjs` (Lambda handler, needs DynamoDB Local) |
 | `npm run test:backtest-ui` | Same as `node test/backtest-ui-check.mjs` (Backtest page in Chrome) |
+| `npm run test:backtest-form` | Same as `node test/backtest-form-check.mjs` (Backtest form checks, offline) |
 
 ## Run
 
@@ -78,7 +79,7 @@ Deploys `template.yaml` into the AWS Emulator with `sam build` and `sam deploy`,
 | `GET /api/stock/:symbol/snapshots` | Saved daily score snapshots |
 | `GET /api/stock/:symbol/history` | Saved statement periods, scores per period and 10 years of daily prices |
 | `/api/auth/*`, `/api/me*`, `/api/admin/users` | Sign-in, profile and watchlist, user administration |
-| `/api/backtest/*` | Backtest runs (localhost only) |
+| `/api/backtest/runs*`, `POST /api/backtest/check` | Backtest runs and the readiness check (localhost only) |
 
 ## Statement history
 
@@ -113,7 +114,14 @@ Needs `DYNAMODB_ENDPOINT` set to a local endpoint (`npm run dev` sets it). Optio
 
 Defaults: market `US`; buy when health score >= 3.5, sell when below 3.0; rebalance every 3 months to target with a 20% no-trade band; up to 20 positions, 10% max weight, equal weighting, no cash reserve; lump-sum 10,000 starting capital; 10 bps commission and 10 bps slippage; last 30% of dates held out of sample; signal horizon 252 days, 5 groups, seed 12345.
 
-The **Backtest** page (http://localhost:3000/backtest.html, linked from the dashboard header, needs sign-in) has the same settings and a signal-only toggle. It shows the disclaimer, verdict, signal summary, performance figures, equity curve against both benchmarks, allocation over time and trades.
+The **Backtest** page (http://localhost:3000/backtest.html, linked from the dashboard header, needs sign-in) has the same settings and a signal-only toggle. To test a strategy there:
+
+1. Open **How a backtest works** at the top if you are new to backtesting.
+2. Pick a template: **Custom** (the defaults), **Buy quality, hold**, **Momentum rotation** or **Monthly DCA into my watchlist**. A template fills the form; change anything afterwards and the picker shows "Custom (edited)".
+3. Fill in the basic settings: market, stocks (or **Use my watchlist**), dates, the buy and sell rules, the rebalance schedule and the money plan. Every setting has a one-line hint, and **ⓘ** opens a longer explanation with an example. Costs, sizing, the cash reserve, fixed assets and the test settings are under **Advanced**, collapsed, with the defaults; a badge shows when one is changed.
+4. Press **Check data** or **Run backtest**. The form is checked in the browser first, with the same rules as the server: a mistake is shown in plain words next to the setting and nothing is sent. Then the readiness check (`POST /api/backtest/check`) loads the same data as a run and says whether the run would be **ready**, **thin** (low-confidence: offers "Run anyway") or **blocked** (it would be refused: shows the saved data per stock and what to do, for example star the stocks and run `npm run capture`). The check runs no simulation, saves nothing and is not counted as a trial. Run starts only when the data is ready, or after "Run anyway".
+
+The result shows the disclaimer, verdict, signal summary, performance figures, equity curve against both benchmarks, allocation over time and trades.
 
 A backtest cannot promise profit and is not investment advice. Results rest on a short statement history (Yahoo gives 4 fiscal years and 5 quarters) that grows over time as the capture job saves periods, so early runs are thin and may be refused or marked low-confidence. Real AWS deployment comes later and is not part of this feature.
 
@@ -123,6 +131,7 @@ A backtest cannot promise profit and is not investment advice. Results rest on a
 index.html, styles.css     Front end entry point and styles
 glossary.html              Every metric: formula, Yahoo inputs, scoring rule and its source
 src/                       Dashboard, charts, metrics, metric docs, events (ES modules)
+backtest.html, src/backtest*.js   Backtest page: form, browser checks, help text, templates, results
 data/metrics-catalog.json  Metric definitions and scoring
 server.js                  Express: static files + API on :3000
 lib/api.js                 Route code shared by Express and Lambda (Yahoo client, scoring)
@@ -156,7 +165,8 @@ Each check is a script in `test/`, run with `node test/<file>.mjs`. Most read `B
 | `seed-auth-check` | AWS Emulator after `npm run seed:auth` |
 | `backtest-config-check`, `backtest-rules-check`, `backtest-pit-check`, `backtest-signal-check`, `backtest-strategy-check`, `backtest-engine-check`, `backtest-rebalance-check`, `backtest-contributions-check`, `backtest-smoke-check` | nothing (fixtures, offline) |
 | `backtest-store-check`, `backtest-cli-check` | DynamoDB Local |
-| `backtest-api-check` | DynamoDB Local and the AWS Emulator; also checks that `template.yaml` and `lambda/handler.js` have no backtest resource or route |
+| `backtest-api-check` | DynamoDB Local and the AWS Emulator; covers the readiness check; also checks that `template.yaml` and `lambda/handler.js` have no backtest resource or route |
+| `backtest-form-check` (`npm run test:backtest-form`) | nothing (offline: browser validator matches the server validator, every setting has a form field and help text, every template is valid) |
 | `backtest-ui-check` (`npm run test:backtest-ui`) | DynamoDB Local, the AWS Emulator and Chrome; starts its own server |
 
 Every `/api` route except `/api/auth/*` needs a signed-in session. Accounts are invite only; see `.kiro/specs/aws-deployment/design.md` (Phase 3).

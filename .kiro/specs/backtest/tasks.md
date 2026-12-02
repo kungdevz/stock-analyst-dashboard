@@ -94,6 +94,22 @@ Everything is local: the engine makes no network or database call, the store is 
   - Run every new suite (`backtest-config`, `backtest-pit`, `backtest-signal`, `backtest-strategy`, `backtest-engine`, `backtest-store`, `backtest-cli`, `backtest-api`, `backtest-ui`) and the existing suites, with the dev server and DynamoDB Local as needed, stopping the server after. Then `npm run check:template` and `sam validate --lint` to confirm no backtest resource leaked into the template. No command may create, change or delete an AWS resource.
   - _Requirements: 18.5, 18.6, 18.7, 18.8, 18.9_
 
+- [x] 12. Page usability: input checks, explanations, readiness and templates (Requirement 29)
+  - [x] 12.1 Engine `preflight`, test first: split `runBacktest` into `prepare()` + simulation, export `preflight(runConfig, data)` returning `blocked` / `thin` / `ready` with plain reasons, the `diagnose()` hint and the per-symbol Coverage_Report. Checks in `test/backtest-engine-check.mjs`: blocked exactly when the Run is refused on several fixtures (including no saved statements, whose hint names `npm run capture`), never the Trade count, plain JSON, ready/thin/blocked all covered, `runBacktest` output unchanged.
+    - _Requirements: 29.9, 17.1_
+  - [x] 12.2 `POST /api/backtest/check` in `lib/api.js`, sharing `prepareBacktest()` with `POST /runs`; never saves. Checks in `test/backtest-api-check.mjs`: 200 with readiness and per-stock data, 400 with `{ setting, message }`, 405 for GET, 409 during a Run, 502 on a load failure, blocked with the capture hint when no statements are saved, 403 non-local, 401 signed out, no run saved.
+    - _Requirements: 29.8_
+  - [x] 12.3 Form_Validator `src/backtest-validate.js` and the offline `test/backtest-form-check.mjs` (`npm run test:backtest-form`): parity with `validate()` on more than 80 edge cases, same `DEFAULTS`, every setting name mapped to a form field, rule problems carry the condition path, plain messages.
+    - _Requirements: 29.4, 29.6, 29.7_
+  - [x] 12.4 Layout and help: basic sections plus a collapsed Advanced section with a "changed from default" badge; `src/backtest-help.js` hints, ⓘ toggles and the "How a backtest works" guide; every Requirement 16 id kept. The form check asserts help for every field; the UI test asserts Advanced collapsed, ⓘ by mouse and keyboard, the guide, and that the untouched form still sends the defaults.
+    - _Requirements: 29.1, 29.2, 29.3, 29.13, 29.14_
+  - [x] 12.5 Inline errors and the Run flow: errors next to the setting, `aria-invalid`, focus, Advanced opened, "N settings need fixing", live re-check after a failed check; server 400 placed on its field or in the panel; Run → Readiness_Check → ready runs / thin offers Run anyway / blocked stops; Check data never runs; a failed check has Retry. Covered in `test/backtest-ui-check.mjs`.
+    - _Requirements: 29.4, 29.5, 29.7, 29.10_
+  - [x] 12.6 Strategy_Templates `src/backtest-templates.js` and "Use my watchlist": reset then apply, "Custom (edited)" after an edit, the DCA template and the button read `GET /api/me` for the chosen market. The form check validates every template; the UI test covers Custom reset, Momentum, the DCA template, an empty watchlist and "Custom (edited)".
+    - _Requirements: 29.11, 29.12_
+  - [x] 12.7 Docs and checkpoint: README Backtest section and Tests table, `docs/requirements.md` routes, this spec; run every backtest suite, `docs-check` and `handler-check`.
+    - _Requirements: 18.1, 18.5_
+
 ## Notes
 
 - Scores come only from `src/metrics.js` via `lib/period-scoring.js`; the backtest adds no metric formula or threshold.
@@ -120,7 +136,11 @@ Everything is local: the engine makes no network or database call, the store is 
     { "id": 11, "tasks": ["7.2", "8.1"] },
     { "id": 12, "tasks": ["8.2", "9.1"] },
     { "id": 13, "tasks": ["9.2", "10.1", "10.2"] },
-    { "id": 14, "tasks": ["11"] }
+    { "id": 14, "tasks": ["11"] },
+    { "id": 15, "tasks": ["12.1", "12.3"] },
+    { "id": 16, "tasks": ["12.2", "12.4"] },
+    { "id": 17, "tasks": ["12.5", "12.6"] },
+    { "id": 18, "tasks": ["12.7"] }
   ]
 }
 ```

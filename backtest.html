@@ -27,111 +27,167 @@
       <button id="bt-retry" type="button" class="btn-primary">Retry</button>
     </div>
     <div id="bt-content">
+      <!-- "How a backtest works": filled from src/backtest-help.js -->
+      <details class="health-card bt-guide" id="bt-guide">
+        <summary class="health-card-title">How a backtest works (read this first)</summary>
+        <div id="bt-guide-body"></div>
+      </details>
+
       <section class="health-card" id="bt-form-card">
-        <h2 class="health-card-title">Settings</h2>
-        <p class="health-note">Defaults are the spec defaults. A past result does not predict a future one.</p>
+        <h2 class="health-card-title">Test a strategy</h2>
+        <p class="health-note">Choose the stocks, when to buy and sell, and how money goes in. Every setting has a short explanation; press ⓘ for more and an example. A past result does not predict a future one.</p>
         <form id="bt-form" autocomplete="off" novalidate>
-          <fieldset class="bt-fieldset">
-            <legend>Universe and dates</legend>
-            <label>Market
-              <select id="f-market"><option value="US" selected>US</option><option value="TH">TH</option></select>
-            </label>
-            <label class="bt-wide">Symbols (comma separated; empty = every saved symbol of the market)
-              <input type="text" id="f-universe" placeholder="AAPL, MSFT, ...">
-            </label>
-            <label>From <input type="date" id="f-from"></label>
-            <label>To <input type="date" id="f-to"></label>
+          <fieldset class="bt-fieldset bt-template">
+            <legend>1. Start from a template</legend>
+            <div class="bt-field bt-wide" data-field="f-template">
+              <label>Strategy template
+                <select id="f-template"></select>
+              </label>
+            </div>
+            <p id="bt-template-desc" class="health-note bt-template-desc"></p>
           </fieldset>
+
           <fieldset class="bt-fieldset">
-            <legend>Entry rule (buy when true)</legend>
+            <legend>2. What to test</legend>
+            <div class="bt-field" data-field="f-market">
+              <label>Market
+                <select id="f-market"><option value="US" selected>US</option><option value="TH">Thai (SET)</option></select>
+              </label>
+            </div>
+            <div class="bt-field bt-wide" data-field="f-universe">
+              <label>Stocks (comma separated)
+                <input type="text" id="f-universe" placeholder="AAPL, MSFT, GOOGL (empty = every stock with saved statements)">
+              </label>
+              <div class="bt-inline-actions">
+                <button type="button" id="bt-use-watchlist" class="btn-secondary bt-small">Use my watchlist</button>
+                <span id="bt-watchlist-note" class="health-note" role="status" aria-live="polite"></span>
+              </div>
+            </div>
+            <div class="bt-field" data-field="f-from"><label>Start date <input type="date" id="f-from"></label></div>
+            <div class="bt-field" data-field="f-to"><label>End date <input type="date" id="f-to"></label></div>
+          </fieldset>
+
+          <fieldset class="bt-fieldset bt-field" data-field="rule-entry">
+            <legend>3. When to buy (entry rule)</legend>
             <div id="rule-entry" class="rule-builder" data-rule="entry"></div>
           </fieldset>
-          <fieldset class="bt-fieldset">
-            <legend>Exit rule (sell when true)</legend>
+          <fieldset class="bt-fieldset bt-field" data-field="rule-exit">
+            <legend>4. When to sell (exit rule)</legend>
             <div id="rule-exit" class="rule-builder" data-rule="exit"></div>
           </fieldset>
+
           <fieldset class="bt-fieldset">
-            <legend>Rebalance trigger and mode</legend>
-            <label>Trigger
-              <select id="f-trigger"><option value="periodic" selected>Periodic</option><option value="signal">Signal-driven</option></select>
-            </label>
-            <label class="bt-periodic">Every <input type="number" id="f-every" value="3" min="1" step="1"></label>
-            <label class="bt-periodic">Unit
-              <select id="f-unit"><option value="months" selected>months</option><option value="days">trading days</option></select>
-            </label>
-            <label>Rebalance mode
-              <select id="f-mode">
-                <option value="" selected>Auto (follow the trigger)</option>
-                <option value="rebalance-to-target">rebalance-to-target</option>
-                <option value="signal-only">signal-only (trade on rule changes only)</option>
-              </select>
-            </label>
-            <label>No-trade band (0 to 1) <input type="number" id="f-band" value="0.2" min="0" max="1" step="any"></label>
-            <label>Minimum holding (days) <input type="number" id="f-minhold" value="21" min="0" step="1"></label>
-            <label>Cooldown (days) <input type="number" id="f-cooldown" value="21" min="0" step="1"></label>
+            <legend>5. When to rebalance</legend>
+            <div class="bt-field" data-field="f-trigger">
+              <label>Check the stocks
+                <select id="f-trigger"><option value="periodic" selected>On a schedule (periodic)</option><option value="signal">Whenever a rule is met (signal-driven)</option></select>
+              </label>
+            </div>
+            <div class="bt-field bt-periodic" data-field="f-every"><label>Every <input type="number" id="f-every" value="3" min="1" step="1"></label></div>
+            <div class="bt-field bt-periodic" data-field="f-unit">
+              <label>Unit
+                <select id="f-unit"><option value="months" selected>months</option><option value="days">trading days</option></select>
+              </label>
+            </div>
           </fieldset>
+
           <fieldset class="bt-fieldset">
-            <legend>Position sizing</legend>
-            <label>Weighting method
-              <select id="f-weighting">
-                <option value="equal" selected>equal</option><option value="score">score</option>
-                <option value="inverse-vol">inverse-vol</option><option value="fixed">fixed</option>
-              </select>
-            </label>
-            <label class="bt-fixed hidden">Fixed weights (SYMBOL=0.2, SYMBOL=0.1)
-              <input type="text" id="f-fixed" placeholder="AAPL=0.2, MSFT=0.1">
-            </label>
-            <label class="bt-vol hidden">Volatility window (days) <input type="number" id="f-volwin" value="63" min="2" step="1"></label>
-            <label>Maximum positions (1 to 100) <input type="number" id="f-maxpos" value="20" min="1" max="100" step="1"></label>
-            <label>Maximum position weight (0 to 1) <input type="number" id="f-maxw" value="0.1" min="0" max="1" step="any"></label>
-            <label>Execution lag (1 to 5 trading days) <input type="number" id="f-lag" value="1" min="1" max="5" step="1"></label>
+            <legend>6. How money goes in</legend>
+            <div class="bt-field" data-field="f-plan">
+              <label>Money plan
+                <select id="f-plan">
+                  <option value="lump" selected>Lump sum (all at the start)</option><option value="dca">DCA (same amount on a schedule)</option>
+                  <option value="va">Value averaging (follow a target path)</option>
+                </select>
+              </label>
+            </div>
+            <div class="bt-field" data-field="f-capital"><label>Starting capital <input type="number" id="f-capital" value="10000" min="0" step="any"></label></div>
+            <div class="bt-field bt-contrib hidden" data-field="f-amount"><label>Amount per period <input type="number" id="f-amount" value="1000" min="0" step="any"></label></div>
+            <div class="bt-field bt-contrib hidden" data-field="f-cn"><label>Add money every <input type="number" id="f-cn" value="1" min="1" step="1"></label></div>
+            <div class="bt-field bt-contrib hidden" data-field="f-cunit">
+              <label>Unit
+                <select id="f-cunit"><option value="months" selected>months</option><option value="days">days</option></select>
+              </label>
+            </div>
+            <div class="bt-field bt-va hidden" data-field="f-allowsell"><label class="bt-check"><input type="checkbox" id="f-allowsell"> Sell when above the target path</label></div>
           </fieldset>
-          <fieldset class="bt-fieldset">
-            <legend>Cash reserve</legend>
-            <label>Minimum cash (0 to 1) <input type="number" id="f-cash" value="0" min="0" max="1" step="any"></label>
-            <label>Deployment cap (above 0, at most 1) <input type="number" id="f-cap" value="1" min="0" max="1" step="any"></label>
-            <label class="bt-check"><input type="checkbox" id="f-noforce" checked disabled> No forced investment (unused weight stays in cash; always on)</label>
-          </fieldset>
-          <fieldset class="bt-fieldset">
-            <legend>Static sleeve (non-scored assets at fixed weights)</legend>
-            <div id="sleeve-rows"></div>
-            <button type="button" id="sleeve-add" class="btn-secondary">Add asset</button>
-          </fieldset>
-          <fieldset class="bt-fieldset">
-            <legend>Contributions</legend>
-            <label>Plan
-              <select id="f-plan">
-                <option value="lump" selected>Lump sum</option><option value="dca">DCA (fixed amount each period)</option>
-                <option value="va">Value averaging</option>
-              </select>
-            </label>
-            <label>Starting capital <input type="number" id="f-capital" value="10000" min="0" step="any"></label>
-            <label class="bt-contrib hidden">Amount per period <input type="number" id="f-amount" value="1000" min="0" step="any"></label>
-            <label class="bt-contrib hidden">Every <input type="number" id="f-cn" value="1" min="1" step="1"></label>
-            <label class="bt-contrib hidden">Unit
-              <select id="f-cunit"><option value="months" selected>months</option><option value="days">days</option></select>
-            </label>
-            <label class="bt-va hidden bt-check"><input type="checkbox" id="f-allowsell"> Allow selling down to the target path</label>
-            <label>Risk-free rate (annual, 0.02 = 2%) <input type="number" id="f-rf" value="0" min="0" step="any"></label>
-          </fieldset>
-          <fieldset class="bt-fieldset">
-            <legend>Costs, split and diagnostics</legend>
-            <label>Commission (basis points) <input type="number" id="f-comm" value="10" min="0" max="500" step="any"></label>
-            <label>Slippage (basis points) <input type="number" id="f-slip" value="10" min="0" max="500" step="any"></label>
-            <label>Out-of-sample share <input type="number" id="f-oos" value="0.3" min="0" max="1" step="any"></label>
-            <label>Minimum score coverage <input type="number" id="f-cov" value="0.6" min="0" max="1" step="any"></label>
-            <label>Horizon (days) <input type="number" id="f-horizon" value="252" min="1" step="1"></label>
-            <label>Quantile groups <input type="number" id="f-groups" value="5" min="2" step="1"></label>
-            <label>Seed <input type="number" id="f-seed" value="12345" step="1"></label>
-            <label class="bt-check"><input type="checkbox" id="f-wf"> Walk-forward</label>
-          </fieldset>
+
+          <details class="bt-advanced" id="bt-advanced">
+            <summary>Advanced settings (optional; the defaults suit most tests) <span id="bt-adv-changed" class="bt-badge hidden">changed from default</span></summary>
+            <fieldset class="bt-fieldset">
+              <legend>Trading rules</legend>
+              <div class="bt-field" data-field="f-mode">
+                <label>Rebalance mode
+                  <select id="f-mode">
+                    <option value="" selected>Auto (follow the schedule choice)</option>
+                    <option value="rebalance-to-target">Rebalance to target weights</option>
+                    <option value="signal-only">Signal-only (trade only when a rule fires)</option>
+                  </select>
+                </label>
+              </div>
+              <div class="bt-field" data-field="f-band"><label>Skip small trades (no-trade band, 0 to 1) <input type="number" id="f-band" value="0.2" min="0" max="1" step="any"></label></div>
+              <div class="bt-field" data-field="f-minhold"><label>Minimum hold (trading days) <input type="number" id="f-minhold" value="21" min="0" step="1"></label></div>
+              <div class="bt-field" data-field="f-cooldown"><label>Wait before buying back (cooldown, trading days) <input type="number" id="f-cooldown" value="21" min="0" step="1"></label></div>
+              <div class="bt-field" data-field="f-lag"><label>Trade delay (execution lag, 1 to 5 trading days) <input type="number" id="f-lag" value="1" min="1" max="5" step="1"></label></div>
+            </fieldset>
+            <fieldset class="bt-fieldset">
+              <legend>Position sizing</legend>
+              <div class="bt-field" data-field="f-weighting">
+                <label>Split the money (weighting)
+                  <select id="f-weighting">
+                    <option value="equal" selected>Equal</option><option value="score">By score</option>
+                    <option value="inverse-vol">Calmer stocks get more (inverse volatility)</option><option value="fixed">Fixed weights</option>
+                  </select>
+                </label>
+              </div>
+              <div class="bt-field bt-fixed bt-wide hidden" data-field="f-fixed">
+                <label>Fixed weights (SYMBOL=weight)
+                  <input type="text" id="f-fixed" placeholder="AAPL=0.2, MSFT=0.1">
+                </label>
+              </div>
+              <div class="bt-field bt-vol hidden" data-field="f-volwin"><label>Volatility window (trading days) <input type="number" id="f-volwin" value="63" min="2" step="1"></label></div>
+              <div class="bt-field" data-field="f-maxpos"><label>Most stocks held (1 to 100) <input type="number" id="f-maxpos" value="20" min="1" max="100" step="1"></label></div>
+              <div class="bt-field" data-field="f-maxw"><label>Largest share per stock (0 to 1) <input type="number" id="f-maxw" value="0.1" min="0" max="1" step="any"></label></div>
+            </fieldset>
+            <fieldset class="bt-fieldset">
+              <legend>Cash reserve</legend>
+              <div class="bt-field" data-field="f-cash"><label>Minimum cash (0 to 1) <input type="number" id="f-cash" value="0" min="0" max="1" step="any"></label></div>
+              <div class="bt-field" data-field="f-cap"><label>Most invested at once (deployment cap, above 0, at most 1) <input type="number" id="f-cap" value="1" min="0" max="1" step="any"></label></div>
+              <div class="bt-field" data-field="f-noforce"><label class="bt-check"><input type="checkbox" id="f-noforce" checked disabled> No forced investment (always on)</label></div>
+              <div class="bt-field" data-field="f-rf"><label>Risk-free rate (yearly, 0.02 = 2%) <input type="number" id="f-rf" value="0" min="0" step="any"></label></div>
+            </fieldset>
+            <fieldset class="bt-fieldset bt-field" data-field="sleeve-rows">
+              <legend>Fixed assets held all the time (static sleeve)</legend>
+              <div id="sleeve-rows"></div>
+              <button type="button" id="sleeve-add" class="btn-secondary">Add asset</button>
+            </fieldset>
+            <fieldset class="bt-fieldset">
+              <legend>Costs</legend>
+              <div class="bt-field" data-field="f-comm"><label>Commission (basis points) <input type="number" id="f-comm" value="10" min="0" max="500" step="any"></label></div>
+              <div class="bt-field" data-field="f-slip"><label>Slippage (basis points) <input type="number" id="f-slip" value="10" min="0" max="500" step="any"></label></div>
+            </fieldset>
+            <fieldset class="bt-fieldset">
+              <legend>Testing and diagnostics</legend>
+              <div class="bt-field" data-field="f-oos"><label>Held-back test share (out-of-sample, 0 to 1) <input type="number" id="f-oos" value="0.3" min="0" max="1" step="any"></label></div>
+              <div class="bt-field" data-field="f-cov"><label>Minimum score coverage (0 to 1) <input type="number" id="f-cov" value="0.6" min="0" max="1" step="any"></label></div>
+              <div class="bt-field" data-field="f-horizon"><label>Signal horizon (trading days) <input type="number" id="f-horizon" value="252" min="1" step="1"></label></div>
+              <div class="bt-field" data-field="f-groups"><label>Score groups (quantiles) <input type="number" id="f-groups" value="5" min="2" step="1"></label></div>
+              <div class="bt-field" data-field="f-seed"><label>Random seed <input type="number" id="f-seed" value="12345" step="1"></label></div>
+              <div class="bt-field" data-field="f-wf"><label class="bt-check"><input type="checkbox" id="f-wf"> Walk-forward test</label></div>
+            </fieldset>
+          </details>
+
           <div class="bt-actions">
-            <label class="bt-check"><input type="checkbox" id="f-signal"> Signal-only (no strategy figures)</label>
+            <div class="bt-field" data-field="f-signal"><label class="bt-check"><input type="checkbox" id="f-signal"> Signal check only (no portfolio figures)</label></div>
+            <button type="button" id="bt-check" class="btn-secondary">Check data</button>
             <button type="submit" id="bt-run" class="btn-primary">Run backtest</button>
+            <span id="bt-form-errors" class="bt-form-errors" role="alert"></span>
             <span id="bt-status" role="status" aria-live="polite"></span>
           </div>
         </form>
       </section>
+      <!-- Readiness check: what data is saved for the chosen stocks and what the run would give -->
+      <section id="bt-readiness" class="health-card hidden" aria-live="polite"></section>
       <section id="bt-result" class="hidden" aria-live="polite"></section>
       <section class="health-card" id="bt-saved-card">
         <h2 class="health-card-title">Saved runs</h2>

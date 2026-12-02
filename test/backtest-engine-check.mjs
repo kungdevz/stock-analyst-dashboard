@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { dataFor, baseConfig, chartOf, closesFor } from './backtest-fixtures.mjs';
 const require = createRequire(import.meta.url);
-const { runBacktest, assertPlainJson } = require('../lib/backtest/index.js');
+const { runBacktest, preflight, assertPlainJson } = require('../lib/backtest/index.js');
 const { fingerprint } = require('../lib/backtest/fingerprint.js');
 let fail = 0;
 const ok = (c, m) => { if (!c) { console.log('FAIL', m); fail++; } };
@@ -141,6 +141,42 @@ ok(a.strategy.allocationSeries.every((x) => Math.abs(x.stocks + x.staticSleeve +
   ok(short.verdict.level !== 'refused' || typeof short.verdict.hint === 'string', 'a refused short run still carries a hint');
   // A low-confidence result also gets plain messages
   ok(a.verdict.reasons.every((x) => typeof x.message === 'string'), 'low-confidence reasons have plain-English messages too');
+}
+
+// ---- preflight: the readiness check predicts the Verdict without simulating (Requirement 29)
+{
+  const cases = [
+    ['8 stocks', baseConfig(8), dataFor(8)],
+    ['3 stocks', baseConfig(3), dataFor(3)],
+    ['5 stocks', baseConfig(5), dataFor(5)],
+    ['12 stocks', baseConfig(12), dataFor(12)],
+    ['short range', { ...baseConfig(8), to: '2018-09-01' }, dataFor(8)],
+    ['late start', baseConfig(8, { from: '2023-08-01' }), dataFor(8)],
+    ['monthly', baseConfig(8, { strategy: { rebalance: { type: 'periodic', unit: 'months', every: 1 } } }), dataFor(8)],
+    ['25 stocks monthly', baseConfig(25, { strategy: { rebalance: { type: 'periodic', unit: 'months', every: 1 } } }), dataFor(25)]
+  ];
+  const noSt = dataFor(8);
+  for (const s of Object.keys(noSt.inputs)) noSt.inputs[s].records = [];
+  const { minScoreCoverage: _m, ...defaultCov } = baseConfig(8);
+  cases.push(['no statements', defaultCov, noSt]);
+  for (const [name, c, dd] of cases) {
+    const p = preflight(c, dd);
+    const r = runBacktest(c, dd);
+    ok(p.valid === true && ['ready', 'thin', 'blocked'].includes(p.readiness.level), `preflight (${name}) returns a readiness level: ${p.readiness?.level}`);
+    ok((p.readiness.level === 'blocked') === (r.verdict.level === 'refused'), `preflight (${name}) is blocked exactly when the Run is refused (${p.readiness.level} vs ${r.verdict.level})`);
+    if (r.verdict.level === 'ok') ok(p.readiness.level === 'ready', `preflight (${name}) is ready when the Run is ok`);
+    ok(p.readiness.reasons.every((x) => x.name !== 'completedTrades' && typeof x.message === 'string'), `preflight (${name}) never names the trade count, and every reason has a message`);
+    ok(p.readiness.level === 'ready' || typeof p.readiness.hint === 'string', `preflight (${name}) gives a hint unless ready`);
+    ok(JSON.stringify(assertPlainJson(p)) === JSON.stringify(p) && Array.isArray(p.coverage.perSymbol), `preflight (${name}) is plain JSON with per-stock coverage`);
+    if (name === 'no statements') ok(/npm run capture/.test(p.readiness.hint), 'preflight with no saved statements points at npm run capture');
+    if (name === 'short range' && p.readiness.level === 'blocked') ok(/too short|earlier start/.test(p.readiness.hint), `preflight with a short range gives the warm-up hint: ${p.readiness.hint}`);
+  }
+  const levels = new Set(cases.map(([, c, dd]) => preflight(c, dd).readiness.level));
+  ok(levels.has('ready') && levels.has('thin') && levels.has('blocked'), `the preflight cases cover ready, thin and blocked (${[...levels].join(', ')})`);
+  const inv = preflight({ ...baseConfig(8), from: '2021-01-01', to: '2020-01-01' }, dataFor(8));
+  ok(inv.valid === false && inv.errors.some((e) => e.setting === 'from'), 'preflight of an invalid config returns the validation errors');
+  const again = runBacktest(cfg, data);
+  ok(again.fingerprint === a.fingerprint && JSON.stringify(again) === JSON.stringify(a), 'runBacktest output is unchanged after preflight calls');
 }
 
 globalThis.fetch = realFetch;

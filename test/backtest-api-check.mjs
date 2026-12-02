@@ -88,13 +88,38 @@ try {
   ok(f.status === 502, 'a data failure returns 502');
   ok((await bad.backtest({ method: 'POST', path: PATH, body: cfg })).status === 502, 'a failed run frees the slot (no stuck 409)');
 
+  // ---- readiness check (Requirement 29): read-only, never saved, shares the one-at-a-time slot
+  const CHECK = '/api/backtest/check';
+  const runsBefore = (await call('GET', PATH)).body.runs.length;
+  r = await call('POST', CHECK, cfg);
+  ok(r.status === 200 && ['ready', 'thin', 'blocked'].includes(r.body.readiness?.level) && Array.isArray(r.body.coverage?.perSymbol), `POST /check with a valid Run_Config returns 200 with a readiness level (${r.body.readiness?.level})`);
+  ok(r.body.coverage.perSymbol.length === 8 && 'fy' in r.body.coverage.perSymbol[0] && 'priceFrom' in r.body.coverage.perSymbol[0], 'the check lists per-stock prices and saved statements');
+  ok((await call('GET', PATH)).body.runs.length === runsBefore, 'a check saves no run');
+  r = await call('POST', CHECK, { ...baseConfig(8), from: '2021-01-01', to: '2020-01-01' });
+  ok(r.status === 400 && r.body.errors.every((e) => typeof e.setting === 'string' && typeof e.message === 'string'), 'POST /check with an invalid Run_Config returns 400 with { setting, message }');
+  ok((await call('GET', CHECK)).status === 405, 'GET /check returns 405');
+  gate = new Promise((res) => { release = res; });
+  const busy = call('POST', PATH, { ...cfg, seed: 9 });
+  await new Promise((res) => setTimeout(res, 100));
+  ok((await call('POST', CHECK, cfg)).status === 409, 'a check while a Run is running returns 409');
+  release(); gate = null;
+  await busy;
+  ok((await bad.backtest({ method: 'POST', path: CHECK, body: cfg })).status === 502, 'a check whose data load fails returns 502');
+  {
+    const noRecords = { ...fixture, inputs: Object.fromEntries(Object.entries(fixture.inputs).map(([k, v]) => [k, { ...v, records: [] }])) };
+    const empty = createApi({ store, logger: quiet, backtestLoadData: async () => noRecords });
+    const { minScoreCoverage: _m, ...defCov } = cfg;
+    const e = await empty.backtest({ method: 'POST', path: CHECK, body: defCov });
+    ok(e.status === 200 && e.body.readiness.level === 'blocked' && /npm run capture/.test(e.body.readiness.hint), 'a check for stocks with no saved statements is blocked and says to run npm run capture');
+  }
+
   // ---- 403 on a non-local endpoint: no network call, no table access
   const remote = createStore({ endpoint: 'https://dynamodb.us-east-1.amazonaws.com', logger: quiet });
   const remoteApi = createApi({ store: remote, logger: quiet, backtestLoadData: loadData });
   const l0 = loads;
-  for (const [m, p, b] of [['GET', PATH], ['POST', PATH, cfg], ['GET', `${PATH}/x`], ['DELETE', `${PATH}/x`]]) {
+  for (const [m, p, b] of [['GET', PATH], ['POST', PATH, cfg], ['GET', `${PATH}/x`], ['DELETE', `${PATH}/x`], ['POST', '/api/backtest/check', cfg]]) {
     const x = await remoteApi.backtest({ method: m, path: p, body: b });
-    ok(x.status === 403 && x.body.error === NOT_LOCAL, `${m} ${p === PATH ? 'list' : 'one'} against a non-local endpoint returns 403 with the exact error`);
+    ok(x.status === 403 && x.body.error === NOT_LOCAL, `${m} ${p === PATH ? 'list' : p.endsWith('check') ? 'check' : 'one'} against a non-local endpoint returns 403 with the exact error`);
   }
   ok(loads === l0, 'a 403 loads no data');
 
@@ -113,6 +138,7 @@ try {
   ok((await anon('POST', PATH, cfg)) === 401, 'POST without a session returns 401');
   ok((await anon('GET', `${PATH}/x`)) === 401, 'GET one without a session returns 401');
   ok((await anon('DELETE', `${PATH}/x`)) === 401, 'DELETE without a session returns 401');
+  ok((await anon('POST', '/api/backtest/check', cfg)) === 401, 'POST /check without a session returns 401');
   await installFetchCookie(BASE);
   const j = async (method, path, body) => {
     const x = await fetch(BASE + path, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });

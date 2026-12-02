@@ -54,6 +54,9 @@ Default strategy rules (the owner can change any of them):
 - **Backtest_CLI**: The local command `npm run backtest` (`scripts/backtest.mjs`).
 - **Backtest_API**: The Express routes under `/api/backtest/`, registered in `server.js` only.
 - **Backtest_Page**: The page `backtest.html` and its script, opened from a link in the dashboard.
+- **Readiness_Check**: A read-only check before a Run (`POST /api/backtest/check`). It loads the same data as a Run and predicts the Verdict as `ready`, `thin` (the Run would be `low-confidence`) or `blocked` (the Run would be `refused`). It saves nothing and is not counted in the Trial_Count.
+- **Strategy_Template**: A named, ready-made partial Run_Config offered on the Backtest_Page as a starting point.
+- **Form_Validator**: The browser-side checks in `src/backtest-validate.js`. They mirror the server's Run_Config validation in plain words and name the form field to mark.
 - **Backtest_Store**: The part of `lib/store.js` that saves and reads backtest runs.
 - **Backtests_Table**: The DynamoDB Local table `stock-dashboard-local-backtests`, partition key `runId`.
 - **Metrics_Engine**: The scoring code in `src/metrics.js` (`computeMetrics`, `resolveScore`), the only place metric formulas are written.
@@ -539,6 +542,27 @@ Default strategy rules (the owner can change any of them):
 2. THE Backtest_Engine SHALL report each sleeve's contribution to the total return over the Run.
 3. THE result SHALL include the Allocation_Series and the per-sleeve contribution.
 4. THE Backtest_Page SHALL show the Allocation_Series as a stacked area over time and the per-sleeve contribution, and SHALL show a missing value as a gap.
+
+### Requirement 29: Page usability, input checks and explanations
+
+**User Story:** As an end user who is not a quant, I want the Backtest_Page to explain each setting, check what I type and tell me before a Run whether my data is enough, so that I can test my own strategy without wasting runs on mistakes or missing data.
+
+#### Acceptance Criteria
+
+1. THE Backtest_Page SHALL show a basic part that is always visible (market, stocks, start and end dates, Entry_Rule, Exit_Rule, Rebalance_Trigger with its interval, Contribution_Plan with starting capital, amount and cadence) and SHALL place every other setting in an Advanced section that is collapsed on load and keeps its defaults.
+2. THE Backtest_Page SHALL show a one-line hint under every setting and an "ⓘ" toggle that opens a longer explanation with an example; the toggle SHALL be a button operable from the keyboard that sets `aria-expanded`.
+3. THE Backtest_Page SHALL offer a collapsible "How a backtest works" guide covering what a backtest is, how this one works (Decision_Dates, scores from saved statements, the publication lag, the execution lag), the data it needs (the watchlist and `npm run capture`), how to read the Verdict and the figures, and its limits.
+4. WHEN the user presses Run or Check data, THE Form_Validator SHALL check every setting; WHEN a setting is invalid, THE Backtest_Page SHALL show a plain-English message next to it, mark it with `aria-invalid`, focus the first invalid setting, open the Advanced section when an invalid setting is inside it, state how many settings need fixing, and SHALL send no request.
+5. AFTER a failed check, THE Backtest_Page SHALL re-check on every edit and clear a message as soon as its setting is fixed, without moving the focus.
+6. THE Form_Validator SHALL give the same valid or invalid answer as the server's Run_Config validation, and SHALL use the same defaults; an empty number box takes the default, as on the server. The server SHALL stay the final authority.
+7. WHEN the Backtest_API answers 400, THE Backtest_Page SHALL show each error next to the setting it names, and SHALL show any error whose setting has no form field in the error panel.
+8. THE Backtest_API SHALL offer the Readiness_Check as `POST /api/backtest/check`: 200 with the readiness level, the reasons in plain words, a hint and the per-symbol Coverage_Report; 400 on an invalid Run_Config; 409 while a Run is in progress; 502 when the data cannot be loaded; 403 on a non-local endpoint; 401 without a session. It SHALL NOT save anything.
+9. THE Readiness_Check SHALL be `blocked` exactly when a Run on the same Run_Config and data would be `refused`, SHALL be `thin` when the Run would be `low-confidence` for a reason other than the completed-Trade count, and SHALL never name the Trade count, which is only known after a Run.
+10. WHEN the user presses Run and the form is valid, THE Backtest_Page SHALL first run the Readiness_Check: `ready` starts the Run; `thin` lists the warnings and offers "Run anyway"; `blocked` shows the reasons, the hint and the per-symbol data and does not start the Run. A "Check data" button SHALL run the Readiness_Check without starting a Run.
+11. THE Backtest_Page SHALL offer Strategy_Templates "Custom (start from the defaults)", "Buy quality, hold", "Momentum rotation" and "Monthly DCA into my watchlist", each with a description. Applying one SHALL reset every setting to its default first. After the user edits a setting, the picker SHALL show "Custom (edited)". Every Strategy_Template SHALL be a valid Run_Config.
+12. THE Backtest_Page SHALL offer "Use my watchlist", which fills the stocks from the signed-in user's watchlist for the chosen market and says when the watchlist has no stock of that market.
+13. THE Advanced section SHALL show a "changed from default" badge while any of its settings differs from the default.
+14. THE Backtest_Page SHALL keep every element id of Requirement 16, and the untouched form SHALL still send exactly the default Run_Config.
 
 ## Out of scope
 

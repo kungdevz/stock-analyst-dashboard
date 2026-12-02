@@ -2011,7 +2011,7 @@ body.signed-out .watchlist-bar { display: none; }
 .bt-warn { border-color: var(--accent-yellow); }
 .bt-error { border-color: var(--accent-red); }
 .bt-panel a.btn-primary { display: inline-block; text-decoration: none; }
-.bt-fieldset { border: 1px solid var(--border-color); border-radius: 8px; margin: 0 0 1rem; padding: 0.75rem 1rem; display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: flex-end; }
+.bt-fieldset { border: 1px solid var(--border-color); border-radius: 8px; margin: 0 0 1rem; padding: 0.75rem 1rem; display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: flex-start; }
 .bt-fieldset legend { color: var(--text-secondary); padding: 0 0.4rem; font-size: 0.9rem; }
 .backtest-page label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8rem; color: var(--text-secondary); }
 .backtest-page label.bt-check { flex-direction: row; align-items: center; gap: 0.4rem; }
@@ -2031,6 +2031,31 @@ body.signed-out .watchlist-bar { display: none; }
 .bt-verdict.low-confidence { background: var(--accent-yellow); color: #111; }
 .bt-verdict.refused { background: var(--accent-red); }
 .bt-hint { margin: 0.6rem 0 0; padding: 0.6rem 0.8rem; border-left: 3px solid var(--accent-yellow); background: rgba(234, 179, 8, 0.08); line-height: 1.45; }
+/* Backtest form help, inline errors, guide, Advanced, readiness (Requirement 29) */
+.bt-field { display: flex; flex-direction: column; gap: 0.2rem; max-width: 19rem; }
+.bt-field.bt-wide { flex: 1 1 28rem; max-width: none; }
+fieldset.bt-field { max-width: none; }
+.bt-fieldset > .bt-help-line, .bt-fieldset > .bt-help-more, .bt-fieldset > .bt-field-error, .bt-fieldset > .bt-template-desc { flex-basis: 100%; }
+.bt-help-line { margin: 0; font-size: 0.78rem; color: var(--text-muted); line-height: 1.35; }
+.bt-help-more { margin: 0.1rem 0 0; padding: 0.45rem 0.6rem; font-size: 0.8rem; line-height: 1.45; color: var(--text-secondary); background: var(--bg-tertiary); border-radius: 6px; }
+.bt-info { background: none; border: 1px solid var(--border-color); border-radius: 999px; color: var(--accent-blue); cursor: pointer; font-size: 0.75rem; line-height: 1; padding: 0.1rem 0.35rem; margin-left: 0.2rem; }
+.bt-info:focus-visible, .bt-advanced > summary:focus-visible, .bt-guide > summary:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
+.bt-field-error { margin: 0; font-size: 0.8rem; color: var(--accent-red); line-height: 1.35; }
+.backtest-page [aria-invalid="true"] { border-color: var(--accent-red) !important; box-shadow: 0 0 0 1px var(--accent-red); }
+.rule-term.bt-invalid, .rule-group.bt-invalid { outline: 1px dashed var(--accent-red); outline-offset: 3px; border-radius: 4px; }
+.bt-form-errors { color: var(--accent-red); font-size: 0.85rem; }
+.bt-inline-actions { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin-top: 0.2rem; }
+.bt-template-desc { margin: 0; }
+.bt-guide > summary, .bt-advanced > summary { cursor: pointer; }
+.bt-guide #bt-guide-body { line-height: 1.55; color: var(--text-secondary); }
+.bt-guide h3 { font-size: 1rem; margin: 1rem 0 0.3rem; color: var(--text-primary); }
+.bt-advanced { border: 1px dashed var(--border-color); border-radius: 8px; padding: 0.6rem 0.9rem; margin: 0 0 1rem; }
+.bt-advanced > summary { color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.4rem; }
+.bt-badge { display: inline-block; margin-left: 0.5rem; padding: 0.05rem 0.5rem; border-radius: 999px; background: var(--accent-yellow); color: #111; font-size: 0.75rem; font-weight: 600; }
+.bt-readiness-level { display: inline-block; padding: 0.15rem 0.7rem; border-radius: 999px; font-weight: 700; }
+.bt-readiness-level.ready { background: var(--accent-green); }
+.bt-readiness-level.thin { background: var(--accent-yellow); color: #111; }
+.bt-readiness-level.blocked { background: var(--accent-red); }
 .bt-segments { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: var(--spacing-md); }
 .bt-segment h3 { margin: 0 0 0.5rem; font-size: 1.05rem; }
 .bt-figs { width: 100%; border-collapse: collapse; font-family: var(--font-mono); }

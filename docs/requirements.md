@@ -519,7 +519,7 @@ Accessed through the local Express server, which caches responses in the DynamoD
 | `/api/auth/*` (`signin`, `new-password`, `otp`, `forgot`, `reset`, `signout`, `signout-all`, `session`) | Invite-only sign-in with Cognito; the only `/api` routes that need no session |
 | `/api/me`, `POST /api/me/password` | Profile (display name, watchlist up to 50 symbols) and password change |
 | `/api/admin/users` | Administrator only: list, invite, resend, disable, enable, delete users |
-| `/api/backtest/*` | Localhost only, see Backtest below |
+| `/api/backtest/runs*`, `POST /api/backtest/check` | Localhost only, see Backtest below |
 
 **DynamoDB tables.** `stock-dashboard-${Stage}-` followed by `cache` (TTL), `snapshots` (TTL), `sessions` (GSI `byUser`, TTL), `users` and `periods` (TTL). Locally the Stage is `local`. The `backtests` table exists only on DynamoDB Local.
 
@@ -651,5 +651,6 @@ Owner spec: `.kiro/specs/backtest`. The feature runs only against DynamoDB Local
 | `GET /api/backtest/runs/:runId` | One full result; 404 if unknown |
 | `POST /api/backtest/runs` | Validate (400), run, save, return `{ runId, verdict }`; 409 while another run is in progress |
 | `DELETE /api/backtest/runs/:runId` | Delete a saved run |
+| `POST /api/backtest/check` | Readiness check: validates, loads the same data as a run and returns `{ readiness, coverage, universe }` with `readiness` of `blocked` (a run would be refused), `thin` (a run would be low-confidence) or `ready`. No simulation, nothing saved, not a trial; 400 invalid, 401 no session, 403 non-local endpoint, 409 while a run is in progress, 502 data cannot be loaded |
 **Backtests_Table:** `stock-dashboard-local-backtests` (partition key `runId`), created by `ensureTables()` only against a local endpoint. It holds one summary item per run; the full gzipped result goes to the cache table under `backtest:result:<runId>`. It is not in `template.yaml`.
-**Command:** `npm run backtest` (see README). **Page:** `backtest.html`. A backtest cannot promise profit and is not investment advice.
+**Command:** `npm run backtest` (see README). **Page:** `backtest.html`, with browser-side validation matching the server's, per-setting help and settings templates, a "Check data" button that calls the readiness check (Run also calls it first, and does not start a run that would be refused; a thin result offers "Run anyway"), basic settings with the expert ones in a collapsed Advanced section, a "How a backtest works" guide, and "Use my watchlist" (`src/backtest-validate.js`, `backtest-help.js`, `backtest-templates.js`; check: `npm run test:backtest-form`). A backtest cannot promise profit and is not investment advice.

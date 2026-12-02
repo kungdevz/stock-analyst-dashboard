@@ -8,6 +8,7 @@
     "capture": "node scripts/capture.mjs",
     "backtest": "node scripts/backtest.mjs",
     "test:backtest-ui": "node test/backtest-ui-check.mjs",
+    "test:backtest-form": "node test/backtest-form-check.mjs",
     "seed:auth": "node scripts/seed-auth.mjs",
     "mailbox": "node scripts/dev-mailbox.mjs",
     "check:template": "node scripts/check-template.mjs"

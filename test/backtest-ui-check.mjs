@@ -78,13 +78,24 @@ try {
   // The test answers POST /runs; every other request goes to the real server
   const posts = [];
   let postMode = () => ({ status: 200, body: { runId: ids.good, verdict: good.verdict } });
+  // The readiness check (POST /check) is answered by the test too; "ready" unless a check sets another answer
+  const checks = [];
+  const READY = { status: 200, body: { readiness: { level: 'ready', reasons: [] }, coverage: { usableDecisionDates: 14, perSymbol: [] } } };
+  let checkMode = () => READY;
+  let meMode = null; // when set, GET /api/me is answered by the test (the watchlist)
   await page.setRequestInterception(true);
   page.on('request', (req) => {
-    if (req.method() === 'POST' && new URL(req.url()).pathname === PATH) {
+    const p = new URL(req.url()).pathname;
+    const answer = (a) => req.respond({ status: a.status, contentType: 'application/json', body: JSON.stringify(a.body) });
+    if (req.method() === 'POST' && p === PATH) {
       posts.push(JSON.parse(req.postData() || 'null'));
-      const a = postMode(posts.length);
-      return req.respond({ status: a.status, contentType: 'application/json', body: JSON.stringify(a.body) });
+      return answer(postMode(posts.length));
     }
+    if (req.method() === 'POST' && p === '/api/backtest/check') {
+      checks.push(JSON.parse(req.postData() || 'null'));
+      return answer(checkMode(checks.length));
+    }
+    if (req.method() === 'GET' && p === '/api/me' && meMode) return answer(meMode());
     req.continue();
   });
   const dialogs = [];
@@ -94,6 +105,10 @@ try {
   const exists = async (sel) => (await page.$(sel)) !== null;
   const textOf = (sel) => page.$eval(sel, (el) => el.textContent.trim());
   const waitResult = (id) => page.waitForFunction((rid) => document.querySelector('#bt-verdict .health-note')?.textContent.includes(rid), { timeout: 15000 }, id);
+  // Waits for the n-th POST /runs and for the page to be idle again (a shown result may already carry the same runId)
+  const until = async (fn, ms = 15000) => { const t = Date.now(); while (!fn()) { if (Date.now() - t > ms) throw new Error('timed out waiting'); await sleep(50); } };
+  const idle = () => page.waitForFunction(() => !document.getElementById('bt-run').disabled && !document.getElementById('bt-check').disabled, { timeout: 15000 });
+  const ranTo = async (n) => { await until(() => posts.length >= n); await idle(); };
   const openSaved = async (id) => { await page.click(`tr[data-run-id="${id}"] .run-open`); await waitResult(id); };
 
   // ---- the dashboard header links to the page, and the server serves it
@@ -121,11 +136,37 @@ try {
   ok(form.entry.join(' ') === 'health >= 3.5' && form.exit.join(' ') === 'health < 3', 'the default rules are health >= 3.5 (entry) and health < 3 (exit)');
   ok(form.controls && form.fieldCount > 100, `the form has the trigger, mode, weighting, cash, plan, sleeve and signal-only controls; the field list has ${form.fieldCount} entries from the catalog`);
 
+  // ---- layout and help (Requirement 29): Basic visible, Advanced collapsed, hints, ⓘ toggles, guide
+  const layout = await page.evaluate(() => ({
+    advOpen: document.getElementById('bt-advanced').open, guideOpen: document.getElementById('bt-guide').open,
+    badge: document.getElementById('bt-adv-changed').classList.contains('hidden'),
+    hints: document.querySelectorAll('.bt-help-line').length, infos: document.querySelectorAll('button.bt-info[aria-expanded="false"]').length,
+    advIds: ['f-band', 'f-comm', 'f-oos', 'f-seed', 'f-weighting', 'f-cash', 'sleeve-add', 'f-wf'].every((id) => document.getElementById(id).closest('#bt-advanced')),
+    basicIds: ['f-market', 'f-universe', 'f-from', 'f-to', 'rule-entry', 'rule-exit', 'f-trigger', 'f-every', 'f-plan', 'f-capital'].every((id) => !document.getElementById(id).closest('#bt-advanced')),
+    described: document.getElementById('f-universe').getAttribute('aria-describedby'),
+    template: document.getElementById('f-template').value, templates: document.querySelectorAll('#f-template option:not([hidden])').length
+  }));
+  ok(layout.advOpen === false && layout.badge, 'Advanced settings are collapsed on load and show no "changed" badge');
+  ok(layout.advIds && layout.basicIds, 'expert settings are inside Advanced; stocks, dates, rules, schedule and money plan are in the basic part');
+  ok(layout.hints >= 35 && layout.infos === layout.hints, `every setting has a hint and an ⓘ toggle (${layout.hints})`);
+  ok(layout.described === 'hint-f-universe err-f-universe', 'an input is described by its hint and its error line');
+  ok(layout.template === 'custom' && layout.templates === 4, 'the template picker offers four templates and starts on Custom');
+  ok(!(await visible('#more-f-universe')), 'the longer explanation starts hidden');
+  await page.click('#hint-f-universe .bt-info');
+  ok(await visible('#more-f-universe') && (await page.$eval('#hint-f-universe .bt-info', (b) => b.getAttribute('aria-expanded'))) === 'true', 'ⓘ opens the longer explanation and sets aria-expanded');
+  await page.focus('#hint-f-universe .bt-info');
+  await page.keyboard.press('Enter');
+  ok(!(await visible('#more-f-universe')), 'ⓘ works from the keyboard and closes the explanation again');
+  await page.click('#bt-guide > summary');
+  ok(await page.$eval('#bt-guide', (d) => d.open) && /npm run capture/.test(await textOf('#bt-guide-body')), 'the "How a backtest works" guide opens and explains the data it needs');
+  await page.click('#bt-guide > summary');
+
   // ---- run flow with the untouched form: the body is the default Run_Config
   await page.click('#bt-run');
   await waitResult(ids.good);
   const first = posts[0];
   ok(posts.length === 1 && !('signalOnly' in first), 'Run sends one POST /api/backtest/runs without signalOnly');
+  ok(checks.length === 1 && JSON.stringify(checks[0]) === JSON.stringify(first), 'Run first checks the data with the same Run_Config (POST /check), then runs when it is ready');
   assert.deepEqual(withDefaults(first), withDefaults({}));
   ok(true, 'the untouched form sends exactly the engine defaults (same Run_Config as withDefaults({}))');
   ok(validate({ ...first, universe: ['S0'] }).valid, 'the default body is a valid Run_Config');
@@ -219,6 +260,7 @@ try {
   await page.type('#f-universe', 's0, s1, s2');
   await page.select('#f-trigger', 'signal');
   ok(!(await visible('.bt-periodic')), 'a signal-driven trigger hides the periodic interval');
+  await page.click('#bt-advanced > summary'); // the sizing, cash and sleeve settings are under Advanced
   await page.select('#f-weighting', 'fixed');
   await page.type('#f-fixed', 'S0=0.2, S1=0.1');
   await page.select('#f-plan', 'dca');
@@ -254,21 +296,124 @@ try {
   const verdict = validate(body);
   ok(verdict.valid, `the builder output is a valid Run_Config for the engine${verdict.valid ? '' : ': ' + JSON.stringify(verdict.errors)}`);
 
-  // ---- API error shows the message, its reasons and Retry; Retry repeats the run
+  // ---- API errors: a 400 goes next to the setting it names, an unknown setting and a 500 go to the panel with Retry
   const before = posts.length;
   postMode = (n) => (n === before + 1
     ? { status: 400, body: { error: 'Invalid Run_Config', errors: [{ setting: 'entry', message: 'bad rule' }] } }
-    : n === before + 2 ? { status: 500, body: { error: 'boom' } } : { status: 200, body: { runId: ids.good, verdict: good.verdict } });
+    : n === before + 2 ? { status: 400, body: { error: 'Invalid Run_Config', errors: [{ setting: 'mystery', message: 'odd value' }] } }
+      : n === before + 3 ? { status: 500, body: { error: 'boom' } } : { status: 200, body: { runId: ids.good, verdict: good.verdict } });
+  await page.click('#bt-run');
+  await page.waitForFunction(() => !document.getElementById('err-rule-entry').classList.contains('hidden'));
+  ok(/bad rule/.test(await textOf('#err-rule-entry')) && !(await visible('#bt-error')), 'a server 400 is shown next to the setting it names (the buy rule), not in the error panel');
+  ok(/1 setting needs fixing/.test(await textOf('#bt-form-errors')), 'the Run button area says how many settings need fixing');
   await page.click('#bt-run');
   await page.waitForSelector('#bt-error:not(.hidden)');
-  ok((await textOf('#bt-error-message')) === 'Invalid Run_Config' && /entry: bad rule/.test(await textOf('#bt-error-list')), 'a 400 shows the message and the named setting');
-  await page.click('#bt-retry');
-  await page.waitForFunction((n) => document.getElementById('bt-error-message').textContent === 'boom', {}, before);
-  ok(posts.length === before + 2 && JSON.stringify(posts[before]) === JSON.stringify(posts[before + 1]), 'Retry sends the same Run_Config again');
+  ok((await textOf('#bt-error-message')) === 'Invalid Run_Config' && /mystery: odd value/.test(await textOf('#bt-error-list')), 'a 400 for a setting with no form field falls back to the error panel');
+  await page.click('#bt-run');
+  await page.waitForFunction(() => document.getElementById('bt-error-message').textContent === 'boom');
   ok(await visible('#bt-error') && await visible('#bt-retry'), 'a 500 shows the error message and a Retry button');
   await page.click('#bt-retry');
-  await waitResult(ids.good);
-  ok(posts.length === before + 3 && !(await visible('#bt-error')), 'Retry succeeds, shows the result and hides the error');
+  await ranTo(before + 4);
+  ok(posts.length === before + 4 && JSON.stringify(posts[before + 2]) === JSON.stringify(posts[before + 3]), 'Retry sends the same Run_Config again');
+  ok(!(await visible('#bt-error')), 'Retry succeeds, shows the result and hides the error');
+
+  // ---- templates: Custom resets everything, Momentum fills the rules, edits show "Custom (edited)"
+  await page.select('#f-template', 'custom');
+  const reset = await page.evaluate(() => ({
+    universe: document.getElementById('f-universe').value, weighting: document.getElementById('f-weighting').value,
+    trigger: document.getElementById('f-trigger').value, sleeves: document.querySelectorAll('#sleeve-rows .sleeve-row').length,
+    entryTerms: document.querySelectorAll('#rule-entry .rule-term').length, plan: document.getElementById('f-plan').value,
+    badge: document.getElementById('bt-adv-changed').classList.contains('hidden')
+  }));
+  ok(reset.universe === '' && reset.weighting === 'equal' && reset.trigger === 'periodic' && reset.sleeves === 0 && reset.entryTerms === 1 && reset.plan === 'lump' && reset.badge, 'choosing Custom resets the form to the defaults');
+  await page.select('#f-template', 'momentum');
+  const mom = await page.evaluate(() => ({
+    entry: document.querySelector('#rule-entry .rule-field').value, exit: document.querySelector('#rule-exit .rule-field').value,
+    weighting: document.getElementById('f-weighting').value, every: document.getElementById('f-every').value,
+    desc: document.getElementById('bt-template-desc').textContent, badge: !document.getElementById('bt-adv-changed').classList.contains('hidden')
+  }));
+  ok(mom.entry === 'sleeve:momentum' && mom.exit === 'sleeve:momentum' && mom.weighting === 'score' && mom.every === '1', 'Momentum rotation fills the buy and sell rules, score weighting and a monthly schedule');
+  ok(/rising/.test(mom.desc) && mom.badge, 'the template description is shown, and the Advanced badge shows the changed weighting');
+  await page.$eval('#f-capital', (e) => { e.value = '5000'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  ok((await page.$eval('#f-template', (s) => s.options[s.selectedIndex].textContent)) === 'Custom (edited)', 'editing a setting after a template shows "Custom (edited)"');
+  meMode = () => ({ status: 200, body: { email: 'x', displayName: '', watchlist: ['S0', 'S1', 'PTT.BK'], isAdmin: false } });
+  await page.select('#f-template', 'watchlist-dca');
+  await page.waitForFunction(() => document.getElementById('f-universe').value !== '');
+  ok((await page.$eval('#f-universe', (e) => e.value)) === 'S0, S1' && /2 stocks from your watchlist \(1 from the other market left out\)/.test(await textOf('#bt-watchlist-note')), 'the DCA template fills the stocks from the watchlist of the chosen market');
+  const nPosts = posts.length;
+  await page.click('#bt-run');
+  await ranTo(nPosts + 1);
+  const dca = posts[posts.length - 1];
+  ok(posts.length === nPosts + 1 && dca.universe.join() === 'S0,S1' && dca.contribution.plan === 'dca' && dca.contribution.amount === 1000 && dca.contribution.every.n === 1 && validate(dca).valid, 'the DCA template sends a valid Run_Config with the watchlist and 1,000 a month');
+  meMode = () => ({ status: 200, body: { email: 'x', displayName: '', watchlist: [], isAdmin: false } });
+  await page.click('#bt-use-watchlist');
+  await page.waitForFunction(() => /empty/.test(document.getElementById('bt-watchlist-note').textContent));
+  ok(/Star stocks on the dashboard/.test(await textOf('#bt-watchlist-note')), 'an empty watchlist says to star stocks on the dashboard');
+  meMode = null;
+  await page.select('#f-template', 'custom');
+
+  // ---- inline errors block Run: nothing is sent until they are fixed
+  const setVal = (sel, v) => page.$eval(sel, (e, x) => { e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+  let p0 = posts.length, c0 = checks.length;
+  await setVal('#f-from', '2025-01-01');
+  await setVal('#f-to', '2024-01-01');
+  await page.click('#bt-run');
+  ok(await visible('#err-f-to') && (await textOf('#err-f-to')) === 'The end date must be after the start date.', 'an end date before the start date is shown next to the end date in plain words');
+  const focusState = await page.evaluate(() => ({ inv: document.getElementById('f-to').getAttribute('aria-invalid'), active: document.activeElement.id || document.activeElement.tagName }));
+  ok(focusState.inv === 'true' && focusState.active === 'f-to', `the bad field is marked aria-invalid and gets the focus (${focusState.active})`);
+  ok(posts.length === p0 && checks.length === c0, 'with an error, Run sends nothing (no check, no run)');
+  await setVal('#f-to', '');
+  ok(!(await visible('#err-f-to')) && !(await page.$eval('#f-to', (e) => e.hasAttribute('aria-invalid'))), 'fixing the field clears its error at once');
+  await setVal('#f-from', '');
+  await setVal('#rule-exit .rule-v1', '');
+  await page.click('#bt-run');
+  ok(await visible('#err-rule-exit') && /Sell rule: In the condition, enter a number/.test(await textOf('#err-rule-exit')) && (await exists('#rule-exit .rule-term.bt-invalid')), 'an empty rule value is marked on its condition with a plain message');
+  ok(posts.length === p0 && checks.length === c0, 'an empty rule value blocks the run');
+  await setVal('#rule-exit .rule-v1', '3');
+  ok(!(await exists('#rule-exit .bt-invalid')) && !(await visible('#err-rule-exit')), 'fixing the rule value clears the mark');
+  await setVal('#f-universe', 'S0, S1');
+  await page.select('#f-weighting', 'fixed');
+  await setVal('#f-fixed', 'S0=0.7, S1=0.5');
+  await page.$eval('#bt-advanced', (d) => { d.open = false; });
+  await page.click('#bt-run');
+  ok(await visible('#err-f-fixed') && /add up to 1\.2; the total must be 1 or less/.test(await textOf('#err-f-fixed')), 'fixed weights above 1 give the total in the message');
+  ok(await page.$eval('#bt-advanced', (d) => d.open), 'an error inside Advanced opens the Advanced section');
+  ok(posts.length === p0 && checks.length === c0, 'fixed weights above 1 block the run');
+  await page.select('#f-template', 'custom');
+
+  // ---- readiness: blocked does not run, thin offers Run anyway, Check data never runs, a failed check has Retry
+  const BLOCKED = {
+    status: 200, body: {
+      readiness: { level: 'blocked', reasons: [{ name: 'usableDecisionDates', value: 0, limit: 4, message: 'Only 0 rebalance dates could be scored; at least 4 are needed for a result.' }], hint: 'No saved financial statements were found for these stocks. Add the stocks to your watchlist and run npm run capture.' },
+      coverage: { usableDecisionDates: 0, perSymbol: [{ symbol: 'S0', priceFrom: '2020-01-02', priceTo: '2026-01-02', fy: 0, quarters: 0, usableCount: 0, excludedReason: 'no saved financial statements for this stock (run npm run capture)' }] }
+    }
+  };
+  checkMode = () => BLOCKED;
+  p0 = posts.length; c0 = checks.length;
+  await page.click('#bt-run');
+  await page.waitForFunction(() => document.getElementById('bt-readiness-level')?.dataset.level === 'blocked' && !document.getElementById('bt-run').disabled);
+  ok((await page.$eval('#bt-readiness-level', (e) => e.dataset.level)) === 'blocked' && /would be refused/.test(await textOf('#bt-readiness-level')), 'a blocked check says the run would be refused');
+  ok(/npm run capture/.test(await textOf('#bt-readiness-hint')) && (await page.$$('#bt-readiness-table tbody tr')).length === 1, 'the data check shows what to do and the saved data per stock');
+  ok(checks.length === c0 + 1 && posts.length === p0 && !(await exists('#bt-run-anyway')), 'a blocked check does not run and offers no Run anyway');
+  checkMode = () => ({ status: 200, body: { readiness: { level: 'thin', reasons: [{ name: 'spanYears', message: 'The test covers 2.1 years; 3 or more years are needed to see a full market cycle.' }], hint: 'You can run it anyway.' }, coverage: { usableDecisionDates: 8, perSymbol: [] } } });
+  await page.click('#bt-run');
+  await page.waitForFunction(() => document.getElementById('bt-readiness-level')?.dataset.level === 'thin' && !document.getElementById('bt-run').disabled);
+  ok(posts.length === p0 && await exists('#bt-run-anyway') && /Low confidence/.test(await textOf('#bt-readiness-level')), 'a thin check warns about Low confidence and waits');
+  await page.click('#bt-run-anyway');
+  await ranTo(p0 + 1);
+  ok(posts.length === p0 + 1, 'Run anyway starts the run');
+  checkMode = () => READY;
+  c0 = checks.length; p0 = posts.length;
+  await page.click('#bt-check');
+  await page.waitForFunction((n) => document.getElementById('bt-readiness-level')?.dataset.level === 'ready' && !document.getElementById('bt-check').disabled, {}, c0);
+  ok(checks.length === c0 + 1 && posts.length === p0, 'Check data checks without running, even when the data is ready');
+  checkMode = (n) => (n === c0 + 2 ? { status: 500, body: { error: 'check failed' } } : READY);
+  await page.click('#bt-check');
+  await page.waitForFunction(() => document.getElementById('bt-error-message').textContent === 'check failed');
+  ok(await visible('#bt-retry'), 'a failed check shows the error with Retry');
+  await page.click('#bt-retry');
+  await page.waitForFunction((n) => !document.getElementById('bt-check').disabled && document.getElementById('bt-error').classList.contains('hidden'), {}, c0);
+  ok(checks.length === c0 + 3 && posts.length === p0, 'Retry repeats the check');
 
   // ---- saved runs: delete asks first, then removes the run
   postMode = () => ({ status: 200, body: { runId: ids.good, verdict: good.verdict } });

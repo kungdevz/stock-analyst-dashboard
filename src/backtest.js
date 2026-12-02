@@ -1,5 +1,10 @@
 // Backtest page: settings form, result view and saved runs. Reads everything from /api/backtest/*
 // (Express only, behind the sign-in guard). The page computes nothing: every figure comes from the saved result.
+// Before a run, the form is checked in the browser (src/backtest-validate.js) and the data is checked by
+// POST /api/backtest/check (readiness); the server stays the final authority (Requirement 29).
+import { checkForm, SETTING_FIELD, marketOf } from './backtest-validate.js';
+import { HELP, GUIDE_HTML } from './backtest-help.js';
+import { TEMPLATES } from './backtest-templates.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const GAP = '—';
@@ -56,11 +61,13 @@ function showFailure(res, retry) {
 // ---- rule builder ----
 let FIELD_OPTIONS = '<option value="health">Overall health score</option>';
 const OPS = ['>=', '>', '<=', '<', '==', 'between'];
+let KNOWN; // catalog keys for the browser checks; undefined when the catalog did not load (the server still checks)
 async function loadFieldOptions() {
   const sleeves = '<option value="sleeve:value">Value sleeve score</option><option value="sleeve:quality">Quality sleeve score</option><option value="sleeve:momentum">Momentum sleeve score</option>';
   let html = `<optgroup label="Scores"><option value="health">Overall health score</option>${sleeves}</optgroup>`;
   try {
     const cat = await (await fetch('data/metrics-catalog.json')).json();
+    KNOWN = { categoryIds: new Set(cat.categories.map((c) => c.id)), metricKeys: new Set(cat.categories.flatMap((c) => c.metrics.map((m) => m.key))) };
     html += `<optgroup label="Category scores">${cat.categories.map((c) => `<option value="category:${esc(c.id)}">${esc(c.name)} (category score)</option>`).join('')}</optgroup>`;
     html += `<optgroup label="Metric scores (1 to 5)">${cat.categories.flatMap((c) => c.metrics.map((m) => `<option value="score:${esc(m.key)}">${esc(m.name)} (score)</option>`)).join('')}</optgroup>`;
     html += `<optgroup label="Metric values">${cat.categories.flatMap((c) => c.metrics.map((m) => `<option value="value:${esc(m.key)}">${esc(m.name)} (value)</option>`)).join('')}</optgroup>`;
@@ -103,10 +110,25 @@ function groupEl(level, mode = 'all', n = 2) {
   sync();
   return el;
 }
-function mountRule(container, term) {
+// Builds any Signal_Rule (a term, or all/any/atLeast-of groups) into the builder.
+function ruleChildren(rule) { return rule.all || rule.any || rule.of || []; }
+function ruleMode(rule) { return rule.all ? 'all' : rule.any ? 'any' : 'atLeast'; }
+function fillGroup(groupNode, items, level) {
+  const kids = groupNode.querySelector(':scope > .rule-children');
+  for (const r of items) {
+    if ('field' in r || 'op' in r) kids.append(termEl(r));
+    else {
+      const g = groupEl(level + 1, ruleMode(r), r.atLeast ?? 2);
+      fillGroup(g, ruleChildren(r), level + 1);
+      kids.append(g);
+    }
+  }
+}
+function mountRule(container, rule) {
   container.innerHTML = '';
-  const root = groupEl(1);
-  root.querySelector('.rule-children').append(termEl(term));
+  const isTerm = 'field' in rule || 'op' in rule;
+  const root = isTerm ? groupEl(1) : groupEl(1, ruleMode(rule), rule.atLeast ?? 2);
+  fillGroup(root, isTerm ? [rule] : ruleChildren(rule), 1);
   container.append(root);
 }
 document.addEventListener('click', (e) => {
@@ -377,13 +399,251 @@ async function deleteRun(id) {
   clearProblems();
   await loadSaved();
 }
+// ---- help text: a hint under each setting, an ⓘ toggle for more, and the guide ----
+function renderHelp() {
+  $('bt-guide-body').innerHTML = GUIDE_HTML;
+  for (const box of document.querySelectorAll('.bt-field[data-field]')) {
+    const id = box.dataset.field;
+    const h = HELP[id];
+    if (!h) continue;
+    const hint = document.createElement('p');
+    hint.className = 'bt-help-line';
+    hint.id = `hint-${id}`;
+    hint.innerHTML = `<span>${esc(h.hint)}</span> <button type="button" class="bt-info" aria-expanded="false" aria-controls="more-${id}" aria-label="More about this setting">ⓘ</button>`;
+    const more = document.createElement('p');
+    more.className = 'bt-help-more hidden';
+    more.id = `more-${id}`;
+    more.textContent = h.more;
+    const err = document.createElement('p');
+    err.className = 'bt-field-error hidden';
+    err.id = `err-${id}`;
+    if (box.tagName === 'FIELDSET') { box.querySelector('legend').after(hint, more); box.append(err); } else box.append(hint, more, err);
+    const input = $(id);
+    if (input && /^(INPUT|SELECT)$/.test(input.tagName)) input.setAttribute('aria-describedby', `hint-${id} err-${id}`);
+  }
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button.bt-info');
+  if (!b) return;
+  const more = $(b.getAttribute('aria-controls'));
+  const open = b.getAttribute('aria-expanded') !== 'true';
+  b.setAttribute('aria-expanded', String(open));
+  more.classList.toggle('hidden', !open);
+});
+
+// ---- inline errors: marked next to the setting, Run is blocked until they are fixed ----
+let validated = false; // after the first failed check, the form is re-checked on every edit
+function clearFieldErrors() {
+  document.querySelectorAll('.bt-field-error').forEach((e) => { e.textContent = ''; e.classList.add('hidden'); });
+  document.querySelectorAll('#bt-form [aria-invalid="true"]').forEach((e) => e.removeAttribute('aria-invalid'));
+  document.querySelectorAll('#bt-form .bt-invalid').forEach((e) => e.classList.remove('bt-invalid'));
+  $('bt-form-errors').textContent = '';
+}
+// The builder element of a rule problem. path [] is the rule itself: its lone term, or the top group.
+function ruleNodeAt(container, path) {
+  const root = container.querySelector('.rule-group');
+  if (!root) return null;
+  const kids = root.querySelector(':scope > .rule-children').children;
+  if (!path || !path.length) return kids.length === 1 && kids[0].classList.contains('rule-term') ? kids[0] : root;
+  let node = root;
+  for (const i of path) node = node?.querySelector(':scope > .rule-children')?.children[i];
+  return node || root;
+}
+function focusTarget(p) {
+  if (p.field === 'rule-entry' || p.field === 'rule-exit') {
+    const n = ruleNodeAt($(p.field), p.path);
+    return n?.classList.contains('rule-term') ? n.querySelector('.rule-v1') : n?.querySelector('select, input');
+  }
+  if (p.field === 'sleeve-rows') return $('sleeve-rows').querySelector('input') || $('sleeve-add');
+  return $(p.field);
+}
+// focus: true when Run or Check was pressed (focus the first bad field, open Advanced if needed); false while typing
+function showFieldErrors(problems, { focus = true } = {}) {
+  clearFieldErrors();
+  if (!problems.length) return;
+  const byField = new Map();
+  for (const p of problems) { if (!byField.has(p.field)) byField.set(p.field, []); byField.get(p.field).push(p); }
+  const hiddenMessages = [];
+  for (const [field, list] of byField) {
+    const err = $(`err-${field}`);
+    const box = err?.closest('.bt-field');
+    if (box && box.closest('.hidden')) hiddenMessages.push(...list.map((p) => p.message)); // a setting the current choices hide
+    if (err) { err.innerHTML = list.map((p) => esc(p.message)).join('<br>'); err.classList.remove('hidden'); }
+    const target = $(field);
+    if (target && /^(INPUT|SELECT)$/.test(target.tagName)) target.setAttribute('aria-invalid', 'true');
+    for (const p of list) {
+      if (!p.path) continue;
+      const n = ruleNodeAt($(field), p.path);
+      if (!n) continue;
+      n.classList.add('bt-invalid');
+      if (n.classList.contains('rule-term')) n.querySelectorAll('input:not(.hidden), select').forEach((x) => x.setAttribute('aria-invalid', 'true'));
+    }
+  }
+  const n = byField.size;
+  $('bt-form-errors').textContent = `${n === 1 ? '1 setting needs' : `${n} settings need`} fixing (marked in red).${hiddenMessages.length ? ` ${hiddenMessages.join(' ')}` : ''}`;
+  if (!focus) return;
+  if (problems.some((p) => $(p.field)?.closest('#bt-advanced'))) $('bt-advanced').open = true;
+  focusTarget(problems[0])?.focus();
+}
+// A 400 from the server: errors go next to their setting; anything unmapped goes to the error panel.
+function showServerErrors(res, retry) {
+  if (res.status !== 400 || !Array.isArray(res.data?.errors) || !res.data.errors.length) return showFailure(res, retry);
+  const mapped = [], unmapped = [];
+  for (const e of res.data.errors) {
+    const field = SETTING_FIELD[e.setting];
+    if (field && $(`err-${field}`)) mapped.push({ field, message: e.message || String(e) });
+    else unmapped.push(e);
+  }
+  clearProblems();
+  validated = true;
+  showFieldErrors(mapped);
+  if (unmapped.length) showFailure({ ...res, data: { ...res.data, errors: unmapped } }, retry);
+  return true;
+}
+function checkedConfig() {
+  const cfg = buildConfig();
+  const problems = checkForm(cfg, KNOWN);
+  if (problems.length) { validated = true; showFieldErrors(problems); return null; }
+  clearFieldErrors();
+  return cfg;
+}
+
+// ---- templates, "Custom (edited)" and the Advanced badge ----
+const DEFAULT_ENTRY = { field: 'health', op: '>=', value: 3.5 };
+const DEFAULT_EXIT = { field: 'health', op: '<', value: 3.0 };
+let INITIAL = {};
+let ADVANCED_IDS = [];
+let applying = false;
+const fieldValue = (el) => (el.type === 'checkbox' ? el.checked : el.value);
+function snapshotForm() {
+  const s = {};
+  for (const el of $('bt-form').querySelectorAll('input[id^="f-"], select[id^="f-"]')) s[el.id] = fieldValue(el);
+  return s;
+}
+function renderTemplates() {
+  $('f-template').innerHTML = TEMPLATES.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('') + '<option value="edited" hidden>Custom (edited)</option>';
+  $('f-template').value = 'custom';
+  $('bt-template-desc').textContent = TEMPLATES[0].description;
+}
+function resetForm() {
+  for (const [id, v] of Object.entries(INITIAL)) { if (id === 'f-template') continue; const el = $(id); if (el.type === 'checkbox') el.checked = v; else el.value = v; }
+  mountRule($('rule-entry'), DEFAULT_ENTRY);
+  mountRule($('rule-exit'), DEFAULT_EXIT);
+  $('sleeve-rows').innerHTML = '';
+}
+function applyConfig(c) {
+  const s = c.strategy || {};
+  if (s.entry) mountRule($('rule-entry'), s.entry);
+  if (s.exit) mountRule($('rule-exit'), s.exit);
+  if (s.rebalance) {
+    $('f-trigger').value = s.rebalance.type;
+    if (s.rebalance.type === 'periodic') { $('f-unit').value = s.rebalance.unit; $('f-every').value = String(s.rebalance.every); }
+  }
+  if (s.weighting?.method) $('f-weighting').value = s.weighting.method;
+  const k = c.contribution;
+  if (k) {
+    if (k.plan) $('f-plan').value = k.plan;
+    if (k.startingCapital != null) $('f-capital').value = String(k.startingCapital);
+    if (k.amount != null) $('f-amount').value = String(k.amount);
+    if (k.every) { $('f-cunit').value = k.every.unit; $('f-cn').value = String(k.every.n); }
+  }
+  syncForm();
+}
+async function applyTemplate(id) {
+  const t = TEMPLATES.find((x) => x.id === id);
+  if (!t) return;
+  applying = true;
+  try {
+    resetForm();
+    applyConfig(t.config);
+    $('f-template').value = id;
+    $('bt-template-desc').textContent = t.description;
+    $('bt-watchlist-note').textContent = '';
+    if (t.useWatchlist) await useWatchlist();
+  } finally { applying = false; }
+  refreshAfterEdit();
+}
+function markEdited() {
+  if (applying || $('f-template').value === 'edited') return;
+  $('f-template').value = 'edited';
+  $('bt-template-desc').textContent = 'You changed some settings. Choose a template again to start over from it.';
+}
+function syncAdvancedBadge() {
+  const changed = ADVANCED_IDS.some((id) => fieldValue($(id)) !== INITIAL[id]) || $('sleeve-rows').children.length > 0;
+  $('bt-adv-changed').classList.toggle('hidden', !changed);
+}
+function refreshAfterEdit() {
+  syncAdvancedBadge();
+  if (validated) {
+    const problems = checkForm(buildConfig(), KNOWN);
+    if (problems.length) showFieldErrors(problems, { focus: false }); else clearFieldErrors();
+  }
+}
+async function useWatchlist() {
+  const note = $('bt-watchlist-note');
+  note.textContent = 'Loading your watchlist…';
+  let r;
+  try { r = await fetch('api/me', { credentials: 'same-origin' }); } catch (e) { note.textContent = `Could not reach the server: ${e.message}`; return; }
+  if (r.status === 401) { showFailure({ status: 401, ok: false, data: {} }); return; }
+  if (!r.ok) { note.textContent = 'Your watchlist could not be loaded. Type the stocks instead.'; return; }
+  const me = await r.json().catch(() => ({}));
+  const market = $('f-market').value;
+  const all = Array.isArray(me.watchlist) ? me.watchlist : [];
+  const list = all.filter((s) => marketOf(s) === market);
+  if (!list.length) {
+    note.textContent = all.length
+      ? `Your watchlist has no ${market === 'TH' ? 'Thai' : 'US'} stocks. Change the market, or star more stocks on the dashboard.`
+      : 'Your watchlist is empty. Star stocks on the dashboard first, then run npm run capture to save their statements.';
+    return;
+  }
+  $('f-universe').value = list.join(', ');
+  const left = all.length - list.length;
+  note.textContent = `${list.length} stock${list.length > 1 ? 's' : ''} from your watchlist${left ? ` (${left} from the other market left out)` : ''}.`;
+}
+
+// ---- readiness check: what data is saved and what the run would give, before a run ----
+const READINESS_LABELS = {
+  ready: 'Ready: the saved data looks enough for a result.',
+  thin: 'Thin data: the run would be marked Low confidence.',
+  blocked: 'Not enough data: this run would be refused.'
+};
+function readinessHtml(body) {
+  const r = body.readiness || {};
+  const per = body.coverage?.perSymbol || [];
+  const rows = per.map((s) => `<tr><td>${esc(s.symbol)}</td>${textCell(s.priceFrom)}${textCell(s.priceTo)}<td>${esc(s.fy)}</td><td>${esc(s.quarters)}</td><td>${esc(s.usableCount)}</td>${textCell(s.excludedReason)}</tr>`).join('');
+  return `<h2 class="health-card-title">Data check</h2>
+    <p><span class="bt-readiness-level ${esc(r.level)}" id="bt-readiness-level" data-level="${esc(r.level)}">${esc(READINESS_LABELS[r.level] || text(r.level))}</span></p>
+    ${r.reasons?.length ? `<ul id="bt-readiness-reasons">${r.reasons.map((x) => `<li>${esc(x.message)}</li>`).join('')}</ul>` : ''}
+    ${r.hint ? `<p class="bt-hint" id="bt-readiness-hint">What to do: ${esc(r.hint)}</p>` : ''}
+    <p class="health-note">Rebalance dates that can be scored: ${esc(body.coverage?.usableDecisionDates ?? 0)}. The number of trades is only known after a run. This check saves nothing and is not counted as a trial.</p>
+    ${r.level === 'thin' ? '<p><button type="button" id="bt-run-anyway" class="btn-primary">Run anyway</button></p>' : ''}
+    ${per.length ? `<div class="history-table-wrap"><table class="history-table" id="bt-readiness-table"><thead><tr><th>Stock</th><th>Prices from</th><th>Prices to</th><th>Fiscal years saved</th><th>Quarters saved</th><th>Dates scored</th><th>Why not scored</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}`;
+}
+function setBusy(on, status = '') {
+  $('bt-run').disabled = on;
+  $('bt-check').disabled = on;
+  $('bt-status').textContent = status;
+}
+// autoRun: Run pressed (a ready check starts the run); otherwise "Check data" (never runs).
+async function checkData(cfg, { autoRun }) {
+  setBusy(true, 'Checking your data…');
+  let res;
+  try { res = await api('POST', '/check', cfg); } finally { setBusy(false); }
+  if (!res.ok) { showServerErrors(res, () => checkData(cfg, { autoRun })); return; }
+  clearProblems();
+  const level = res.data.readiness?.level;
+  const panel = $('bt-readiness');
+  panel.innerHTML = readinessHtml(res.data);
+  panel.dataset.level = level || '';
+  panel.classList.remove('hidden');
+  if (level === 'thin') $('bt-run-anyway').addEventListener('click', () => startRun(cfg));
+  if (autoRun && level === 'ready') await startRun(cfg);
+}
 async function startRun(config) {
-  const btn = $('bt-run');
-  btn.disabled = true;
-  $('bt-status').textContent = 'Running…';
+  setBusy(true, 'Running…');
   try {
     const res = await api('POST', '/runs', config);
-    if (showFailure(res, () => startRun(config))) return;
+    if (!res.ok) { showServerErrors(res, () => startRun(config)); return; }
     clearProblems();
     const listed = await loadSaved();
     await openRun(res.data.runId);
@@ -391,8 +651,7 @@ async function startRun(config) {
     // failure is shown again with its Retry button.
     if (!listed) await loadSaved();
   } finally {
-    btn.disabled = false;
-    $('bt-status').textContent = '';
+    setBusy(false);
   }
 }
 
@@ -408,10 +667,30 @@ $('sleeve-add').addEventListener('click', () => $('sleeve-rows').append(sleeveRo
 $('sleeve-rows').addEventListener('click', (e) => { if (e.target.closest('.sleeve-remove')) e.target.closest('.sleeve-row').remove(); });
 $('bt-retry').addEventListener('click', () => { const fn = retryAction; if (fn) { clearProblems(); fn(); } });
 for (const id of ['f-trigger', 'f-weighting', 'f-plan']) $(id).addEventListener('change', syncForm);
-$('bt-form').addEventListener('submit', (e) => { e.preventDefault(); clearProblems(); startRun(buildConfig()); });
+$('f-template').addEventListener('change', () => { if ($('f-template').value !== 'edited') applyTemplate($('f-template').value); });
+const onEdit = (e) => {
+  if (applying || e.target.id === 'f-template' || e.target.id === 'f-signal') return;
+  markEdited();
+  refreshAfterEdit();
+};
+$('bt-form').addEventListener('input', onEdit);
+$('bt-form').addEventListener('change', onEdit);
+// Builder buttons change the form without an input event; re-check once the click has been handled
+$('bt-form').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b && /\b(rule-add-term|rule-add-group|rule-remove|sleeve-add|sleeve-remove)\b/.test(b.className)) { markEdited(); setTimeout(refreshAfterEdit, 0); }
+});
+$('bt-use-watchlist').addEventListener('click', async () => { markEdited(); await useWatchlist(); refreshAfterEdit(); });
+$('bt-check').addEventListener('click', () => { clearProblems(); const cfg = checkedConfig(); if (cfg) checkData(cfg, { autoRun: false }); });
+$('bt-form').addEventListener('submit', (e) => { e.preventDefault(); clearProblems(); const cfg = checkedConfig(); if (cfg) checkData(cfg, { autoRun: true }); });
 
+renderHelp();
+renderTemplates();
 await loadFieldOptions();
-mountRule($('rule-entry'), { field: 'health', op: '>=', value: 3.5 });
-mountRule($('rule-exit'), { field: 'health', op: '<', value: 3.0 });
+mountRule($('rule-entry'), DEFAULT_ENTRY);
+mountRule($('rule-exit'), DEFAULT_EXIT);
 syncForm();
+INITIAL = snapshotForm();
+ADVANCED_IDS = [...$('bt-advanced').querySelectorAll('input[id^="f-"], select[id^="f-"]')].map((e) => e.id);
+syncAdvancedBadge();
 await loadSaved();

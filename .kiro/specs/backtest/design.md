@@ -48,7 +48,7 @@ lib/store.js: store.backtests.{put,get,list,delete}  +  Backtests_Table in ensur
 
 | Module | Responsibility | Pure? |
 |---|---|---|
-| `index.js` | `runBacktest(runConfig, data)`: validate config, build Decision_Dates, score the grid once, run signal + strategy, assemble result, fingerprint, guard. | yes |
+| `index.js` | `runBacktest(runConfig, data)`: validate config, build Decision_Dates, score the grid once, run signal + strategy, assemble result, fingerprint, guard. `preflight(runConfig, data)`: the shared `prepare()` step plus `verdict()` only, for the Readiness_Check (Req 29). | yes |
 | `config.js` | Defaults (the Introduction table), validation and ranges (Req 2.3–2.5), `GUARD` thresholds live in `guard.js`. | yes |
 | `pit-score.js` | For a (symbol, Decision_Date): build the `asOf` input from saved periods + prices, call `computeMetrics`/`buildStockData`, return overall + category scores and Score_Coverage. Peer values come from the other Universe symbols' Point_In_Time_Scores on the same date. | yes |
 | `prices.js` | Align daily closes to a calendar, "last close on or before" lookup, adjusted-close selection with a "dividends missing" flag. | yes |
@@ -74,7 +74,7 @@ lib/store.js: store.backtests.{put,get,list,delete}  +  Backtests_Table in ensur
 - **`lib/store.js`** — add a `backtests` namespace and the Backtests_Table to `ensureTables()`; reuse the existing gzip/chunk cache helper for the full result. Every backtest read/write first asserts a Local_Endpoint.
 - **`lib/api.js`** — add the `/api/backtest/*` handlers to `createApi`, behind the existing `/api/*` session guard; a non-local endpoint returns 403.
 - **`server.js`** — register the backtest routes. **`lambda/handler.js`** — must not list them.
-- **Frontend** — `backtest.html` + `src/backtest.js`, linked from the dashboard header.
+- **Frontend** — `backtest.html` + `src/backtest.js`, linked from the dashboard header, with `src/backtest-validate.js` (Form_Validator), `src/backtest-help.js` (hints and guide) and `src/backtest-templates.js` (Strategy_Templates).
 
 ## Data flow
 
@@ -157,6 +157,9 @@ lib/store.js: store.backtests.{put,get,list,delete}  +  Backtests_Table in ensur
 | `GET /runs/:runId` | One full result (with disclaimer, non-PIT list, verdict). 404 if unknown. |
 | `POST /runs` | Validate (400 on bad config), run, save, return `{ runId, verdict }`. 409 if a run is already in progress (single in-flight run). |
 | `DELETE /runs/:runId` | Delete summary + result value. |
+| `POST /check` | Readiness_Check (Req 29): same Universe defaulting, validation and data loader as `POST /runs`, then `preflight()`; returns `{ readiness, coverage, universe }`. Saves nothing, not a trial. 400 / 409 / 502 as for a run; it shares the one-at-a-time slot. |
+
+`POST /runs` and `POST /check` share `prepareBacktest(body)` in `lib/api.js` (body shape, default market, default Universe from `store.periods.symbols()`, `validate()`, data load), so the check can never load different data from the run.
 
 All behind the shared `/api/*` session guard (401 without a session). Non-local endpoint → 403 with the Requirement 1.1 error. Registered in `server.js`; absent from `lambda/handler.js`.
 
@@ -168,9 +171,33 @@ All behind the shared `/api/*` session guard (401 without a session). Non-local 
 - `refused` → no return/drawdown/chart. Missing values render as gaps, not zero. API error → message + Retry.
 - Reuses the dashboard's existing chart helper; charts set `spanGaps: false`.
 
+### Usability layer (Requirement 29)
+
+```mermaid
+flowchart TD
+  A[Run pressed] --> B{Form_Validator passes?}
+  B -- no --> C[Messages next to the settings, focus the first, no request]
+  B -- yes --> D[POST /api/backtest/check]
+  D -- 400 --> C
+  D -- 200 --> E{readiness}
+  E -- blocked --> F[Reasons + what to do + per-stock data; no run]
+  E -- thin --> G[Warnings + Run anyway]
+  E -- ready --> H[POST /api/backtest/runs]
+  G -- Run anyway --> H
+  H --> I[Result + saved runs]
+```
+
+- **Layout.** Numbered basic sections (template, what to test, buy rule, sell rule, rebalance, money) are always shown. Everything else is inside `<details id="bt-advanced">`, collapsed on load, with a "changed from default" badge (`#bt-adv-changed`). Every Requirement 16 element id is unchanged; each setting is wrapped in `.bt-field[data-field="<id>"]`.
+- **Help** (`src/backtest-help.js`). `HELP[fieldId] = { hint, more }` is rendered at load into `#hint-<id>` (with an `ⓘ` button, `aria-expanded`, `aria-controls`), `#more-<id>` and an error line `#err-<id>`; the input's `aria-describedby` names the hint and the error line. `GUIDE_HTML` fills `<details id="bt-guide">`. Labels are plain words with the technical term in brackets, e.g. "Skip small trades (no-trade band)".
+- **Form_Validator** (`src/backtest-validate.js`, pure ES module). `checkForm(runConfig, known)` mirrors `validate()` in `lib/backtest/config.js` rule for rule and returns `[{ field, message, path? }]`. It carries its own copy of `DEFAULTS` and `withDefaults`, because the browser cannot load the CommonJS module. `ruleProblems()` returns the child-index path of a bad condition so the page marks that term (`.bt-invalid`). `SETTING_FIELD` maps each server setting name to a form id for 400 errors. `known` holds the catalog category ids and metric keys from `data/metrics-catalog.json`. A missing Universe is allowed (the server then uses every saved stock).
+- **Parity rule.** `test/backtest-form-check.mjs` runs a table of more than 80 edge cases through both validators and requires the same valid/invalid answer, the same `DEFAULTS`, and a form field for every setting name in `config.js`. A change to one validator without the other fails that test.
+- **Readiness_Check.** `runBacktest` is split into `prepare(config, data)` (series, warm-up, Decision_Dates, scores, Coverage_Report, Data_Guard input) and the simulation. `preflight(runConfig, data)` runs `prepare` and `verdict()` only: `refused` → `blocked` with `diagnose()` as the hint; `low-confidence` without the `completedTrades` reason → `thin`; otherwise `ready`. `runBacktest` output and fingerprints are unchanged by the split.
+- **Strategy_Templates** (`src/backtest-templates.js`). Each is `{ id, name, description, config, useWatchlist? }`. Applying one restores the load-time form snapshot, rebuilds the rule builder from the template's rules (`mountRule` accepts any rule shape), then applies the template. "Monthly DCA into my watchlist" and "Use my watchlist" read `GET /api/me` and keep the symbols of the chosen market. An `input`/`change` event or a builder button switches the picker to the hidden option "Custom (edited)".
+
 ## Error handling
 
-- **Config errors** surface before any work: CLI exit 1 / API 400 with the named setting.
+- **Config errors** surface before any work: CLI exit 1 / API 400 with the named setting. On the page they are caught first by the Form_Validator; a server 400 is shown next to its setting, or in the error panel when the setting has no form field.
+- **Missing data** is found before a Run by the Readiness_Check (`blocked`, with the `diagnose()` hint such as "run npm run capture"), so no run is spent on it.
 - **Thin data** never throws: it flows into the Coverage_Report and the Verdict (`refused` / `low-confidence`).
 - **Walk-forward without a tunable threshold** (the Entry_Rule has no numeric Primary_Threshold to tune) is refused with that reason; the rest of the Run still completes. at an endpoint → run shown without the index and a stated reason (Req 8.3), not an error.
 - **Missing dividend-adjusted closes** → plain closes with a per-symbol "dividends missing" mark (Req 6.9).
@@ -198,6 +225,7 @@ All behind the shared `/api/*` session guard (401 without a session). Non-local 
   - A signal-driven Run still receives DCA contributions into cash and deploys them subject to the Deployment_Cap.
   - Allocation_Series splits to stocks + static sleeve + cash summing to 1, and the per-sleeve contribution sums to the total return.
 - **Local integration test** (DynamoDB Local): Backtest_Store round trip, Trial_Count, list newest-first, delete; API 200/400/401/404/403/409 via a signed-in session helper.
+- **Usability (Req 29)**: `backtest-form-check` (offline: validator parity, setting-to-field map, help for every field, templates valid); `backtest-engine-check` (`preflight` is `blocked` exactly when the Run is `refused`, never names the Trade count, covers ready/thin/blocked); `backtest-api-check` (`/check` 200/400/401/403/405/409/502, saves nothing); `backtest-ui-check` (Advanced collapsed, ⓘ by mouse and keyboard, guide, inline errors block Run and clear when fixed, server 400 placed on its field, blocked/thin/ready/failed check, templates, watchlist).
 - **Infra guard test**: assert `template.yaml` and `lambda/handler.js` contain no backtest resource or route (Req 18.7).
 - **Regression**: the existing suites pass unchanged (Req 18.8).
 
