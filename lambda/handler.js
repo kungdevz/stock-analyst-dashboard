@@ -2,6 +2,8 @@
 const { createStore } = require('../lib/store');
 const { createApi } = require('../lib/api');
 const { createAuth, loadAuthConfig, parseCookies } = require('../lib/auth');
+const { createAdminRoutes } = require('../lib/admin');
+const { createCaptureJob } = require('../lib/capture-job');
 const ROUTES = new Set(['quotes', 'full', 'sector', 'events', 'snapshots', 'history']);
 const HEADERS = { 'content-type': 'application/json', 'cache-control': 'no-store' };
 const reply = ({ status, body, cookies }) => ({ statusCode: status, headers: { ...HEADERS }, ...(cookies?.length ? { cookies } : {}), body: JSON.stringify(body) });
@@ -21,7 +23,13 @@ function toReq(event) {
 // Factory so tests can inject a store, an auth module and a fixture fetchImpl (no Yahoo, no AWS)
 function createHandler({ store = createStore(), auth, fetchImpl, logger = console } = {}) {
   const api = createApi({ store, logger, fetchImpl });
-  const authModule = auth || createAuth({ store, config: loadAuthConfig(), logger });
+  let authModule = auth;
+  if (!authModule) {
+    const config = loadAuthConfig();
+    // Read routes and resume/clear only: no capture start in Lambda
+    const adminRoutes = createAdminRoutes({ store, logger, captureJob: createCaptureJob({ store, logger }), auth: { enabled: Boolean(config) }, lambdaMode: true });
+    authModule = createAuth({ store, config, logger, adminRoutes });
+  }
   // On the PC (DynamoDB Local) create the tables once; no-op on AWS
   let ready;
   const init = () => (ready ||= (store.local ? store.ensureTables() : Promise.resolve()).catch((e) => { ready = undefined; throw e; }));

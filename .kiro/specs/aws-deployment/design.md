@@ -434,3 +434,6 @@ Final checks against real Cognito and SES happen in prod after Phase 2 is approv
 - **Cognito managed login (hosted pages)** instead of our own sign-in pages: less UI code, but AWS Emulator has no fidelity tests for the authorize, login, code-exchange and logout flow, so it could not be tested locally. Not chosen.
 - **Amplify JS in the browser**: needs a bundler and keeps tokens in the browser. Not chosen.
 - **Local Cognito substitutes**: LocalStack (Cognito needs a paid plan), cognito-local (no email MFA), our own local password store (a second auth path to keep in step with Cognito). Not chosen; the official AWS Emulator is used.
+
+## Note 2026-12-03 from admin-console
+A later deploy needs the Admin API read routes (`GET /api/admin/system`, `/capture`, `/jobs`, `/tracked`, and `POST /api/admin/capture/resume/clear`) served by the Lambda handler, plus a capture trigger such as the scheduled `CaptureFunction`, because `POST /api/admin/capture/run` is not served on Lambda. There is no `template.yaml` change in this feature (admin-console); the routes ride on the existing proxy route to the API function.

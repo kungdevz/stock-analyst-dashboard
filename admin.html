@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin · Stock Analyst Dashboard</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="backtest-page admin-page">
+  <header class="dashboard-header">
+    <div class="header-content">
+      <a id="dashboard-link" href="index.html" class="btn-secondary">← Dashboard</a>
+      <h1 class="glossary-title">Admin</h1>
+    </div>
+  </header>
+  <main class="backtest-main admin-main">
+    <!-- Signed-out and non-admin messages; filled by src/admin.js -->
+    <div id="admin-gate" class="bt-panel hidden" role="alert"></div>
+    <div id="admin-content" class="hidden">
+      <section id="admin-system" class="health-card"></section>
+      <section id="admin-capture" class="health-card"></section>
+      <section id="admin-jobs" class="health-card"></section>
+      <section id="admin-tracked" class="health-card"></section>
+      <section id="admin-users" class="health-card"></section>
+    </div>
+  </main>
+  <script type="module" src="src/admin.js"></script>
+</body>
+</html>

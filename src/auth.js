@@ -1,4 +1,4 @@
-// Sign-in screen, account menu, watchlist and the admin Users page.
+// Sign-in screen, account menu, watchlist and the Admin link (user management lives in src/admin-users.js).
 // Talks only to /api/auth/*, /api/me and /api/admin/* (lib/auth.js). The session lives in an
 // HttpOnly cookie set by the server; this file never sees a token.
 // Everything typed by users (emails, names) is rendered with textContent, never innerHTML.
@@ -92,7 +92,7 @@ const auth = {
     const bar = el('div', { id: 'account-bar', class: 'account-bar hidden' },
       el('span', { id: 'account-name', class: 'account-name' }),
       el('button', { id: 'account-btn', class: 'btn-secondary', type: 'button', text: 'Account' }),
-      el('button', { id: 'users-btn', class: 'btn-secondary hidden', type: 'button', text: 'Users' }),
+      el('a', { id: 'admin-link', class: 'btn-secondary hidden', href: 'admin.html', text: 'Admin' }),
       el('button', { id: 'signout-btn', class: 'btn-secondary', type: 'button', text: 'Sign out' }));
     document.querySelector('.header-content').append(bar);
 
@@ -101,7 +101,7 @@ const auth = {
       el('span', { class: 'watchlist-label', text: 'Watchlist' }), el('div', { id: 'watchlist-items', class: 'watchlist-items' }));
     document.querySelector('.dashboard-header').after(wl);
 
-    // Panels (account, users)
+    // Panel (account)
     document.body.append(
       el('div', { id: 'panel-backdrop', class: 'panel-backdrop hidden' }),
       el('section', { id: 'account-panel', class: 'side-panel hidden', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'account-title' },
@@ -121,16 +121,8 @@ const auth = {
         el('div', { class: 'panel-form' },
           el('h3', { text: 'Sessions' }),
           el('p', { class: 'panel-muted', text: 'Sign out on every device and browser, including this one.' }),
-          el('button', { id: 'signout-all-btn', type: 'button', class: 'btn-secondary', text: 'Sign out everywhere' }))),
-      el('section', { id: 'users-panel', class: 'side-panel side-panel-wide hidden', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'users-title' },
-        el('div', { class: 'panel-head' }, el('h2', { id: 'users-title', text: 'Users' }), el('button', { class: 'panel-close', type: 'button', 'aria-label': 'Close', text: '×' })),
-        el('form', { id: 'invite-form', class: 'panel-form invite-form', novalidate: true },
-          el('label', { class: 'auth-field', for: 'invite-email' }, el('span', { text: 'Invite by email' }), el('input', { id: 'invite-email', type: 'email', autocomplete: 'off' })),
-          el('button', { type: 'submit', class: 'btn-primary', text: 'Send invitation' })),
-        el('p', { id: 'users-msg', class: 'panel-msg', 'aria-live': 'polite' }),
-        el('table', { id: 'users-table', class: 'users-table' },
-          el('thead', {}, el('tr', {}, ...['Email', 'Status', 'Invited', ''].map((h) => el('th', { text: h })))),
-          el('tbody', { id: 'users-body' }))));
+          el('button', { id: 'signout-all-btn', type: 'button', class: 'btn-secondary', text: 'Sign out everywhere' }))));
+
   },
 
   show(view) {
@@ -199,7 +191,6 @@ const auth = {
     $('signout-btn').addEventListener('click', async () => { await call('POST', '/api/auth/signout'); this.signedOut('You are signed out.', 'info'); });
     $('signout-all-btn').addEventListener('click', async () => { await call('POST', '/api/auth/signout-all'); this.signedOut('You are signed out on every device.', 'info'); });
     $('account-btn').addEventListener('click', () => this.openPanel('account-panel'));
-    $('users-btn').addEventListener('click', () => { this.openPanel('users-panel'); this.loadUsers(true); });
     document.querySelectorAll('.panel-close').forEach((b) => b.addEventListener('click', () => this.closePanels()));
     $('panel-backdrop').addEventListener('click', () => this.closePanels());
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.closePanels(); });
@@ -215,13 +206,6 @@ const auth = {
       const r = await call('POST', '/api/me/password', { old: $('pw-old').value, new: $('pw-new').value });
       $('pw-old').value = ''; $('pw-new').value = '';
       $('password-msg').textContent = r.ok ? 'Password changed.' : (r.data.error || 'Could not change the password.');
-    });
-    $('invite-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const email = $('invite-email').value.trim();
-      const r = await call('POST', '/api/admin/users', { email });
-      this.usersMsg(r.ok ? `Invitation sent to ${r.data.email}.` : (r.data.error || 'Invitation failed.'), r.ok);
-      if (r.ok) { $('invite-email').value = ''; this.loadUsers(); }
     });
 
     // Watchlist: star next to the symbol, and the list under the header
@@ -239,7 +223,7 @@ const auth = {
     document.body.classList.add('signed-in');
     $('auth-screen').classList.add('hidden');
     $('account-bar').classList.remove('hidden');
-    $('users-btn').classList.toggle('hidden', !this.me.isAdmin);
+    $('admin-link').classList.toggle('hidden', !this.me.isAdmin);
     this.renderAccount();
     this.renderWatchlist();
     $('symbol-input')?.focus();
@@ -296,46 +280,12 @@ const auth = {
     this.closePanels();
     $(id).classList.remove('hidden');
     $('panel-backdrop').classList.remove('hidden');
-    $('profile-msg').textContent = ''; $('password-msg').textContent = ''; this.usersMsg('');
+    $('profile-msg').textContent = ''; $('password-msg').textContent = '';
     $(id).querySelector('input')?.focus();
   },
   closePanels() {
     document.querySelectorAll('.side-panel').forEach((p) => p.classList.add('hidden'));
     $('panel-backdrop')?.classList.add('hidden');
-  },
-  usersMsg(text, good = false) { const m = $('users-msg'); m.textContent = text; m.classList.toggle('panel-msg-ok', good); },
-
-  // clear = true when the panel opens, so rows from an earlier visit are never shown as current
-  async loadUsers(clear = false) {
-    if (clear) $('users-body').replaceChildren(el('tr', {}, el('td', { colspan: 4, class: 'panel-muted', text: 'Loading…' })));
-    const r = await call('GET', '/api/admin/users');
-    if (!r.ok) return this.usersMsg(r.data.error || 'Could not load users.');
-    const status = (u) => (!u.enabled ? 'Disabled' : u.status === 'FORCE_CHANGE_PASSWORD' ? 'Invited' : u.status === 'CONFIRMED' ? 'Active' : u.status);
-    const act = (label, cls, fn) => el('button', { type: 'button', class: `btn-secondary btn-small ${cls}`, text: label, onclick: fn });
-    const rows = r.data.users.map((u) => {
-      const self = u.email === this.me.email;
-      const actions = el('td', { class: 'user-actions' });
-      if (!self) {
-        if (u.status === 'FORCE_CHANGE_PASSWORD' && u.enabled) actions.append(act('Resend', 'act-resend', () => this.userAction('POST', '/api/admin/users/resend', u.email, `New invitation sent to ${u.email}.`)));
-        actions.append(u.enabled
-          ? act('Disable', 'act-disable', () => this.userAction('POST', '/api/admin/users/disable', u.email, `${u.email} is disabled and signed out.`))
-          : act('Enable', 'act-enable', () => this.userAction('POST', '/api/admin/users/enable', u.email, `${u.email} can sign in again.`)));
-        actions.append(act('Delete', 'act-delete btn-danger', () => {
-          if (window.confirm(`Delete ${u.email}? This removes the account and its watchlist.`)) this.userAction('DELETE', '/api/admin/users', u.email, `${u.email} was deleted.`);
-        }));
-      } else actions.append(el('span', { class: 'panel-muted', text: 'You' }));
-      return el('tr', { 'data-email': u.email },
-        el('td', { text: u.email + (u.isAdmin ? ' (admin)' : '') }),
-        el('td', { class: `user-status status-${status(u).toLowerCase()}`, text: status(u) }),
-        el('td', { text: u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '' }),
-        actions);
-    });
-    $('users-body').replaceChildren(...rows);
-  },
-  async userAction(method, path, email, done) {
-    const r = await call(method, path, { email });
-    this.usersMsg(r.ok ? done : (r.data.error || 'That did not work.'), r.ok);
-    await this.loadUsers();
   }
 };
 

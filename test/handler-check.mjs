@@ -170,6 +170,74 @@ try {
     const viaLambda = await handler(event(`/api/stock/${encodeURIComponent(sym)}/history`));
     ok(viaLambda.statusCode === viaApi.status && JSON.stringify(json(viaLambda)) === JSON.stringify(viaApi.body), `Express/Lambda parity for ${sym}: status ${viaApi.status} and same body`);
   }
+
+  // ---- admin routes on Lambda (Requirements 5.8, 6.5, 15.6) ----
+  // lib/admin.js with lambdaMode: read routes + resume/clear, no start route. Cookie "test-admin" = administrator,
+  // "test-ok" = signed-in non-admin. The real createAuth (fake config, no network) answers the cases that
+  // need no session (404 for the missing run route, 401 without a session).
+  const { createAdminRoutes } = require('../lib/admin.js');
+  const trackedRow = { symbol: 'AAA', source: 'watchlist (1 users)', lastCapture: null, fiscalYearCount: 0, quarterCount: 0, latestPeriod: null };
+  const captureJob = { trackedList: async () => ({ symbols: [trackedRow] }), run: async () => { throw new Error('a capture must never start from Lambda'); } };
+  const adminRoutes = createAdminRoutes({ store, logger: quiet, captureJob, auth: { enabled: false }, lambdaMode: true });
+  ok(!('POST /api/admin/capture/run' in adminRoutes), 'lambdaMode route map has no POST /api/admin/capture/run');
+
+  const SITE = 'https://site.test';
+  const adminAuth = createAuth({ store, logger: quiet, adminRoutes,
+    config: { siteOrigins: [SITE], issuer: 'https://idp.invalid/pool', clientId: 'c', clientSecret: 's', poolId: 'p', kmsKeyId: 'k', region: 'us-east-1', local: false },
+    clients: { cognito: { send: async () => { throw new Error('unexpected Cognito call'); } }, kms: { send: async () => { throw new Error('unexpected KMS call'); } } } });
+  const roleAuth = {
+    enabled: true, owns: adminAuth.owns,
+    // Same order as lib/auth.js handle(): origin check, unknown route 404, session 401, admin 403, then the route
+    handle: async (req) => {
+      const key = `${req.method} ${req.path.replace(/\/+$/, '') || '/'}`;
+      if (req.method !== 'GET' && req.headers.origin !== SITE) return { status: 403, body: { error: 'Request blocked: wrong origin.' } };
+      const route = adminRoutes[key];
+      if (!route) return { status: 404, body: { error: 'Not found' } };
+      const c = req.cookies.sd_session;
+      if (c !== 'test-ok' && c !== 'test-admin') return { status: 401, body: { error: 'signin required' } };
+      if (c !== 'test-admin') return { status: 403, body: { error: 'Administrators only.' } };
+      return route(req, { email: 'admin@example.com', isAdmin: true });
+    },
+    guard: stubAuth.guard
+  };
+  const hAdmin = createHandler({ store, fetchImpl, auth: roleAuth, logger: quiet });
+  const hReal = createHandler({ store, fetchImpl, auth: adminAuth, logger: quiet });
+  const adm = (p, method = 'GET', cookie = 'test-admin') => event(p, method, { cookies: cookie ? [`sd_session=${cookie}`] : undefined, headers: { origin: SITE } });
+  const READ = ['/api/admin/capture', '/api/admin/jobs', '/api/admin/tracked'];
+  const CLEAR = '/api/admin/capture/resume/clear';
+
+  for (const p of READ) {
+    const r = await hAdmin(adm(p));
+    ok(r.statusCode === 200 && hdr(r), `admin session: GET ${p} -> 200 through Lambda (got ${r.statusCode})`);
+  }
+  ok(json(await hAdmin(adm('/api/admin/jobs'))).capture?.running === false, '  jobs reports the capture idle');
+  const tr = json(await hAdmin(adm('/api/admin/tracked')));
+  ok(tr.total === 1 && tr.symbols[0].symbol === 'AAA' && !/@/.test(JSON.stringify(tr)), '  tracked list carries the symbols and no email');
+  await store.put('capture:resume', { symbol: 'KEEP' });
+  const clr = await hAdmin(adm(CLEAR, 'POST'));
+  ok(clr.statusCode === 200 && (await store.get('capture:resume', Number.MAX_SAFE_INTEGER)) === null, `admin session: POST resume/clear -> 200 and the resume point is cleared (got ${clr.statusCode})`);
+
+  const run = await hAdmin(adm('/api/admin/capture/run', 'POST'));
+  ok(run.statusCode === 404 && json(run).error === 'Not found', `POST /api/admin/capture/run -> 404 on Lambda (got ${run.statusCode})`);
+  const runReal = await hReal(adm('/api/admin/capture/run', 'POST', null));
+  ok(runReal.statusCode === 404, `  also 404 through the real auth module, even without a session (got ${runReal.statusCode})`);
+  ok((await store.get('capture:progress', Number.MAX_SAFE_INTEGER)) == null, '  and no capture was started');
+
+  await store.put('capture:resume', { symbol: 'KEEP' });
+  for (const [p, m] of [...READ.map((x) => [x, 'GET']), [CLEAR, 'POST']]) {
+    const r = await hAdmin(adm(p, m, 'test-ok'));
+    ok(r.statusCode === 403 && json(r).error === 'Administrators only.', `non-admin session: ${m} ${p} -> 403 (got ${r.statusCode})`);
+  }
+  ok((await store.get('capture:resume', Number.MAX_SAFE_INTEGER))?.symbol === 'KEEP', '  403 leaves the resume point unchanged');
+  for (const [p, m] of [...READ.map((x) => [x, 'GET']), [CLEAR, 'POST']]) {
+    const r = await hAdmin(adm(p, m, null));
+    ok(r.statusCode === 401, `no session: ${m} ${p} -> 401 (got ${r.statusCode})`);
+    const rr = await hReal(adm(p, m, null));
+    ok(rr.statusCode === 401, `  real auth module: ${m} ${p} -> 401 (got ${rr.statusCode})`);
+  }
+  const wrongOrigin = await hReal(event(CLEAR, 'POST', { cookies: undefined, headers: { origin: 'https://evil.example' } }));
+  ok(wrongOrigin.statusCode === 403, `wrong Origin on resume/clear -> 403 before any action (got ${wrongOrigin.statusCode})`);
+  await store.put('capture:resume', null);
 } catch (e) {
   ok(false, `unexpected error: ${e.message}`);
 } finally {

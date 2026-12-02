@@ -1,4 +1,4 @@
-// Real-browser test of the sign-in screens, account panel, watchlist and Users page.
+// Real-browser test of the sign-in screens, account panel, watchlist and user management (on admin.html, #admin-users).
 // Needs a running server (BASE_URL, default http://localhost:3000), DynamoDB Local and the AWS
 // Emulator after `npm run seed:auth`. Creates throwaway users and deletes them at the end.
 import fs from 'node:fs';
@@ -146,7 +146,8 @@ try {
   await waitVisible(a, '#account-bar');
   ok(!(await visible(a, '#auth-screen')) && await visible(a, '#symbol-input'), 'right code: dashboard shown, sign-in screen gone');
   ok((await text(a, '#account-name')) === ADMIN, '  header shows the email');
-  ok(await visible(a, '#users-btn'), '  admin sees the Users button');
+  ok(await a.$eval('a[href="admin.html"]', (el) => !el.closest('.hidden') && el.getClientRects().length > 0 && /admin/i.test(el.textContent)).catch(() => false), '  admin sees the "Admin" link to admin.html');
+  ok(!(await a.$('#users-btn')) && !(await a.$('#users-panel')), '  dashboard has no Users button and no Users panel');
   ok(await a.evaluate(() => !document.cookie.includes('sd_session')), '  session cookie is not readable by page JavaScript (HttpOnly)');
 
   // ---- dashboard works, watchlist star ----
@@ -188,10 +189,11 @@ try {
   ok(!(await visible(a, '#account-panel')), '  Escape closes the panel');
 
   // ---- Users page: invite, resend ----
-  await a.click('#users-btn');
-  await waitVisible(a, '#users-panel');
+  await a.click('a[href="admin.html"]');
+  await a.waitForFunction(() => location.pathname.endsWith('/admin.html'), { timeout: 15000 });
+  await waitVisible(a, '#admin-users');
   await userRow(a, ADMIN);
-  ok((await a.$eval(`#users-body tr[data-email="${ADMIN}"]`, (tr) => tr.textContent)).includes('You'), 'Users page lists the admin as "You" with no actions');
+  ok((await a.$eval(`#users-body tr[data-email="${ADMIN}"]`, (tr) => tr.textContent)).includes('You'), 'Admin page (#admin-users) lists the admin as "You" with no actions');
   await fill(a, '#invite-email', 'not-an-email');
   await a.$eval('#invite-form button[type=submit]', (b) => b.click());
   await a.waitForFunction(() => /valid email/i.test(document.getElementById('users-msg').textContent));
@@ -208,15 +210,21 @@ try {
   ok(true, '  Resend: new invitation sent');
   const userTemp = await nextCode(USER, TEMP);
   await shot(a, 'users');
-  await a.click('#users-panel .panel-close');
 
   // ---- the invited user signs in (own browser) ----
   const u = await newPage();
   await firstSignIn(u, USER, userTemp, PW('user'));
   ok(true, 'invited user: first sign-in through the screens');
-  ok(!(await visible(u, '#users-btn')), '  regular user has no Users button');
+  ok(!(await u.$('#users-btn')) && !(await u.$('#users-panel')), '  regular user has no Users button or panel');
+  ok(!(await visible(u, 'a[href="admin.html"]')), '  regular user has no Admin link');
   await loadSymbol(u, 'TSLA');
   ok(true, '  dashboard works for the user');
+  await u.goto(BASE + '/admin.html', { waitUntil: 'domcontentloaded' });
+  await u.waitForFunction(() => /administrators only/i.test(document.body.innerText), { timeout: 15000 }).catch(() => {});
+  ok(/administrators only/i.test(await u.evaluate(() => document.body.innerText)), '  admin.html shows "Administrators only" to a regular user');
+  ok(!(await u.$('#users-body tr[data-email]')), '  admin.html lists no users for a regular user');
+  await u.goto(BASE + '/', { waitUntil: 'networkidle0' });
+  await waitVisible(u, '#account-bar');
 
   // ---- session ended on the server while the page is open -> back to sign-in ----
   const cookies = await u.cookies(BASE + '/api/');
@@ -261,8 +269,8 @@ try {
   // ---- admin disables, then deletes the user ----
   const u3 = await newPage();
   await signIn(u3, USER, PW('user2'));
-  await a.click('#users-btn');
-  await waitVisible(a, '#users-panel');
+  await a.goto(BASE + '/admin.html', { waitUntil: 'domcontentloaded' });
+  await waitVisible(a, '#admin-users');
   await userRow(a, USER);
   ok(!(await a.$(`#users-body tr[data-email="${USER}"] .act-resend`)), 'active user: no Resend button');
   await a.$eval(`#users-body tr[data-email="${USER}"] .act-disable`, (b) => b.click());

@@ -510,7 +510,15 @@ Accessed through the local Express server, which caches responses in the DynamoD
 | `/api/auth/*` (`signin`, `new-password`, `otp`, `forgot`, `reset`, `signout`, `signout-all`, `session`) | Invite-only sign-in with Cognito; the only `/api` routes that need no session |
 | `/api/me`, `POST /api/me/password` | Profile (display name, watchlist up to 50 symbols) and password change |
 | `/api/admin/users` | Administrator only: list, invite, resend, disable, enable, delete users |
+| `GET /api/admin/system` | Administrator only: health checks (DynamoDB, Cognito, Yahoo), table item counts, catalog version, server start time, Node version |
+| `GET /api/admin/capture` | Administrator only: last run, resume point, progress, run history (20), saved-period counts |
+| `POST /api/admin/capture/run` | Administrator only, Server-only (404 on Lambda): starts a capture in the background, 202 with `runId`, 409 while one runs |
+| `POST /api/admin/capture/resume/clear` | Administrator only: clears the resume point, 409 while a capture runs |
+| `GET /api/admin/jobs` | Administrator only: running state of the capture and backtest jobs |
+| `GET /api/admin/tracked` | Administrator only: tracked symbols with source and last capture date, no user identity |
 | `/api/backtest/runs*`, `POST /api/backtest/check` | Localhost only, see Backtest below |
+
+**Admin page.** `admin.html` is for administrators (others see "Administrators only"). It shows system health, capture status with a "Start capture now" button (Server only), running jobs, the tracked list and user management. Every `/api/admin/*` route needs an administrator session: 401 without a session, 403 for a non-administrator.
 
 **DynamoDB tables.** `stock-dashboard-${Stage}-` followed by `cache` (TTL), `snapshots` (TTL), `sessions` (GSI `byUser`, TTL), `users` and `periods` (TTL). Locally the Stage is `local`. The `backtests` table exists only on DynamoDB Local.
 
@@ -536,8 +544,9 @@ When Yahoo returns a different value for a saved period, the saved value is repl
 |---|---|
 | `npm run capture` | Saves a record for every period Yahoo returns for each symbol in the tracked list. Stops starting new symbols when its time budget is used and continues from a saved resume point on the next run. A failure for one symbol is logged and the run continues. |
 | `npm run capture -- --list` | Prints the tracked list and captures nothing. |
+| `npm run capture -- --budget-seconds=N` | Sets the time budget in seconds (default 240). |
 
-The tracked list is every symbol in any user's watchlist plus the peer group of each (the same peer group selection as the sector route). Each run saves a last-run status with start and end time, symbols done, symbols failed and whether a resume point remains. The weekly schedule (`CaptureFunction` in `template.yaml`) is defined but not deployed. Locally the job runs against DynamoDB Local.
+The tracked list is every symbol in any user's watchlist plus the peer group of each (the same peer group selection as the sector route). Each run saves a last-run status with start and end time, symbols done, symbols failed and whether a resume point remains. Status lives in the cache table under `capture:last-run` (latest run), `capture:resume` (resume point), `capture:runs` (the newest 20 run records, each with at most 50 failures of 200 characters) and `capture:progress` (the symbol being captured, null when idle). The weekly schedule (`CaptureFunction` in `template.yaml`) is defined but not deployed. Locally the job runs against DynamoDB Local.
 
 **Expected availability.** Prices cover 10 years at once. Statements start at the first capture with 4 fiscal years and 5 quarters. True 5-year spans need 6 fiscal years (about 2028), 10 years of annual history is reached about 2032, and 40 quarters about 2035.
 

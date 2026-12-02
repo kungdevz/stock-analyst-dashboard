@@ -305,3 +305,7 @@ Fixed_Rule thresholds for Ratio_Metrics (a value at or beyond a threshold in the
 - Deploying anything to AWS, including `CaptureFunction` and its schedule.
 - Intraday prices.
 - Changing the daily snapshots table.
+
+## Amendment 2026-12-03 by admin-console
+- WHEN the capture job runs, THE capture job SHALL also write two status records to the cache table: `capture:runs` (the newest 20 run records, newest first, 90-day TTL, at most 50 failures per record with each error cut to 200 characters) and `capture:progress` (the current symbol and a heartbeat while a run is active, `null` after it ends). The `capture:last-run` record is unchanged: same fields, same single write.
+- IF a write to `capture:runs` or `capture:progress` fails, THEN THE capture job SHALL log the failure and leave the run's done, failed and written counts unchanged.

@@ -2101,3 +2101,17 @@ fieldset.bt-field { max-width: none; }
 .event-check-news ul { margin: 0; padding-left: 1.1rem; }
 .event-check-news li { margin: 0.15rem 0; }
 .event-disclaimer { margin: 0.75rem 0 0; font-size: 0.76rem; color: var(--text-muted); }
+
+/* Admin page */
+.admin-main { display: flex; flex-direction: column; gap: var(--spacing-lg); }
+.admin-page .health-card { margin-bottom: 0; }
+#admin-content { display: flex; flex-direction: column; gap: var(--spacing-lg); }
+.admin-table { text-align: left; margin-bottom: 1rem; }
+.admin-table th, .admin-table td { text-align: left; }
+.admin-table th:first-child, .admin-table td:first-child { position: static; background: transparent; }
+.admin-table th { color: var(--text-secondary); font-weight: 600; }
+.admin-sub { margin: 1.25rem 0 0.5rem; font-size: 1rem; color: var(--text-secondary); }
+.admin-line { margin: 0.5rem 0; color: var(--text-primary); }
+.admin-failures { margin: 0.25rem 0 0.75rem 1.25rem; color: #fecaca; font-size: 0.85rem; }
+.bt-error-text { color: var(--accent-red); }
+#admin-gate a.btn-primary { display: inline-block; text-decoration: none; margin-top: 0.5rem; }

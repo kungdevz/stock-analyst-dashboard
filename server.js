@@ -7,10 +7,16 @@ const { createAuth, loadAuthConfig, parseCookies } = require('./lib/auth');
 // DynamoDB store (DynamoDB Local in Podman on the PC, Amazon DynamoDB in prod)
 process.env.DYNAMODB_ENDPOINT = process.env.DYNAMODB_ENDPOINT || 'http://localhost:8000';
 const store = createStore();
-const api = createApi({ store, logger: console });
+const { createJobRegistry } = require('./lib/jobs');
+const { createCaptureJob } = require('./lib/capture-job');
+const { createAdminRoutes } = require('./lib/admin');
+// One registry shared by the backtest routes and the admin capture routes
+const jobs = createJobRegistry();
+const api = createApi({ store, logger: console, jobs });
 let authConfig = null;
 try { authConfig = loadAuthConfig(); } catch (e) { console.error(`Sign-in config error: ${e.message}`); }
-const auth = createAuth({ store, config: authConfig, logger: console });
+const adminRoutes = createAdminRoutes({ store, logger: console, jobs, captureJob: createCaptureJob({ store, logger: console }), auth: { enabled: Boolean(authConfig) } });
+const auth = createAuth({ store, config: authConfig, logger: console, adminRoutes });
 const app = express();
 const PORT = process.env.PORT || 3000;
 app.disable('x-powered-by');
@@ -21,6 +27,7 @@ const file = (f) => (req, res) => res.sendFile(path.join(__dirname, f));
 app.get(['/', '/index.html'], file('index.html'));
 app.get('/glossary.html', file('glossary.html'));
 app.get('/backtest.html', file('backtest.html'));
+app.get('/admin.html', file('admin.html'));
 app.get('/styles.css', file('styles.css'));
 app.get('/data/metrics-catalog.json', file('data/metrics-catalog.json'));
 app.use('/src', express.static(path.join(__dirname, 'src'), { dotfiles: 'ignore', index: false }));

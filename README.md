@@ -28,7 +28,7 @@ Optional `.env` in the project root (git-ignored), read by `server.js`:
 | Script | Purpose |
 |---|---|
 | `npm run dev` | Start the Podman machine and DynamoDB Local, create the tables, run `node server.js` on `PORT` (default 3000) |
-| `npm run capture` | Save statement periods for the tracked list. `-- --list` prints the list and saves nothing |
+| `npm run capture` | Save statement periods for the tracked list. `-- --list` prints the list and saves nothing. `-- --budget-seconds=N` sets the time budget (default 240) |
 | `npm run backtest` | Run and save a backtest (localhost only). `-- --list`, `--signal` and the other flags are under Backtest |
 | `npm run seed:auth` | Create the invite-only user pool in the AWS Emulator and invite the administrator |
 | `npm run mailbox` | Show the codes and temporary passwords the emulator would have emailed. `-- --clear` deletes what it shows, `-- --email <address>` shows one person's mail |
@@ -78,7 +78,8 @@ Deploys `template.yaml` into the AWS Emulator with `sam build` and `sam deploy`,
 | `GET /api/stock/:symbol/events` | Description, upcoming and recent events |
 | `GET /api/stock/:symbol/snapshots` | Saved daily score snapshots |
 | `GET /api/stock/:symbol/history` | Saved statement periods, scores per period and 10 years of daily prices |
-| `/api/auth/*`, `/api/me*`, `/api/admin/users` | Sign-in, profile and watchlist, user administration |
+| `/api/auth/*`, `/api/me*` | Sign-in, profile and watchlist |
+| `/api/admin/*` | Admin page data and actions (administrators only): system, capture, jobs, tracked list, users |
 | `/api/backtest/runs*`, `POST /api/backtest/check` | Backtest runs and the readiness check (localhost only) |
 
 ## Statement history
@@ -88,9 +89,37 @@ Yahoo returns only the latest 4 fiscal years and 5 quarters of statements. The c
 ```powershell
 npm run capture             # save periods for the tracked list (needs DynamoDB Local)
 npm run capture -- --list   # print the tracked list and capture nothing
+npm run capture -- --budget-seconds=60   # time budget in seconds (default 240)
 ```
 
 A run that uses up its time budget saves a resume point and continues from it next time. Running it twice on unchanged Yahoo data changes nothing. The weekly schedule (`CaptureFunction` in `template.yaml`) is defined but not deployed.
+
+## Admin page
+
+`admin.html` is the Admin page, for administrators only. A signed-in user who is not an administrator sees only an "Administrators only" message; a signed-out visitor is sent to the sign-in page. For an administrator, the **Admin** link in the dashboard header replaces the old Users button. The page has five sections:
+
+- **System**: health checks, table item counts, catalog version, server start time and Node.js version.
+- **Data capture**: the last run, the resume point, the live progress, the run history, and saved periods per tracked symbol. Buttons start a capture (Express only; the Lambda has no start route) and clear the resume point.
+- **Jobs**: the capture and backtest jobs that are running now.
+- **Tracked list**: every tracked symbol, why it is tracked, and when it was last captured. It shows no user email addresses.
+- **Users**: invite, list and remove users (moved here from the dashboard).
+
+All `/api/admin/*` routes answer 403 to anyone outside the `admin` group.
+
+### Capture status records
+
+Capture runs are recorded in the cache table next to `capture:last-run` and `capture:resume`:
+
+- `capture:runs`: the history of the last 20 runs, newest first. Each entry has the source (`cli`, `server` or `lambda`), start and end times, counts and up to 50 failures. `startedBy` holds the administrator's email only for runs started from the Admin page.
+- `capture:progress`: the live progress of the run in flight (position, total, current symbol, heartbeat). It expires after 1 hour and is cleared when the run ends, so a crashed run does not look running for long.
+
+`npm run capture`, the Admin page and the Lambda all use the shared `lib/capture-job.js`, so they write the same records.
+
+### Creating an administrator
+
+An administrator is a Cognito user in the `admin` group. `npm run seed:auth` creates the `admin` group and invites the administrator (default `kungdev.s@gmail.com`; set `ADMIN_EMAIL` to use another address), then `npm run mailbox` shows the temporary password. To make another user an administrator, add them to the `admin` group in the user pool. Their next sign-in carries the group.
+
+## Dashboard tabs
 
 The tabs are Overview, Price Momentum, Profitability & Balance Sheet, Cash Flow, Growth, Relative Value, Health and History. Each category tab shows only that category's metrics. The Overview is a summary: company panels, the key cards, the **Event check**, the category chart (click a bar to open that category's tab), the top and bottom 5 metrics, and a coverage summary ("N of M metrics scored ...") with a link to each category. The Event check it shows the 1-day and 5-day price moves as multiples of the stock's normal move, the market-adjusted move, the volume spike and the news of those days. You set the threshold (1 to 6, default 2.5, kept in your browser). It is not in the score and is not investment advice.
 
@@ -138,12 +167,17 @@ index.html, styles.css     Front end entry point and styles
 glossary.html              Every metric: "What it means · how to read it", formula, Yahoo inputs, scoring rule and its source; "How scores work" with a worked example (#scoring)
 src/                       Dashboard, charts, metrics, metric docs, events (ES modules)
 backtest.html, src/backtest*.js   Backtest page: form, browser checks, help text, templates, results
+admin.html                 Admin page (administrators only)
+src/admin.js, src/admin-users.js   Admin page: sections and polling; user management
 data/metrics-catalog.json  Metric definitions and scoring
 server.js                  Express: static files + API on :3000
 lib/api.js                 Route code shared by Express and Lambda (Yahoo client, scoring)
 lib/store.js               DynamoDB store (cache, snapshots, sessions, users, periods; backtests locally)
 lib/auth.js                Cognito sign-in, sessions, profile and admin routes
 lib/capture.js, tracked.js, period-scoring.js   Statement capture job, tracked list, per-period scores
+lib/capture-job.js         Shared capture run with status records (capture:runs, capture:progress)
+lib/jobs.js                In-process registry of running jobs (capture, backtest)
+lib/admin.js               Admin routes (/api/admin/*), administrators only
 lambda/capture-handler.js  Weekly capture Lambda entry point (not deployed)
 lib/backtest/              Backtest engine (pure: no network or database calls)
 lib/aws-local.js           AWS Emulator connection settings (local only)
@@ -173,6 +207,9 @@ Each check is a script in `test/`, run with `node test/<file>.mjs`. Most read `B
 | `backtest-store-check`, `backtest-cli-check` | DynamoDB Local |
 | `backtest-api-check` | DynamoDB Local and the AWS Emulator; covers the readiness check; also checks that `template.yaml` and `lambda/handler.js` have no backtest resource or route |
 | `backtest-form-check` (`npm run test:backtest-form`) | nothing (offline: browser validator matches the server validator, every setting has a form field and help text, every template is valid) |
+| `jobs-check`, `capture-job-check`, `health-check` | nothing (fixtures, offline) |
+| `admin-api-check` | DynamoDB Local and the AWS Emulator; starts its own server |
+| `admin-ui-check` | DynamoDB Local, the AWS Emulator and Chrome; starts its own server |
 | `backtest-ui-check` (`npm run test:backtest-ui`) | DynamoDB Local, the AWS Emulator and Chrome; starts its own server |
 
 Every `/api` route except `/api/auth/*` needs a signed-in session. Accounts are invite only; see `.kiro/specs/aws-deployment/design.md` (Phase 3).

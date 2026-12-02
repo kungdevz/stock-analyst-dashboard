@@ -40,6 +40,32 @@ for (const [file, checks] of Object.entries(docChecks)) {
   const text = readDoc(file);
   for (const [name, re] of checks) ok(re.test(text), `${file.slice(3)} covers ${name}`);
 }
+// Admin console docs (offline): README, routes table, cache keys and spec notes
+{
+  const readme = readDoc('../README.md');
+  ok(/\bAdmin page\b/i.test(readme), 'README.md mentions the Admin page');
+  ok(/capture:runs/.test(readme) && /capture:progress/.test(readme), 'README.md mentions the capture status records (capture:runs, capture:progress)');
+  ok(/administrator/i.test(readme) && /creat/i.test(readme), 'README.md says how an administrator is created');
+  const req = readDoc('../docs/requirements.md');
+  const lines = req.split(/\r?\n/);
+  const routes = [
+    ['GET', '/api/admin/system'], ['GET', '/api/admin/capture'], ['POST', '/api/admin/capture/run'],
+    ['POST', '/api/admin/capture/resume/clear'], ['GET', '/api/admin/jobs'], ['GET', '/api/admin/tracked'],
+  ];
+  for (const [method, path] of routes) {
+    const row = lines.find((l) => l.startsWith('|') && l.includes(method) && new RegExp(`${path.replace(/\//g, '\\/')}(?![\\w/])`).test(l));
+    ok(!!row, `docs/requirements.md routes table lists ${method} ${path}`);
+    ok(!!row && /admin/i.test(row), `docs/requirements.md ${method} ${path} row states the admin-only access rule`);
+    if (path === '/api/admin/capture/run') ok(!!row && /server[- ]only/i.test(row), 'docs/requirements.md capture/run row notes Server-only');
+  }
+  ok(/capture:last-run[\s\S]{0,200}capture:resume[\s\S]{0,200}capture:runs[\s\S]{0,100}capture:progress|capture:runs[\s\S]{0,100}capture:progress[\s\S]{0,200}capture:last-run[\s\S]{0,200}capture:resume/.test(req),
+    'docs/requirements.md lists capture:runs and capture:progress next to capture:last-run and capture:resume');
+  const qh = readDoc('../.kiro/specs/quarterly-history/requirements.md');
+  ok(/capture:runs/.test(qh) && /capture:progress/.test(qh), 'quarterly-history spec notes the capture:runs and capture:progress records');
+  ok(/capture:last-run[^\n]*unchanged|unchanged[^\n]*capture:last-run/i.test(qh), 'quarterly-history spec notes capture:last-run is unchanged');
+  const awsNote = ['design', 'tasks', 'requirements'].map((f) => readDoc(`../.kiro/specs/aws-deployment/${f}.md`)).join('\n');
+  ok(/Admin API/.test(awsNote) && /template\.yaml/.test(awsNote) && /no `?template\.yaml`? change/i.test(awsNote), 'aws-deployment spec notes the Admin API read routes need and no template.yaml change');
+}
 // glossary script describes the same terms (the Glossary_Page reads it)
 {
   const g = readDoc('../src/glossary.js');
