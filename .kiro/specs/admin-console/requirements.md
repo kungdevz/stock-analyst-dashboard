@@ -47,6 +47,22 @@ Scope limits: no real AWS resource is changed, no `template.yaml` change is made
 - **Period_Table**: The existing DynamoDB table of saved Period_Records, keyed by `symbol` and `period`.
 - **Catalog_Version**: The value `CATALOG_VERSION` exported by `lib/backtest/index.js`.
 - **Origin_Check**: The existing check in `lib/auth.js` that rejects an unsafe request (any method other than GET, HEAD, OPTIONS) whose `Origin` header does not match the site.
+- **Capture_Step**: One named stage of capturing a single stock: `fetching` (from Yahoo), `finding-peers`, `splitting-periods`, `scoring` (period n of m, with the period name), `merging`, `writing`.
+- **Step_Record**: The step fields added to the Progress_Record: `step`, `stepStartedAt`, `market`, `exchange`, `periodIndex`, `periodTotal`, `periodName`, `okCount`, `failedCount`, `writtenCount`, and `budgetLeftMs`.
+- **Jobs_Live_Line**: The one-line text in the Jobs section that shows the Step_Record, for example "KBANK.BK · TH (SET) 12 of 40 · Scoring periods 3 of 9 (FY2024) · step time 4 s · heartbeat 1 s ago · budget left 2 m 28 s · so far 11 ok · 0 failed · 87 written".
+- **Stock_Result**: One entry in the `results` list of a Run_Record: `{ symbol, market, exchange, status, durationMs, periodsFound, added, revised, rescored, unchanged, note }`, where `status` is `ok`, `failed`, or `not-reached`, and `note` holds the error or a short remark of at most 200 characters.
+- **Not_Reached**: The status of a stock in the Tracked_List that a Capture did not start because the time budget ran out.
+- **Run_Detail**: The table of Stock_Results shown when an administrator selects a run in the run history table.
+- **Activity_Log**: The Cache_Table record `capture:log`, holding the newest 200 Log_Events of the current or last Capture.
+- **Log_Event**: One Activity_Log entry: `{ at, symbol, market, step, detail }`.
+- **Market**: The market of a symbol, derived by the same rule as `marketOf` in `lib/backtest/config.js`: a symbol ending in `.BK` is `TH`, a symbol with no suffix is `US`, and a symbol with any other suffix is `Other`.
+- **Exchange**: The exchange name taken from the Yahoo quote data saved with the capture result (`fullExchangeName`, otherwise `exchangeName`).
+- **Stock_Panel**: The panel on the Admin_Page that shows the saved data of one stock, opened at `admin.html#tracked/SYMBOL`.
+- **Statement_Item**: One raw line item of a financial statement saved in a Period_Record, listed in the fixed order of the statement type list used by the capture.
+- **Recapture**: The action that runs one Capture for one stock in the Server, started from the Stock_Panel.
+- **Change_Entry**: One element of a Recapture result: `{ period, change, item, before, after }`, where `change` is `added`, `revised`, or `rescored`.
+- **Route_Parameter**: The `:symbol` segment that a key of the `adminRoutes` option of `createAuth` may contain.
+- **Symbol_Rule**: The existing symbol validation `validSymbol` in `lib/api.js`.
 
 ## Requirements
 
@@ -289,3 +305,146 @@ Scope limits: no real AWS resource is changed, no `template.yaml` change is made
 6. THE search, sort and pagination SHALL run in the browser on the data the admin routes already return; no route, query parameter or response shape SHALL change.
 7. THE Users table SHALL keep its row selectors (`#users-body tr[data-email]`) and its Resend, Disable, Enable and Delete actions SHALL keep working on every page and after sorting or searching.
 8. ALL table text, including search results, SHALL be set as text, never parsed as HTML.
+
+### Requirement 18: Step-level capture progress
+
+**User Story:** As an administrator, I want to see which step of which stock the capture is on, so that I can tell whether a slow capture is working or stuck.
+
+#### Acceptance Criteria
+
+1. THE `captureSymbol` function in `lib/capture.js` SHALL accept an `onStep` callback and SHALL call it at the start of each Capture_Step with the step name and, for the `scoring` step, the period number, the period total, and the period name.
+2. WHILE a Capture runs, THE Capture_Job_Module SHALL write the Step_Record into the Progress_Record (`capture:progress`) on every step change.
+3. WHILE a Capture runs and the step does not change, THE Capture_Job_Module SHALL write the Progress_Record at most once per second.
+4. THE Step_Record SHALL hold `step`, `stepStartedAt`, the market and exchange of the current stock, the counts so far (`okCount`, `failedCount`, `writtenCount`), and `budgetLeftMs`.
+5. IF writing the Progress_Record fails, THEN THE Capture_Job_Module SHALL log the error message and continue the Capture without changing its result counts.
+6. WHILE a Capture runs, THE Admin_Page SHALL show the Jobs_Live_Line and a progress bar in the Jobs section, with the bar filled to the current stock position out of the total.
+7. THE Jobs_Live_Line SHALL show the symbol, market and exchange, the position ("12 of 40"), the step name with the period position and period name while scoring, the step time in seconds, the heartbeat age, the time budget left, and the ok, failed and written counts.
+8. WHEN the Progress_Record has no step fields, THE Admin_Page SHALL show the position-only text "symbol 12 of 40" as before.
+
+### Requirement 19: Per-stock run results
+
+**User Story:** As an administrator, I want to see what happened to every stock in a run, so that I can find the stocks that failed, were skipped, or changed.
+
+#### Acceptance Criteria
+
+1. WHEN a Capture ends, THE Capture_Job_Module SHALL store in the Run_Record a `results` list holding one Stock_Result for every stock of the Tracked_List in that run.
+2. WHEN the time budget ends a Capture before a stock starts, THE Capture_Job_Module SHALL record that stock with status `not-reached`.
+3. THE Capture_Job_Module SHALL cap the `results` list of one Run_Record at 500 stocks.
+4. THE Capture_Job_Module SHALL cut the `note` of each Stock_Result to 200 characters.
+5. THE Capture_Job_Module SHALL keep the Run_History at the newest 20 Run_Records.
+6. THE Capture_Job_Module SHALL store the `results` list with the Run_Record in the Cache_Table, using the existing chunking of large values in the store.
+7. THE Admin_Page SHALL show in the run history table the columns Source (`server`, `server (one stock)`, `cli`, or `lambda`), By, Stocks, Markets (for example "TH 18 · US 22"), OK, Failed, Written, Duration, and Resume.
+8. WHEN an administrator selects a run in the run history table, THE Admin_Page SHALL open the Run_Detail table with search, sort and pagination as in Requirement 17.
+9. THE Run_Detail SHALL provide the filter chips All, OK, Failed, Not reached, and Wrote something, and the filter chips All markets, TH, US, and Other.
+10. WHEN a Run_Record has no `results` list (a record saved before this feature), THE Admin_Page SHALL show the text "No per-stock results for this run".
+
+### Requirement 20: Live activity log
+
+**User Story:** As an administrator, I want a live log of what the capture is doing, so that I can follow it without reading server output.
+
+#### Acceptance Criteria
+
+1. WHILE a Capture runs, THE Capture_Job_Module SHALL append a Log_Event to the Activity_Log for each completed step detail and each stock result.
+2. THE Activity_Log SHALL hold the newest 200 Log_Events of the current or last Capture.
+3. WHEN a new Capture starts, THE Capture_Job_Module SHALL replace the Activity_Log with an empty list.
+4. THE Capture_Job_Module SHALL store the Activity_Log in the Cache_Table under the key `capture:log` with a time-to-live of at most 1 day.
+5. THE Log_Event `detail` text SHALL describe the result in plain English, for example "fetched 4 FY + 5 Q, 38 line items", "9 peers (Banks - Regional, industry)", "wrote 2 periods (1 added, 1 re-scored), 7 unchanged", or "failed: <error>", cut to 200 characters.
+6. THE Admin_API SHALL provide a route that returns the Activity_Log.
+7. THE Admin_Page SHALL show the Activity_Log in the Jobs section as a table with the columns time, stock, market, step and detail, with search, sort and pagination as in Requirement 17.
+8. WHILE a Capture runs, THE Admin_Page SHALL refresh the Activity_Log every 3 seconds.
+9. WHEN the Capture_CLI runs a Capture, THE Capture_CLI SHALL write the Activity_Log in the same way as the Server.
+10. IF writing the Activity_Log fails, THEN THE Capture_Job_Module SHALL log the error message and continue the Capture.
+
+### Requirement 21: Market and exchange columns
+
+**User Story:** As an administrator, I want to see the market and exchange of every stock, so that I can compare Thai and US coverage.
+
+#### Acceptance Criteria
+
+1. THE Admin_Console SHALL derive the Market of a symbol with the same rule as `marketOf` in `lib/backtest/config.js`.
+2. WHEN a Capture saves a result for a stock, THE Capture_Job_Module SHALL save the Exchange from the Yahoo quote data already fetched for that stock and SHALL make no additional Yahoo call.
+3. IF the Yahoo quote data has no exchange name, THEN THE Admin_Console SHALL show a dash for the Exchange.
+4. THE Admin_Page SHALL show a Market column, and an Exchange column where an exchange is known, in the Tracked list, the run history (as Markets counts), the Run_Detail, the Activity_Log, the saved-periods table, the Jobs_Live_Line, and the Stock_Panel header.
+5. THE Admin_Page SHALL show on the Tracked list the columns Symbol, Market, Exchange, Source, Fiscal years, Quarters, Latest period, Last capture, and Last result.
+6. THE Tracked list SHALL provide the filter chips All, TH, US, and Other.
+7. THE Tracked list SHALL show a count line in the form "171 tracked · TH 63 · US 108" that follows the chip filter and the search text.
+8. THE `Last result` value SHALL be the Stock_Result status of the stock in the newest Run_Record that has a `results` list, or a dash when none exists.
+
+### Requirement 22: Saved-data panel for one stock
+
+**User Story:** As an administrator, I want to open one stock and see every value saved for it, so that I can check what is stored and what is missing.
+
+#### Acceptance Criteria
+
+1. WHEN an administrator selects a row of the Tracked list, THE Admin_Page SHALL open the Stock_Panel for that stock and set the address fragment to `#tracked/SYMBOL`.
+2. WHEN the Admin_Page loads or the address fragment changes to `#tracked/SYMBOL` (reload, back and forward buttons), THE Admin_Page SHALL show the Stock_Panel for that symbol.
+3. WHEN an administrator selects Close in the Stock_Panel, THE Admin_Page SHALL show the Tracked list and set the address fragment to `#tracked`.
+4. IF the symbol in the address fragment fails the Symbol_Rule or has no saved periods and is not tracked, THEN THE Admin_Page SHALL show a message that the symbol is invalid or unknown, and a Close button.
+5. THE Stock_Panel header SHALL show the symbol, the Market, the Exchange, the text "values in <statement currency>", the source, and the text "N saved periods".
+6. THE Stock_Panel SHALL provide an Annual and Quarterly toggle that selects which saved periods are shown.
+7. THE Stock_Panel SHALL provide three tabs: Statement items, Metrics, and Scores.
+8. THE Statement items tab SHALL show one row per Statement_Item in the fixed order of the statement type list used by the capture, the text "Reported N of M" for each row, and the value for each period column in the statement's own currency.
+9. WHEN a Statement_Item is not reported for a period, THE Statement items tab SHALL show a grey "missing" cell and SHALL NOT show 0.
+10. THE Metrics tab SHALL show one row per metric of the metrics catalog with its category, and for each period the saved display value and its basis.
+11. THE Scores tab SHALL show for each period the saved score and its method, and the text "not scored · <reason>" when no score is saved.
+12. THE Stock_Panel SHALL show a summary strip for each period with the period end, the close price at the end of the period, the captured time, the revised time, the re-scored time, and the counts of items, metrics and scores saved.
+13. THE Stock_Panel search box SHALL filter the rows of the active tab on every text shown in the row, ignoring case.
+14. THE Admin_API SHALL provide the route `GET /api/admin/stocks/:symbol` that returns `{ symbol, market, exchange, currency, tracked: { source } | null, periods: [{ period, kind, periodEnd, fiscalLabel, price, capturedAt, revisedAt, scoredAt, raw, metrics, scores, methods }] }` with `periods` sorted by `periodEnd` ascending.
+15. IF the symbol fails the Symbol_Rule, THEN THE Admin_API SHALL respond to `GET /api/admin/stocks/:symbol` with status 400.
+16. IF the stock has no saved periods and is not in the Tracked_List, THEN THE Admin_API SHALL respond to `GET /api/admin/stocks/:symbol` with status 404.
+17. THE Admin_API SHALL return no email address, secret, token, or credential in the stock route response.
+
+### Requirement 23: Re-capture one stock
+
+**User Story:** As an administrator, I want to re-capture a single stock and see what changed, so that I can fix one stock without waiting for a full capture.
+
+#### Acceptance Criteria
+
+1. THE Stock_Panel SHALL show a button "Re-capture this stock".
+2. THE Admin_API SHALL provide the route `POST /api/admin/stocks/:symbol/capture`, available in the Server only.
+3. WHEN an Administrator sends the Recapture request and no Capture is running, THE Server SHALL call `runCapture` with a list of that one symbol, wait for it to end, and respond with status 200 within a limit of 60 seconds.
+4. THE Server SHALL apply no 4-minute time budget to a Recapture.
+5. IF a Capture is running in the Job_Registry, or a Progress_Record that is not a Stale_Capture exists from another process, THEN THE Server SHALL respond to the Recapture request with status 409 and start no Capture.
+6. IF the Recapture does not end within 60 seconds, THEN THE Server SHALL respond with status 504 and the message "Re-capture timed out" and SHALL release the Job_Registry slot when the Capture ends.
+7. WHILE a Recapture runs, THE Capture_Job_Module SHALL write the Progress_Record, the Activity_Log, and a Run_Record in the same way as a full Capture.
+8. THE Run_Record of a Recapture SHALL hold Capture_Source `server`, the email of the Administrator in `startedBy`, and the field `symbol` holding the symbol.
+9. THE Admin_Page SHALL show a Recapture run in the run history table with the Source text "server (one stock)".
+10. THE Recapture response SHALL list every Change_Entry and the counts of periods added, revised, re-scored, and unchanged, and the duration in milliseconds.
+11. WHEN the Recapture response arrives, THE Stock_Panel SHALL show a summary line in the form "Re-captured KBANK.BK in 5.1 s · 1 period added · 1 revised · 2 re-scored · 6 unchanged", or the text "No changes" when the list of Change_Entries is empty.
+12. THE Stock_Panel SHALL show the Change_Entries in a table with 25 rows per page and reload the saved data after the Recapture ends.
+13. WHILE any Capture runs, THE Stock_Panel SHALL disable the "Re-capture this stock" button.
+14. WHERE the request runs in the Lambda_Handler, THE Lambda_Handler SHALL respond to the Recapture route with status 404, and THE Stock_Panel SHALL hide the button.
+15. IF the symbol fails the Symbol_Rule, THEN THE Admin_API SHALL respond to the Recapture request with status 400.
+
+### Requirement 24: Route parameters in admin routes
+
+**User Story:** As a developer, I want admin routes to take a symbol in the path, so that per-stock routes use the same guard as every other admin route.
+
+#### Acceptance Criteria
+
+1. THE `createAuth` function SHALL accept keys in `adminRoutes` that contain one `:symbol` segment, for example `GET /api/admin/stocks/:symbol/capture`.
+2. WHEN a request matches both an exact key and a pattern key, THE `createAuth` function SHALL use the exact key.
+3. WHEN a request matches a pattern key, THE `createAuth` function SHALL upper-case the symbol and check it with the Symbol_Rule before the handler runs.
+4. IF the symbol fails the Symbol_Rule, THEN THE `createAuth` function SHALL respond with status 400 and SHALL NOT call the handler.
+5. WHEN a request matches a pattern key, THE `createAuth` function SHALL pass the upper-cased symbol to the handler as `req.params.symbol`.
+6. THE `createAuth` function SHALL keep the status 401, status 403, and Origin_Check behaviour for pattern keys the same as for exact keys.
+
+### Requirement 25: Documents and tests for Requirements 18 to 24
+
+**User Story:** As a maintainer, I want the documents and tests to cover the new features, so that later changes do not break them.
+
+#### Acceptance Criteria
+
+1. THE README SHALL describe in its Admin page section the step progress, per-stock run results, activity log, Market column, Stock_Panel, and Recapture.
+2. THE file `docs/requirements.md` SHALL list in its routes table the routes `GET /api/admin/stocks/:symbol` (admin only), `POST /api/admin/stocks/:symbol/capture` (admin only, Server only), and the Activity_Log route (admin only).
+3. THE file `docs/requirements.md` SHALL list the cache key `capture:log` next to the other capture keys.
+4. THE file `.kiro/specs/aws-deployment/` SHALL receive a note that a later deploy needs the Lambda read routes for the stock panel and the activity log, and that the Recapture route stays Server-only.
+5. THE test `capture-check` SHALL test the step callback, the per-stock results including `not-reached`, the 200-event log cap, and the one-write-per-second throttle.
+6. THE test `capture-job-check` SHALL test the Progress_Record step fields, the Run_Record `results` list with its 500 cap, and the `symbol` field of a Recapture.
+7. THE test `auth-check` or `handler-check` SHALL test Route_Parameter matching, exact-key priority, upper-casing, and status 400, 401, and 403 for pattern keys.
+8. THE test `admin-api-check` SHALL test the stock route shape, status 404 and 400, the Recapture response with its Change_Entries, status 409, status 404 in the Lambda_Handler, and that no secret appears in any response.
+9. THE test `admin-ui-check` SHALL test the Stock_Panel, the three tabs, the "missing" cells, the Annual and Quarterly toggle, the search, the Recapture table, the Market filters, the Run_Detail, the live Activity_Log, and the Jobs_Live_Line.
+10. THE test `docs-check` SHALL test the new README text, routes, and cache key.
+11. WHEN the test suites run, THE test suites SHALL use servers on spare ports and SHALL NOT start or stop any process on port 3000.
+12. WHEN every suite runs, THE test suite SHALL pass with no failure.
+13. THE implementation SHALL make no real AWS change and SHALL create no git commit.

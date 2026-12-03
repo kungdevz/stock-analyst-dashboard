@@ -191,19 +191,26 @@ try {
     handle: async (req) => {
       const key = `${req.method} ${req.path.replace(/\/+$/, '') || '/'}`;
       if (req.method !== 'GET' && req.headers.origin !== SITE) return { status: 403, body: { error: 'Request blocked: wrong origin.' } };
-      const route = adminRoutes[key];
+      let route = adminRoutes[key];
+      let params;
+      for (const [k, h] of Object.entries(route ? {} : adminRoutes)) {
+        if (!k.includes(':symbol')) continue;
+        const [m, pth] = k.split(' ');
+        const hit = key.match(new RegExp(`^${m} ${pth.replace(':symbol', '([^/]+)')}$`));
+        if (hit) { route = h; params = { symbol: decodeURIComponent(hit[1]).toUpperCase() }; break; }
+      }
       if (!route) return { status: 404, body: { error: 'Not found' } };
       const c = req.cookies.sd_session;
       if (c !== 'test-ok' && c !== 'test-admin') return { status: 401, body: { error: 'signin required' } };
       if (c !== 'test-admin') return { status: 403, body: { error: 'Administrators only.' } };
-      return route(req, { email: 'admin@example.com', isAdmin: true });
+      return route(params ? { ...req, params } : req, { email: 'admin@example.com', isAdmin: true });
     },
     guard: stubAuth.guard
   };
   const hAdmin = createHandler({ store, fetchImpl, auth: roleAuth, logger: quiet });
   const hReal = createHandler({ store, fetchImpl, auth: adminAuth, logger: quiet });
   const adm = (p, method = 'GET', cookie = 'test-admin') => event(p, method, { cookies: cookie ? [`sd_session=${cookie}`] : undefined, headers: { origin: SITE } });
-  const READ = ['/api/admin/capture', '/api/admin/jobs', '/api/admin/tracked'];
+  const READ = ['/api/admin/capture', '/api/admin/capture/log', '/api/admin/jobs', '/api/admin/tracked', '/api/admin/stocks/AAA'];
   const CLEAR = '/api/admin/capture/resume/clear';
 
   for (const p of READ) {
@@ -237,6 +244,25 @@ try {
   }
   const wrongOrigin = await hReal(event(CLEAR, 'POST', { cookies: undefined, headers: { origin: 'https://evil.example' } }));
   ok(wrongOrigin.statusCode === 403, `wrong Origin on resume/clear -> 403 before any action (got ${wrongOrigin.statusCode})`);
+  // ---- log, stock and re-capture routes on Lambda (Requirements 20.6, 22.14, 23.14, 25.8)
+  const LOGR = '/api/admin/capture/log';
+  const lg = json(await hAdmin(adm(LOGR)));
+  ok(Array.isArray(lg.events), 'admin session: GET capture/log answers { events } through Lambda');
+  const stk = await hAdmin(adm('/api/admin/stocks/aaa'));
+  const sb = json(stk);
+  ok(stk.statusCode === 200 && sb.symbol === 'AAA' && sb.tracked?.source === 'watchlist (1 users)' && Array.isArray(sb.periods) && !/@/.test(JSON.stringify(sb)), `admin session: GET stocks/:symbol -> 200 for a tracked symbol (got ${stk.statusCode})`);
+  const unk = await hAdmin(adm('/api/admin/stocks/ZZZ'));
+  ok(unk.statusCode === 404, `admin session: an unknown, untracked symbol -> 404 (got ${unk.statusCode})`);
+  const recap = await hAdmin(adm('/api/admin/stocks/AAA/capture', 'POST'));
+  ok(recap.statusCode === 404 && json(recap).error === 'Not found', `POST stocks/:symbol/capture -> 404 on Lambda (got ${recap.statusCode})`);
+  const recReal = await hReal(adm('/api/admin/stocks/AAA/capture', 'POST', null));
+  ok(recReal.statusCode === 404, `  also 404 through the real auth module, even without a session (got ${recReal.statusCode})`);
+  const stockUser = await hAdmin(adm('/api/admin/stocks/AAA', 'GET', 'test-ok'));
+  ok(stockUser.statusCode === 403, `non-admin session: GET stocks/:symbol -> 403 (got ${stockUser.statusCode})`);
+  const stockReal = await hReal(adm('/api/admin/stocks/AAA', 'GET', null));
+  ok(stockReal.statusCode === 401, `no session: GET stocks/:symbol -> 401 through the real auth module (got ${stockReal.statusCode})`);
+  const badReal = await hReal(adm('/api/admin/stocks/bad!sym', 'GET', null));
+  ok(badReal.statusCode === 400, `an invalid symbol -> 400 before the session check (got ${badReal.statusCode})`);
   await store.put('capture:resume', null);
 } catch (e) {
   ok(false, `unexpected error: ${e.message}`);

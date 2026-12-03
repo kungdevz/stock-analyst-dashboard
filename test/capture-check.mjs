@@ -372,7 +372,7 @@ const clockedRun = async (store, symbols, timeBudgetMs) => {
     const progress = [];
     const r = await job.run({ source: 'server', startedBy: 'admin@example.com', onProgress: (i, s) => progress.push([i, s]), timeBudgetMs: 60000 });
     const keys = Object.keys(r || {}).sort().join(',');
-    ok(keys === 'done,endedAt,failed,failures,resumePointRemains,startedAt,written', `run returns the runCapture result shape (got ${keys})`);
+    ok(keys === 'done,endedAt,failed,failures,results,resumePointRemains,startedAt,written', `run returns the runCapture result shape (got ${keys})`);
     ok(r && r.done === 2 && r.failed === 0 && r.written === 4, `run captured both symbols (got ${JSON.stringify(r)})`);
     ok(JSON.stringify(progress) === '[[0,"AAA"],[1,"BBB"]]', `run calls onProgress per symbol (got ${JSON.stringify(progress)})`);
     const runs = store.blobs.get('capture:runs');
@@ -439,6 +439,23 @@ const clockedRun = async (store, symbols, timeBudgetMs) => {
     ok(/^capture: 0 done, 0 failed, 0 period\(s\) written, resume point saved$/m.test(r.out), `--budget-seconds=0 stops at once with a resume point (got ${JSON.stringify(r.out)})`);
   });
 
+  await section('CLI --symbol captures one stock', async () => {
+    const r = cli(['--symbol=bbb'], { CAPTURE_STUB_SYMBOLS: 'AAA,BBB' });
+    ok(/^capture: 1 done, 0 failed, 2 period\(s\) written, resume point none$/m.test(r.out), `--symbol=bbb captures only BBB, upper-cased (got ${JSON.stringify(r.out)} ${JSON.stringify(r.err)})`);
+    ok(r.code === 0, `exit code 0 (got ${r.code})`);
+    ok(r.written.some((w) => /^periods\.put BBB /.test(w)) && !r.written.some((w) => /^periods\.put AAA /.test(w)), 'only BBB periods are written');
+    ok(r.written.includes('put capture:runs') && r.written.includes('put capture:log'), 'the Run_Record and the activity log are written');
+    ok(!r.written.includes('put capture:resume'), 'no resume point is saved for a one-stock run');
+    const bad = cli(['--symbol=BAD'], { CAPTURE_STUB_SYMBOLS: 'AAA', CAPTURE_STUB_BAD: 'BAD' });
+    ok(bad.code === 1 && /^capture: 0 done, 1 failed/m.test(bad.out), `a failing stock exits 1 (got ${bad.code} ${JSON.stringify(bad.out)})`);
+  });
+  await section('CLI --symbol rejects an invalid symbol', async () => {
+    const r = cli(['--symbol=a b!'], { CAPTURE_STUB_SYMBOLS: 'AAA' });
+    ok(/^capture failed: invalid symbol/m.test(r.err) && r.code === 1, `invalid symbol prints "capture failed: invalid symbol" and exits 1 (got ${r.code} ${JSON.stringify(r.err)})`);
+    ok(!r.written.some((w) => w.startsWith('periods.put') || w === 'put capture:runs'), 'nothing is captured or recorded');
+    const empty = cli(['--symbol='], { CAPTURE_STUB_SYMBOLS: 'AAA' });
+    ok(empty.code === 1 && /invalid symbol/.test(empty.err), 'an empty --symbol value is rejected');
+  });
   await section('CLI --list writes nothing', async () => {
     const r = cli(['--list'], { CAPTURE_STUB_SYMBOLS: 'AAA,BBB' });
     ok(r.out.split(/\r?\n/).filter(Boolean).join(',') === 'AAA,BBB', `--list prints the Tracked_List (got ${JSON.stringify(r.out)})`);
@@ -447,5 +464,177 @@ const clockedRun = async (store, symbols, timeBudgetMs) => {
   });
 }
 
+// Step progress, per-stock results and log events (admin-console task 13.1; Requirements 18.1-18.3, 18.5, 19.1, 19.2, 19.4, 20.1, 25.5).
+// **Validates: Requirements 18.1, 18.2, 18.3, 18.5, 19.1, 19.2, 19.4, 20.1, 25.5**
+{
+  const capMod = require('../lib/capture.js');
+  const { captureSymbol, CAPTURE_STEPS, createProgressThrottle } = capMod;
+  const tsFixture = {
+    TotalRevenue: {
+      annual: [{ date: '2024-09-30', value: 100 }, { date: '2025-09-30', value: 120 }],
+      quarterly: [{ date: '2025-06-30', value: 28 }, { date: '2025-09-30', value: 32 }]
+    }
+  };
+  const withExchange = (ts = tsFixture) => ({ timeseries: structuredClone(ts), chart: { meta: { fullExchangeName: 'SET' } } });
+  const clock = (start = 1_000_000, step = 5) => { let t = start; return () => (t += step); };
+  const section = async (name, fn) => { try { await fn(); } catch (e) { ok(false, `${name}: threw ${e.message}`); } };
+  const MAX_NOTE = 200;
+
+  await section('exports', async () => {
+    ok(Array.isArray(CAPTURE_STEPS) && CAPTURE_STEPS.join() === 'fetching,peers,splitting,scoring,merging,writing', 'CAPTURE_STEPS lists the six steps in order');
+    ok(typeof createProgressThrottle === 'function', 'createProgressThrottle is exported');
+  });
+
+  await section('onStep order', async () => {
+    const store = fakeStore();
+    const steps = [];
+    await captureSymbol({ symbol: 'AAA', store, buildFull: async () => withExchange(), now: clock(), logger: quiet, onStep: (s, info) => steps.push([s, info]) });
+    ok(steps.map((s) => s[0]).join() === 'fetching,peers,splitting,scoring,scoring,scoring,scoring,merging,writing', `steps run in order (got ${steps.map((s) => s[0]).join()})`);
+    const scoring = steps.filter((s) => s[0] === 'scoring').map((s) => s[1]);
+    ok(scoring.length === 4 && scoring.every((i, n) => i && i.periodIndex === n + 1 && i.periodTotal === 4 && typeof i.periodName === 'string' && i.periodName), 'scoring is called once per period with periodIndex, periodTotal and periodName');
+    // A symbol with no periods stops after fetching.
+    const none = [];
+    await captureSymbol({ symbol: 'EMPTY', store, buildFull: async () => ({ timeseries: {} }), now: clock(), logger: quiet, onStep: (s) => none.push(s) });
+    ok(none.join() === 'fetching', `a symbol with no periods only reports fetching (got ${none.join()})`);
+  });
+
+  await section('onStep omitted changes nothing', async () => {
+    const a = fakeStore();
+    const b = fakeStore();
+    const ra = await captureSymbol({ symbol: 'AAA', store: a, buildFull: async () => withExchange(), now: clock(), logger: quiet });
+    const rb = await captureSymbol({ symbol: 'AAA', store: b, buildFull: async () => withExchange(), now: clock(), logger: quiet, onStep() {}, onLog() {} });
+    ok(ra.periods === rb.periods && ra.written === rb.written, 'same counts with and without callbacks');
+    ok(JSON.stringify(await a.periods.list('AAA')) === JSON.stringify(await b.periods.list('AAA')), 'same saved records with and without callbacks');
+  });
+
+  await section('Stock_Result shape and counts', async () => {
+    const store = fakeStore();
+    const run = (build, opts = {}) => runCapture({ store, buildFull: build, symbols: ['KBANK.BK', 'NVDA'], timeBudgetMs: Number.MAX_SAFE_INTEGER, now: clock(), logger: quiet, ...opts });
+    const r1 = await run(async () => withExchange());
+    ok(Array.isArray(r1.results) && r1.results.length === 2, 'runCapture returns one Stock_Result per symbol');
+    const k = r1.results[0];
+    const keys = ['symbol', 'market', 'exchange', 'status', 'ms', 'periodsFound', 'added', 'revised', 'rescored', 'unchanged', 'note'];
+    ok(keys.every((f) => f in k), `Stock_Result has ${keys.join(', ')}`);
+    ok(k.symbol === 'KBANK.BK' && k.market === 'TH' && r1.results[1].market === 'US', 'market is TH for .BK and US for no suffix');
+    ok(k.exchange === 'SET' && k.status === 'ok' && typeof k.ms === 'number' && k.note === '', 'ok result has exchange, status, ms and an empty note');
+    ok(k.periodsFound === 4 && k.added === 4 && k.revised === 0 && k.rescored === 0 && k.unchanged === 0, 'first run: all periods are added');
+    const r2 = await run(async () => withExchange());
+    ok(r2.results.every((s) => s.unchanged === 4 && s.added === 0 && s.revised === 0 && s.rescored === 0), 'second run on unchanged data: all periods unchanged');
+    const revised = structuredClone(tsFixture);
+    revised.TotalRevenue.annual[1].value = 130;
+    const r3 = await run(async () => withExchange(revised));
+    const s3 = r3.results[0];
+    ok(s3.revised === 1 && s3.added === 0, `a changed reported value counts as revised (got revised ${s3.revised})`);
+    ok(s3.added + s3.revised + s3.rescored + s3.unchanged === s3.periodsFound, 'ok counts sum to periodsFound');
+    ok(r3.results.length === 2 && r3.written >= 2, 'results sit next to the existing counters');
+    const noExchange = await run(async () => ({ timeseries: structuredClone(tsFixture) }));
+    ok(noExchange.results[0].exchange === null, 'exchange is null when the quote has none');
+  });
+
+  await section('failed and not-reached', async () => {
+    const store = fakeStore();
+    const build = async (s) => { if (s === 'BAD') throw new Error('y'.repeat(500)); return withExchange(); };
+    const r = await runCapture({ store, buildFull: build, symbols: ['AAA', 'BAD', 'CCC'], timeBudgetMs: Number.MAX_SAFE_INTEGER, now: clock(), logger: quiet });
+    const bad = r.results[1];
+    ok(bad.status === 'failed' && bad.note.length > 0 && bad.note.length <= MAX_NOTE, `failed note is at most ${MAX_NOTE} characters (got ${bad.note.length})`);
+    ok(bad.periodsFound === 0 && bad.added === 0 && bad.revised === 0 && bad.rescored === 0 && bad.unchanged === 0, 'failed result has zero counts');
+    ok(r.results[0].status === 'ok' && r.results[2].status === 'ok', 'other symbols are unaffected');
+    // Budget of 0 ms stops before the first symbol: every symbol is not-reached.
+    const s2 = fakeStore();
+    const r2 = await runCapture({ store: s2, buildFull: build, symbols: ['AAA', 'BBB', 'CCC'], timeBudgetMs: 0, now: clock(), logger: quiet });
+    ok(r2.results.length === 3 && r2.results.every((s) => s.status === 'not-reached' && s.ms === null && s.periodsFound === 0 && s.note === ''), 'symbols after a budget stop are not-reached with ms null');
+    ok(r2.results.map((s) => s.symbol).join() === 'AAA,BBB,CCC', 'not-reached entries keep the Tracked_List order');
+    // Budget stop mid-list: done first, rest not-reached.
+    let t = 1000;
+    const r3 = await runCapture({ store: fakeStore(), buildFull: async () => { t += 10; return withExchange(); }, symbols: ['A', 'B', 'C', 'D'], timeBudgetMs: 15, now: () => t, logger: quiet });
+    ok(r3.results.map((s) => s.status).join() === 'ok,ok,not-reached,not-reached', `mid-list budget stop (got ${r3.results.map((s) => s.status).join()})`);
+  });
+
+  await section('onLog', async () => {
+    const store = fakeStore();
+    const events = [];
+    await runCapture({ store, buildFull: async () => withExchange(), symbols: ['AAA'], timeBudgetMs: Number.MAX_SAFE_INTEGER, now: clock(), logger: quiet, onLog: (e) => events.push(e) });
+    const bySteps = (s) => events.filter((e) => e.step === s).length;
+    ok(bySteps('fetching') === 1 && bySteps('peers') === 1 && bySteps('splitting') === 1 && bySteps('merging') === 1 && bySteps('writing') === 1, 'one log event per step');
+    ok(bySteps('scoring') === 4, 'one scoring log event per period');
+    ok(events.filter((e) => e.step === 'done').length === 1, 'one log event per stock result');
+    ok(events.every((e) => e.symbol === 'AAA' && typeof e.detail === 'string' && e.detail.length > 0 && e.detail.length <= 200), 'every event has the symbol and a plain detail of at most 200 characters');
+    ok(/fetched 2 FY \+ 2 Q/.test(events.find((e) => e.step === 'fetching').detail), `fetching detail reads "fetched 2 FY + 2 Q ..." (got ${events.find((e) => e.step === 'fetching').detail})`);
+    const failEvents = [];
+    await runCapture({ store: fakeStore(), buildFull: async () => { throw new Error('Yahoo returned 429'); }, symbols: ['BAD'], timeBudgetMs: Number.MAX_SAFE_INTEGER, now: clock(), logger: quiet, onLog: (e) => failEvents.push(e) });
+    ok(failEvents.some((e) => e.step === 'failed' && /429/.test(e.detail)), 'a failed stock logs a failed event with the message');
+  });
+
+  await section('throwing callbacks never change the counts', async () => {
+    const base = await runCapture({ store: fakeStore(), buildFull: async () => withExchange(), symbols: ['AAA', 'BBB'], timeBudgetMs: Number.MAX_SAFE_INTEGER, now: clock(), logger: quiet });
+    const errors = [];
+    const logger = { ...quiet, error: (m) => errors.push(String(m)) };
+    const hostile = await runCapture({ store: fakeStore(), buildFull: async () => withExchange(), symbols: ['AAA', 'BBB'], timeBudgetMs: Number.MAX_SAFE_INTEGER, now: clock(), logger, onStep() { throw new Error('step boom'); }, onLog() { throw new Error('log boom'); } });
+    ok(hostile.done === base.done && hostile.failed === base.failed && hostile.written === base.written, 'done, failed and written are unchanged');
+    ok(errors.some((m) => /step boom/.test(m)) && errors.some((m) => /log boom/.test(m)), 'callback failures are logged as messages');
+  });
+
+  await section('Property 21 throttle', async () => {
+    // Fake clock: a sequence of (step key, ms since the previous event). Returns the written events.
+    const simulate = (events) => {
+      let t = 5_000;
+      const th = createProgressThrottle({ now: () => t });
+      const out = [];
+      for (const [key, dt] of events) { t += dt; if (th.shouldWrite(key)) out.push([key, t]); }
+      return out;
+    };
+    const ev = fc.array(fc.tuple(fc.constantFrom('fetching', 'peers', 'splitting', 'scoring:1', 'scoring:2', 'merging', 'writing'), fc.integer({ min: 0, max: 1500 })), { maxLength: 60 });
+    try {
+      fc.assert(fc.property(ev, (events) => {
+        // the same step is written at most once per second
+        const written = simulate(events);
+        for (let i = 1; i < written.length; i++) if (written[i][0] === written[i - 1][0] && written[i][1] - written[i - 1][1] < 1000) return false;
+        // a step change always writes
+        let t = 5_000;
+        const th = createProgressThrottle({ now: () => t });
+        let lastKey = null;
+        for (const [key, dt] of events) {
+          t += dt;
+          const w = th.shouldWrite(key);
+          if (key !== lastKey && !w) return false;
+          lastKey = key;
+        }
+        return true;
+      }), { numRuns: 200 });
+      ok(true, 'Property 21: unchanged step writes at most once per second, a step change always writes');
+    } catch (e) { ok(false, `Property 21 failed: ${String(e.message).split('\n')[0]}`); }
+    const w = simulate([['scoring:1', 0], ['scoring:1', 400], ['scoring:1', 400], ['scoring:1', 300], ['scoring:2', 10]]);
+    ok(w.length === 3 && w[0][0] === 'scoring:1' && w[1][0] === 'scoring:1' && w[2][0] === 'scoring:2', `example: 1 s window for the same step, immediate write on change (got ${w.length} writes)`);
+  });
+
+  await section('Property 22 result consistency', async () => {
+    const arb = fc.record({
+      symbols: fc.uniqueArray(fc.stringMatching(/^[A-Z]{1,4}$/), { minLength: 1, maxLength: 8 }),
+      bad: fc.array(fc.nat({ max: 7 }), { maxLength: 4 }),
+      budget: fc.integer({ min: 0, max: 100 }),
+      revise: fc.boolean()
+    });
+    try {
+      await fc.assert(fc.asyncProperty(arb, async ({ symbols, bad, budget, revise }) => {
+        const badSet = new Set(bad.map((i) => symbols[i % symbols.length]));
+        const store = fakeStore();
+        let t = 1000;
+        const mk = (v) => { const ts = structuredClone(tsFixture); ts.TotalRevenue.annual[1].value = v; return ts; };
+        const build = (v) => async (s) => { t += 10; if (badSet.has(s)) throw new Error('z'.repeat(300)); return withExchange(mk(v)); };
+        await runCapture({ store, buildFull: build(120), symbols, timeBudgetMs: Number.MAX_SAFE_INTEGER, now: () => t, logger: quiet });
+        const r = await runCapture({ store, buildFull: build(revise ? 130 : 120), symbols, timeBudgetMs: budget, now: () => t, logger: quiet });
+        if (r.results.length !== symbols.length) return false;
+        return r.results.every((s, i) => {
+          if (s.symbol !== symbols[i]) return false;
+          const sum = s.added + s.revised + s.rescored + s.unchanged;
+          if (s.status === 'ok') return sum === s.periodsFound && s.note === '' && typeof s.ms === 'number';
+          if (s.status === 'failed') return sum === 0 && s.periodsFound === 0 && s.note.length > 0 && s.note.length <= MAX_NOTE;
+          return s.status === 'not-reached' && sum === 0 && s.periodsFound === 0 && s.ms === null && s.note === '';
+        }) && r.results.filter((s) => s.status === 'ok').length === r.done && r.results.filter((s) => s.status === 'failed').length === r.failed;
+      }), { numRuns: 100 });
+      ok(true, 'Property 22: Stock_Result counts are internally consistent with its status');
+    } catch (e) { ok(false, `Property 22 failed: ${String(e.message).split('\n')[0]}`); }
+  });
+}
 if (fail) { console.log(`${fail} failure(s)`); process.exit(1); }
 console.log('capture-check OK');

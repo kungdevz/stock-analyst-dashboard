@@ -28,7 +28,7 @@ Optional `.env` in the project root (git-ignored), read by `server.js`:
 | Script | Purpose |
 |---|---|
 | `npm run dev` | Start the Podman machine and DynamoDB Local, create the tables, run `node server.js` on `PORT` (default 3000) |
-| `npm run capture` | Save statement periods for the tracked list. `-- --list` prints the list and saves nothing. `-- --budget-seconds=N` sets the time budget (default 240) |
+| `npm run capture` | Save statement periods for the tracked list. `-- --list` prints the list and saves nothing. `-- --budget-seconds=N` sets the time budget (default 240). `-- --symbol=SYM` captures only that stock, with no time budget |
 | `npm run backtest` | Run and save a backtest (localhost only). `-- --list`, `--signal` and the other flags are under Backtest |
 | `npm run seed:auth` | Create the invite-only user pool in the AWS Emulator and invite the administrator |
 | `npm run mailbox` | Show the codes and temporary passwords the emulator would have emailed. `-- --clear` deletes what it shows, `-- --email <address>` shows one person's mail |
@@ -79,7 +79,7 @@ Deploys `template.yaml` into the AWS Emulator with `sam build` and `sam deploy`,
 | `GET /api/stock/:symbol/snapshots` | Saved daily score snapshots |
 | `GET /api/stock/:symbol/history` | Saved statement periods, scores per period and 10 years of daily prices |
 | `/api/auth/*`, `/api/me*` | Sign-in, profile and watchlist |
-| `/api/admin/*` | Admin page data and actions (administrators only): system, capture, jobs, tracked list, users |
+| `/api/admin/*` | Admin page data and actions (administrators only): system, capture, capture log, jobs, tracked list, one-stock saved data and re-capture, users |
 | `/api/backtest/runs*`, `POST /api/backtest/check` | Backtest runs and the readiness check (localhost only) |
 
 ## Statement history
@@ -90,6 +90,7 @@ Yahoo returns only the latest 4 fiscal years and 5 quarters of statements. The c
 npm run capture             # save periods for the tracked list (needs DynamoDB Local)
 npm run capture -- --list   # print the tracked list and capture nothing
 npm run capture -- --budget-seconds=60   # time budget in seconds (default 240)
+npm run capture -- --symbol=KBANK.BK     # capture one stock only (no time budget, no resume point)
 ```
 
 A run that uses up its time budget saves a resume point and continues from it next time. Running it twice on unchanged Yahoo data changes nothing. The weekly schedule (`CaptureFunction` in `template.yaml`) is defined but not deployed.
@@ -100,8 +101,8 @@ A run that uses up its time budget saves a resume point and continues from it ne
 
 - **System**: health checks, table item counts, catalog version, server start time and Node.js version. The table list can be sorted, and nothing else.
 - **Data capture**: the last run, the resume point, the live progress, the run history, saved periods per tracked symbol, and the failed symbols of a run. Buttons start a capture (Express only; the Lambda has no start route) and clear the resume point.
-- **Jobs**: the capture and backtest jobs that are running now.
-- **Tracked list**: every tracked symbol, why it is tracked, and when it was last captured. It shows no user email addresses. You can search it, sort by clicking a column header, and page through it 10, 25, 50 or 100 rows at a time.
+- **Jobs**: the capture and backtest jobs that are running now, with a live line (stock, market, step such as "Scoring periods 3 of 9", counts, time budget left) and a searchable activity log of the newest 200 events.
+- **Tracked list**: every tracked symbol, why it is tracked, and when it was last captured, with Market (TH, US, Other), Exchange and last result, plus market filter chips and a count line. Clicking a row opens a stock panel (`admin.html#tracked/SYMBOL`) with that stock's saved statement items, metrics and scores per period (missing values shown as "missing", never 0), and a "Re-capture this stock" button (Express only, 60 s limit, shows what changed). It shows no user email addresses. You can search it, sort by clicking a column header, and page through it 10, 25, 50 or 100 rows at a time.
 - **Users**: invite, list and remove users (moved here from the dashboard).
 
 The saved periods, run history, failed symbols and Users tables have the same search, column-header sort and pagination as the tracked list. All of this happens in the browser (`src/table-control.js`) on data the page already loaded, so no API route changed.
@@ -113,6 +114,8 @@ All `/api/admin/*` routes answer 403 to anyone outside the `admin` group.
 Capture runs are recorded in the cache table next to `capture:last-run` and `capture:resume`:
 
 - `capture:runs`: the history of the last 20 runs, newest first. Each entry has the source (`cli`, `server` or `lambda`), start and end times, counts and up to 50 failures. `startedBy` holds the administrator's email only for runs started from the Admin page.
+- `capture:log`: the newest 200 activity events of the current run (emptied when a run starts, expires after 1 day).
+- Each run entry also holds a per-stock `results` list (status ok, failed or not-reached, time, periods added, revised, re-scored, unchanged; up to 500 entries, notes cut to 200 characters). `capture:progress` also carries the current step, period, counts and time budget left.
 - `capture:progress`: the live progress of the run in flight (position, total, current symbol, heartbeat). It expires after 1 hour and is cleared when the run ends, so a crashed run does not look running for long.
 
 `npm run capture`, the Admin page and the Lambda all use the shared `lib/capture-job.js`, so they write the same records.
@@ -210,7 +213,7 @@ Each check is a script in `test/`, run with `node test/<file>.mjs`. Most read `B
 | `backtest-store-check`, `backtest-cli-check` | DynamoDB Local |
 | `backtest-api-check` | DynamoDB Local and the AWS Emulator; covers the readiness check; also checks that `template.yaml` and `lambda/handler.js` have no backtest resource or route |
 | `backtest-form-check` (`npm run test:backtest-form`) | nothing (offline: browser validator matches the server validator, every setting has a form field and help text, every template is valid) |
-| `jobs-check`, `capture-job-check`, `health-check`, `table-control-check` | nothing (fixtures, offline) |
+| `jobs-check`, `capture-job-check`, `health-check`, `table-control-check`, `market-check`, `auth-routes-check`, `admin-stock-check`, `admin-recapture-check` | nothing (fixtures, offline) |
 | `admin-api-check` | DynamoDB Local and the AWS Emulator; starts its own server |
 | `admin-ui-check` | DynamoDB Local, the AWS Emulator and Chrome; starts its own server |
 | `backtest-ui-check` (`npm run test:backtest-ui`) | DynamoDB Local, the AWS Emulator and Chrome; starts its own server |

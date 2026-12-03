@@ -95,7 +95,7 @@ async function adminSession() {
 }
 
 // ---- cache records the checks touch: saved first, restored last ----
-const KEYS = ['capture:progress', 'capture:resume', 'capture:runs', 'capture:last-run'];
+const KEYS = ['capture:progress', 'capture:resume', 'capture:runs', 'capture:last-run', 'capture:log'];
 const saved = {};
 const setKey = (k, v) => store.put(k, v, 3600);
 const getKey = (k) => store.get(k, Number.MAX_SAFE_INTEGER);
@@ -177,6 +177,7 @@ try {
   ok(typeof sys.catalogVersion === 'string' && sys.catalogVersion.length > 0, 'system: catalogVersion');
   ok(typeof sys.serverStartedAt === 'string' && !Number.isNaN(Date.parse(sys.serverStartedAt)), 'system: serverStartedAt is a date');
   ok(sys.nodeVersion === process.version, 'system: nodeVersion matches process.version', String(sys.nodeVersion));
+  ok(sys.runtime === 'server', 'system: runtime is server on Express (the Admin page hides re-capture when it says lambda)', String(sys.runtime));
   ok(r.text && secretShapes(r.text, secretValues).length === 0, 'system: no email, key, token or cookie in the body', secretShapes(r.text || '', secretValues).join());
 
   // ---- failing and slow dependencies (in-process, injected)
@@ -218,7 +219,7 @@ try {
   r = await call(adminCookie, 'GET', '/api/admin/tracked');
   const tr = r.body || {};
   ok(r.status === 200, 'admin: GET tracked -> 200', String(r.status));
-  ok(Array.isArray(tr.symbols) && tr.total === tr.symbols.length && tr.symbols.every((s) => typeof s.symbol === 'string' && typeof s.source === 'string' && (s.lastCapture === null || typeof s.lastCapture === 'string') && Object.keys(s).sort().join() === 'lastCapture,source,symbol'), 'tracked: { symbols: [{ symbol, source, lastCapture }], total }');
+  ok(Array.isArray(tr.symbols) && tr.total === tr.symbols.length && tr.symbols.every((s) => typeof s.symbol === 'string' && typeof s.source === 'string' && (s.lastCapture === null || typeof s.lastCapture === 'string') && Object.keys(s).sort().join() === 'exchange,fiscalYearCount,lastCapture,lastResult,latestPeriod,market,quarterCount,source,symbol'), 'tracked: { symbols: [{ symbol, market, exchange, source, fiscalYearCount, quarterCount, latestPeriod, lastCapture, lastResult }], total }');
   ok(tr.symbols?.every((s) => /^(watchlist \(\d+ users?\)|peer of .+)$/.test(s.source)), 'tracked: sources read "watchlist (N users)" or "peer of X"');
   ok(r.text && !/@/.test(r.text), 'tracked: no email address in the body');
 
@@ -299,6 +300,79 @@ try {
     ok(j?.backtest && typeof j.backtest.running === 'boolean', 'jobs: backtest entry has a running flag');
   }
 
+  // ---- activity log, step fields, tracked rows, stock data and re-capture (task 16.3)
+  {
+    const LOG = '/api/admin/capture/log';
+    const SYM = `ZADM${tag.toUpperCase()}`;
+    const STOCK = (s) => `/api/admin/stocks/${encodeURIComponent(s)}`;
+    const RECAP = (s) => `${STOCK(s)}/capture`;
+    // guards for the new routes
+    for (const [m, p] of [['GET', LOG], ['GET', STOCK(SYM)], ['POST', RECAP(SYM)]]) {
+      const none = await call(null, m, p);
+      ok(none.status === 401, `no session: ${m} ${p.replace(SYM, ':symbol')} -> 401`, String(none.status));
+      const usr = await call(userCookie, m, p);
+      ok(usr.status === 403, `non-admin: ${m} ${p.replace(SYM, ':symbol')} -> 403`, String(usr.status));
+    }
+    // activity log: written by the stub capture run earlier in this check
+    const lg = await call(adminCookie, 'GET', LOG);
+    ok(lg.status === 200 && Array.isArray(lg.body?.events), 'GET capture/log -> 200 { events }', `${lg.status} ${lg.text}`);
+    const evs = lg.body?.events || [];
+    ok(evs.length > 0 && evs.length <= 200, `the log holds the events of the last run (got ${evs.length})`);
+    ok(evs.every((e) => typeof e.at === 'number' && e.symbol && e.market && e.step && typeof e.detail === 'string'), 'each event has at, symbol, market, step and detail');
+    ok(evs.every((e, i) => i === 0 || evs[i - 1].at >= e.at), 'events are newest first');
+    ok(secretShapes(lg.text, secretValues).length === 0, 'the log response holds no secret or email', secretShapes(lg.text, secretValues).join());
+    // jobs passes the Step_Record fields through
+    await setKey('capture:progress', { startedAt: Date.now() - 5000, index: 2, total: 40, symbol: 'KBANK.BK', source: 'cli', heartbeatAt: Date.now(), step: 'scoring', stepStartedAt: Date.now() - 1000, market: 'TH', exchange: 'SET', periodIndex: 3, periodTotal: 9, periodName: 'FY2024', okCount: 2, failedCount: 0, writtenCount: 7, budgetLeftMs: 120000 });
+    const jb = (await call(adminCookie, 'GET', '/api/admin/jobs')).body?.capture?.progress || {};
+    ok(jb.step === 'scoring' && jb.market === 'TH' && jb.exchange === 'SET' && jb.periodIndex === 3 && jb.periodTotal === 9 && jb.periodName === 'FY2024' && jb.okCount === 2 && jb.failedCount === 0 && jb.writtenCount === 7 && jb.budgetLeftMs === 120000 && typeof jb.stepStartedAt === 'number' && typeof jb.heartbeatAt === 'number', 'jobs: the Step_Record fields are passed through', JSON.stringify(jb));
+    await setKey('capture:progress', { startedAt: Date.now(), index: 1, total: 4, symbol: 'AAA', source: 'cli', heartbeatAt: Date.now() });
+    const plain = (await call(adminCookie, 'GET', '/api/admin/jobs')).body?.capture?.progress || {};
+    ok(plain.index === 1 && plain.step === null, 'jobs: a record without step fields still shows the position, with step null');
+    // a fresh foreign capture blocks a re-capture; nothing changes
+    const blockedRec = await call(adminCookie, 'POST', RECAP('AAA'));
+    ok(blockedRec.status === 409, 're-capture while a fresh foreign capture runs -> 409', String(blockedRec.status));
+    await setKey('capture:progress', null);
+    // tracked rows
+    const tr = await call(adminCookie, 'GET', '/api/admin/tracked');
+    const rows = tr.body?.symbols || [];
+    const rowKeys = ['symbol', 'market', 'exchange', 'source', 'fiscalYearCount', 'quarterCount', 'latestPeriod', 'lastCapture', 'lastResult'];
+    ok(tr.status === 200 && rows.every((x) => JSON.stringify(Object.keys(x).sort()) === JSON.stringify([...rowKeys].sort())), 'tracked: each row holds symbol, market, exchange, source, fiscalYearCount, quarterCount, latestPeriod, lastCapture, lastResult', JSON.stringify(rows[0]));
+    ok(rows.every((x) => ['TH', 'US', 'OTHER'].includes(x.market)), 'tracked: market is TH, US or OTHER');
+    ok(secretShapes(tr.text, secretValues).length === 0, 'tracked: no email or secret in the response', secretShapes(tr.text, secretValues).join());
+    // stock route
+    const bad = await call(adminCookie, 'GET', STOCK('bad!sym'));
+    ok(bad.status === 400, 'stock: an invalid symbol -> 400', String(bad.status));
+    const unknown = await call(adminCookie, 'GET', STOCK(`ZNONE${tag.toUpperCase()}`));
+    ok(unknown.status === 404, 'stock: no saved periods and not tracked -> 404', String(unknown.status));
+    const seeded = { period: 'FY2024', kind: 'annual', periodEnd: '2024-12-31', fiscalLabel: 'FY2024', price: 12.5, capturedAt: '2025-01-02T00:00:00.000Z', revisedAt: null, scoredAt: null,
+      raw: { TotalRevenue: 100 }, metrics: { roe: 12 }, scores: { roe: 4 }, methods: { roe: 'fixed' }, exchange: 'SET', ttl: Math.floor(Date.now() / 1000) + 3600 };
+    await store.periods.put(SYM, 'FY2024', seeded);
+    await store.periods.put(SYM, '2024-Q4', { ...seeded, period: '2024-Q4', kind: 'quarterly', periodEnd: '2024-12-31', raw: {} });
+    await store.periods.put(SYM, 'FY2023', { ...seeded, period: 'FY2023', periodEnd: '2023-12-31', raw: { TotalRevenue: 90 } });
+    const st = await call(adminCookie, 'GET', STOCK(SYM.toLowerCase()));
+    ok(st.status === 200 && st.body?.symbol === SYM && st.body.market === 'US' && st.body.exchange === 'SET', `stock: a saved symbol -> 200 with symbol, market and exchange (got ${st.status} ${st.text.slice(0, 120)})`);
+    ok(st.body?.periods?.length === 3 && st.body.periods.map((x) => x.periodEnd).join() === '2023-12-31,2024-12-31,2024-12-31', 'stock: periods sorted by periodEnd ascending');
+    ok(st.body?.periods?.every((x) => ['period', 'kind', 'periodEnd', 'fiscalLabel', 'price', 'capturedAt', 'revisedAt', 'scoredAt', 'raw', 'metrics', 'scores', 'methods'].every((k) => k in x)), 'stock: each period has the documented fields');
+    const q4 = st.body?.periods?.find((x) => x.period === '2024-Q4');
+    ok(q4 && !('TotalRevenue' in q4.raw) && !JSON.stringify(q4.raw).includes('0'), 'stock: an unreported item is absent, never 0');
+    ok(secretShapes(st.text, secretValues).length === 0, 'stock: no email or secret in the response', secretShapes(st.text, secretValues).join());
+    // re-capture: the stub capture fails each stock without a network call, so the route answers 502 and frees the slot
+    const origin = await call(adminCookie, 'POST', RECAP(SYM), { origin: 'https://evil.example' });
+    ok(origin.status === 403, 're-capture: a wrong Origin -> 403', String(origin.status));
+    const badRec = await call(adminCookie, 'POST', RECAP('bad!sym'));
+    ok(badRec.status === 400, 're-capture: an invalid symbol -> 400', String(badRec.status));
+    const rc = await call(adminCookie, 'POST', RECAP(SYM));
+    ok(rc.status === 502 && /re-capture failed/i.test(rc.body?.error || ''), `re-capture: a failing stock -> 502 (got ${rc.status} ${rc.text.slice(0, 100)})`);
+    const idle = (await call(adminCookie, 'GET', '/api/admin/jobs')).body;
+    ok(idle?.capture?.running === false, 're-capture: the capture slot is free afterwards');
+    const runs = await getKey('capture:runs');
+    ok(Array.isArray(runs) && runs[0]?.symbol === SYM && runs[0]?.source === 'server' && Array.isArray(runs[0]?.results) && runs[0].results.length === 1, 're-capture: the Run_Record holds the symbol, source server and one result');
+    // clean up the seeded periods
+    const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
+    const { DynamoDBDocumentClient, DeleteCommand } = require('@aws-sdk/lib-dynamodb');
+    const doc = DynamoDBDocumentClient.from(new DynamoDBClient({ region: 'ap-southeast-7', endpoint, credentials: { accessKeyId: 'local', secretAccessKey: 'local' } }));
+    for (const p of ['FY2024', '2024-Q4', 'FY2023']) await doc.send(new DeleteCommand({ TableName: store.tables.periods, Key: { symbol: SYM, period: p } })).catch(() => {});
+  }
   // ---- Lambda parity: read routes work, start capture is 404 (needs the handler wired in task 4.4)
   {
     const { createHandler, __missing } = tryRequire('../lambda/handler.js');

@@ -24,9 +24,11 @@ export function applyView(rows, columns, state) {
   const st = state || {};
   const total = src.length;
   const q = String(st.q == null ? '' : st.q).toLowerCase();
-  let list = q
-    ? src.filter((r) => cols.some((c) => cellText(r, c).toLowerCase().includes(q)))
-    : src.slice();
+  // Chips first: every active filter predicate must pass. A predicate that throws drops the row, never the table.
+  const preds = Array.isArray(st.filters) ? st.filters.filter((f) => typeof f === 'function') : [];
+  const passes = (r) => preds.every((f) => { try { return !!f(r); } catch { return false; } });
+  let list = preds.length ? src.filter(passes) : src.slice();
+  if (q) list = list.filter((r) => cols.some((c) => cellText(r, c).toLowerCase().includes(q)));
   const filtered = list.length;
 
   const sort = st.sort;
@@ -54,6 +56,7 @@ export function applyView(rows, columns, state) {
   const pageRows = list.slice(start, start + size);
   return {
     rows: pageRows,
+    all: list, // every row passing the chips and the search, in the active sort, before paging
     total,
     filtered,
     page,
@@ -81,7 +84,7 @@ export function mountTable(container, opts) {
 
   let state = o.id != null ? states.get(o.id) : null;
   if (!state) {
-    state = { q: '', sort: null, page: 1, size: 25 };
+    state = { q: '', sort: null, page: 1, size: 25, chips: {} };
     if (o.id != null) states.set(o.id, state);
   }
   let rows = o.rows || [];
@@ -99,6 +102,26 @@ export function mountTable(container, opts) {
     search.addEventListener('input', () => { state.q = search.value; state.page = 1; render(); });
     container.appendChild(search);
   }
+  // Filter chips: groups of single-choice buttons. The first chip of a group is its default ("All", no test).
+  const groups = Array.isArray(o.filters) ? o.filters.filter((g) => g && Array.isArray(g.chips) && g.chips.length) : [];
+  if (!state.chips) state.chips = {};
+  const chipButtons = [];
+  for (const g of groups) {
+    const wrap = el('div', 'tc-chips');
+    wrap.setAttribute('role', 'group');
+    wrap.setAttribute('aria-label', g.label == null ? String(g.id) : String(g.label));
+    for (const chip of g.chips) {
+      const b = el('button', 'tc-chip', chip.label == null ? String(chip.id) : String(chip.label));
+      b.type = 'button';
+      b.dataset.group = String(g.id);
+      b.dataset.chip = String(chip.id);
+      b.addEventListener('click', () => { state.chips[g.id] = chip.id; state.page = 1; render(); });
+      wrap.appendChild(b);
+      chipButtons.push({ b, g, chip });
+    }
+    container.appendChild(wrap);
+  }
+  const activeChip = (g) => g.chips.find((c) => c.id === state.chips[g.id]) || g.chips[0];
 
   const table = el('table');
   const thead = el('thead');
@@ -142,8 +165,11 @@ export function mountTable(container, opts) {
   }
 
   function render() {
-    const view = applyView(rows, columns, { q: searchable ? state.q : '', sort: state.sort, page: paged ? state.page : 1, size: paged ? state.size : Math.max(1, rows.length) });
+    const filters = groups.map((g) => activeChip(g).test).filter((f) => typeof f === 'function');
+    const view = applyView(rows, columns, { q: searchable ? state.q : '', sort: state.sort, filters, page: paged ? state.page : 1, size: paged ? state.size : Math.max(1, rows.length) });
     state.page = view.page;
+    lastView = view;
+    for (const { b, g, chip } of chipButtons) b.setAttribute('aria-pressed', activeChip(g) === chip ? 'true' : 'false');
     ths.forEach((th, i) => {
       const s = state.sort && state.sort.key === columns[i].key ? (state.sort.dir === 'desc' ? 'descending' : 'ascending') : 'none';
       th.setAttribute('aria-sort', s);
@@ -176,8 +202,9 @@ export function mountTable(container, opts) {
       next.disabled = view.page >= view.pages;
       sizeSel.value = String(state.size);
     }
+    if (typeof o.onView === 'function') { try { o.onView(view); } catch { /* a callback must not break the table */ } }
   }
-
+  let lastView = null;
   render();
   if (hadFocus && search) { try { search.focus(); } catch { /* ignore */ } }
 
@@ -186,5 +213,9 @@ export function mountTable(container, opts) {
       rows = newRows || [];
       render();
     },
+    // The latest view ({ rows, all, total, filtered, ... }), for count lines built outside the table.
+    getView: () => lastView,
+    // The latest view ({ rows, all, total, filtered, ... }), for count lines built outside the table.
+    getView: () => lastView,
   };
 }

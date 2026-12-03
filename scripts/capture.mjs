@@ -2,6 +2,7 @@
 //   npm run capture -- --list   prints the Tracked_List and captures nothing
 //   npm run capture             runs the Capture_Job against DynamoDB Local
 //   --budget-seconds=N          optional time budget (default 240)
+//   --symbol=SYM                capture only that stock (no time budget, no resume point), e.g. --symbol=KBANK.BK
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -12,6 +13,7 @@ const { createStore } = require('../lib/store');
 const { createCaptureJob } = require('../lib/capture-job');
 
 const args = process.argv.slice(2);
+const SYMBOL_RE = /^[A-Z0-9.\-^=]{1,15}$/;
 
 async function main() {
   const listOnly = args.includes('--list');
@@ -28,6 +30,16 @@ async function main() {
   }
   const b = args.find((a) => a.startsWith('--budget-seconds='));
   const timeBudgetMs = b ? Number(b.split('=')[1]) * 1000 : undefined;
+  const one = args.find((a) => a.startsWith('--symbol='));
+  if (one) {
+    // One stock: no time budget, same records as a full run (Run_Record carries the symbol).
+    const symbol = one.slice('--symbol='.length).trim().toUpperCase();
+    if (!SYMBOL_RE.test(symbol)) throw new Error('invalid symbol (use letters, digits and . - ^ =, up to 15 characters)');
+    const r = await job.run({ source: 'cli', symbols: [symbol], timeBudgetMs: Infinity });
+    console.log(`capture: ${r.done} done, ${r.failed} failed, ${r.written} period(s) written, resume point ${r.resumePointRemains ? 'saved' : 'none'}`);
+    if (r.failed) process.exitCode = 1;
+    return;
+  }
   const r = await job.run({ source: 'cli', timeBudgetMs });
   console.log(`capture: ${r.done} done, ${r.failed} failed, ${r.written} period(s) written, resume point ${r.resumePointRemains ? 'saved' : 'none'}`);
   if (r.failed) process.exitCode = 1;

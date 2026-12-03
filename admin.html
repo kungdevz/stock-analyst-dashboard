@@ -29,7 +29,11 @@
         <section id="admin-system" class="health-card"></section>
         <section id="admin-capture" class="health-card hidden"></section>
         <section id="admin-jobs" class="health-card hidden"></section>
-        <section id="admin-tracked" class="health-card hidden"></section>
+        <section id="admin-tracked" class="health-card hidden">
+          <!-- The tracked list (filled by src/admin.js) and, for #tracked/SYMBOL, the Stock panel (src/admin-stock.js) -->
+          <div id="tracked-view"></div>
+          <div id="stock-panel" class="stock-panel hidden"></div>
+        </section>
         <section id="admin-users" class="health-card hidden"></section>
       </div>
     </div>

@@ -79,19 +79,37 @@ async function adminSession() {
 // ---- fixtures for the data routes (mutable: each step sets the state it needs) ----
 const HOSTILE = '<img src=x onerror="window.__xss=1">boom';
 const now = Date.now();
+const res = (symbol, market, exchange, status, o = {}) => ({ symbol, market, exchange, status, ms: status === 'not-reached' ? null : 5100, periodsFound: 0, added: 0, revised: 0, rescored: 0, unchanged: 0, note: '', ...o });
+const RESULTS = [
+  res('KBANK.BK', 'TH', 'SET', 'ok', { periodsFound: 9, added: 1, revised: 1, rescored: 2, unchanged: 5 }),
+  res('BBL.BK', 'TH', 'SET', 'ok', { periodsFound: 9, unchanged: 9, note: 'nothing new' }),
+  res('AMD', 'US', 'NASDAQ', 'failed', { note: 'Yahoo returned 429 Too Many Requests' }),
+  res('NVDA', 'US', 'NASDAQ', 'ok', { periodsFound: 9, added: 9, note: 'first capture' }),
+  res('SAP.DE', 'OTHER', 'XETRA', 'ok', { periodsFound: 4, unchanged: 4 }),
+  res('ADI', 'US', 'NASDAQ', 'not-reached', { note: 'time budget used; resumes here' })
+];
+// run(0): a full server run with per-stock results; run(1): a one-stock re-capture; the rest are records saved before the results list existed.
 const run = (i) => ({ startedAt: now - (i + 1) * 3600000, endedAt: now - (i + 1) * 3600000 + 120000, done: 38 - i, failed: i === 0 ? 2 : 0, written: 50 + i,
-  resumePointRemains: false, source: 'cli', startedBy: null, failures: i === 0 ? [{ symbol: 'XOM', error: 'Symbol not found: XOM.BK' }, { symbol: 'BAD', error: HOSTILE }] : [] });
+  resumePointRemains: i === 0, source: i < 2 ? 'server' : 'cli', startedBy: i < 2 ? 'ops@example.com' : null,
+  ...(i === 1 ? { symbol: 'KBANK.BK' } : {}), ...(i === 0 ? { results: RESULTS } : i === 1 ? { results: [RESULTS[0]] } : {}),
+  failures: i === 0 ? [{ symbol: 'XOM', error: 'Symbol not found: XOM.BK' }, { symbol: 'BAD', error: HOSTILE }] : [] });
 const fx = {
   system: { health: { dynamodb: { status: 'ok', ms: 12, host: 'localhost', port: 8000, local: true }, cognito: { status: 'ok', ms: 140 }, yahoo: { status: 'failed', ms: 3000, error: 'timeout' } },
     tables: ['cache', 'snapshots', 'sessions', 'users', 'periods', 'backtests'].map((n, i) => ({ name: `tbl-${n}`, itemCount: 100 + i, error: null })),
     catalogVersion: 'cat123abc456', serverStartedAt: '2025-11-29T02:00:00.000Z', nodeVersion: 'v22.11.0' },
   capture: { lastRun: run(0), resume: { symbol: 'KBANK', index: 11, savedAt: now - 1000 }, progress: null, runs: Array.from({ length: 20 }, (_, i) => run(i)),
-    periods: [{ symbol: 'KBANK', fiscalYearCount: 6, quarterCount: 18, latestPeriod: '2025-Q3' }, { symbol: 'EMPTYSYM', fiscalYearCount: 0, quarterCount: 0, latestPeriod: null }] },
-  tracked: { symbols: [{ symbol: 'KBANK', source: 'watchlist (3 users)', lastCapture: '2025-11-20T08:00:00.000Z' }, { symbol: 'NEVERSYM', source: 'peer of KBANK', lastCapture: null }], total: 2 },
+    periods: [{ symbol: 'KBANK', market: 'TH', fiscalYearCount: 6, quarterCount: 18, latestPeriod: '2025-Q3' }, { symbol: 'EMPTYSYM', market: 'US', fiscalYearCount: 0, quarterCount: 0, latestPeriod: null }] },
+  tracked: { symbols: [
+    { symbol: 'KBANK.BK', market: 'TH', exchange: 'SET', source: 'watchlist (3 users)', fiscalYearCount: 6, quarterCount: 18, latestPeriod: '2025-Q3', lastCapture: '2025-11-20T08:00:00.000Z', lastResult: 'ok' },
+    { symbol: 'NEVERSYM', market: 'US', exchange: null, source: 'peer of KBANK.BK', fiscalYearCount: 0, quarterCount: 0, latestPeriod: null, lastCapture: null, lastResult: null }], total: 2 },
+  log: { events: [] },
+  stocks: {},
+  recapture: { status: 200, body: { ms: 5100, added: 1, revised: 1, rescored: 2, unchanged: 6, changes: [] } },
   jobs: { capture: { running: false, stale: false, startedAt: null, progress: null }, backtest: { running: false, startedAt: null, progress: null } },
   captureStatus: 200,
   runStatus: 202
 };
+const TRACKED_DEFAULT = structuredClone(fx.tracked);
 const counts = {}; // `${method} ${path}` -> number of requests that reached the interceptor
 const log = [];    // every /api/admin request path seen by the interceptor, in order
 
@@ -110,12 +128,21 @@ async function open(browser, cookie, label) {
     if (!u.pathname.startsWith('/api/admin/') || u.pathname.startsWith('/api/admin/users')) { req.continue(); return; }
     const key = `${req.method()} ${u.pathname}`;
     counts[key] = (counts[key] || 0) + 1;
+    const generic = u.pathname.replace(/^(\/api\/admin\/stocks\/)[^/]+/, '$1:symbol');
+    if (generic !== u.pathname) counts[`${req.method()} ${generic}`] = (counts[`${req.method()} ${generic}`] || 0) + 1;
     log.push(key);
     const json = (status, body) => req.respond({ status, contentType: 'application/json', body: JSON.stringify(body) });
     if (key === 'GET /api/admin/system') return json(200, fx.system);
     if (key === 'GET /api/admin/capture') return fx.captureStatus === 200 ? json(200, fx.capture) : json(fx.captureStatus, { error: 'Capture records are unavailable (cache read failed)' });
     if (key === 'GET /api/admin/tracked') return json(200, fx.tracked);
     if (key === 'GET /api/admin/jobs') return json(200, fx.jobs);
+    if (key === 'GET /api/admin/capture/log') return json(200, fx.log);
+    const stockM = u.pathname.match(/^\/api\/admin\/stocks\/([^/]+)(\/capture)?$/);
+    if (stockM) {
+      const sym = decodeURIComponent(stockM[1]).toUpperCase();
+      if (stockM[2] && req.method() === 'POST') return json(fx.recapture.status, fx.recapture.body);
+      if (!stockM[2] && req.method() === 'GET') return fx.stocks[sym] ? json(200, fx.stocks[sym]) : json(404, { error: 'Unknown symbol' });
+    }
     if (key === 'POST /api/admin/capture/run') return fx.onRun ? json(...fx.onRun()) : json(202, { runId: 'r1' });
     if (key === 'POST /api/admin/capture/resume/clear') { fx.capture.resume = null; return json(200, { ok: true }); }
     return json(404, { error: 'Not found' });
@@ -147,7 +174,8 @@ const firstCell = (page, c) => page.$eval(`${c} tbody tr td`, (e) => e.textConte
 const lastRowCells = (page, c) => page.evaluate((s) => { const r = [...document.querySelectorAll(`${s} tbody tr`)].pop(); return r ? [...r.children].map((x) => x.textContent.trim()) : null; }, c);
 const trackedRows = (n) => Array.from({ length: n }, (_, i) => {
   const k = String(i + 1).padStart(3, '0');
-  return { symbol: `SYM${k}`, source: i === 59 ? HOSTILE : (i % 2 ? 'peer of KBANK' : 'watchlist (1 users)'),
+  return { symbol: `SYM${k}`, market: i < 20 ? 'TH' : 'US', exchange: i < 20 ? 'SET' : 'NASDAQ', source: i === 59 ? HOSTILE : (i % 2 ? 'peer of KBANK' : 'watchlist (1 users)'),
+    fiscalYearCount: 4, quarterCount: 5, latestPeriod: '2025-Q3', lastResult: 'ok',
     lastCapture: (i + 1) % 10 === 0 ? null : new Date(Date.UTC(2025, 0, 1 + i)).toISOString() };
 });
 
@@ -337,12 +365,12 @@ try {
     ok((await sortAttr(page, T, 1)) === 'ascending' && (await firstCell(page, T)) === 'SYM001', 'tracked: first click on Symbol sorts ascending (aria-sort)', await sortAttr(page, T, 1));
     await clickSel(page, `${T} th:nth-child(1) button`); await sleep(150);
     ok((await sortAttr(page, T, 1)) === 'descending' && (await firstCell(page, T)) === 'SYM060', 'tracked: second click sorts descending');
-    await clickSel(page, `${T} th:nth-child(3) button`); await sleep(150);
+    await clickSel(page, `${T} th:nth-child(8) button`); await sleep(150);
     let last = await lastRowCells(page, T);
-    ok((await sortAttr(page, T, 3)) === 'ascending' && !(await sortAttr(page, T, 1))?.match(/ascending|descending/) && (await firstCell(page, T)) === 'SYM001' && last && /^[-–—]$/.test(last[2]), 'tracked: date column ascending, empty last, other headers lose aria-sort', JSON.stringify(last));
-    await clickSel(page, `${T} th:nth-child(3) button`); await sleep(150);
+    ok((await sortAttr(page, T, 8)) === 'ascending' && !(await sortAttr(page, T, 1))?.match(/ascending|descending/) && (await firstCell(page, T)) === 'SYM001' && last && /^[-–—]$/.test(last[7]), 'tracked: date column ascending, empty last, other headers lose aria-sort', JSON.stringify(last));
+    await clickSel(page, `${T} th:nth-child(8) button`); await sleep(150);
     last = await lastRowCells(page, T);
-    ok((await sortAttr(page, T, 3)) === 'descending' && (await firstCell(page, T)) === 'SYM059' && last && /^[-–—]$/.test(last[2]), 'tracked: date column descending, empty still last', JSON.stringify(last));
+    ok((await sortAttr(page, T, 8)) === 'descending' && (await firstCell(page, T)) === 'SYM059' && last && /^[-–—]$/.test(last[7]), 'tracked: date column descending, empty still last', JSON.stringify(last));
 
     // hostile text in a cell is literal
     await setSearch(page, `${T} .tc-search`, 'onerror'); await sleep(200);
@@ -353,20 +381,261 @@ try {
     await setSearch(page, `${T} .tc-search`, 'SYM0'); await sleep(200);
     await page.select(`${T} select.tc-size`, '10').catch(() => {}); await sleep(150);
     await clickSel(page, `${T} .tc-next`); await sleep(150);
-    const before = { range: await rangeText(page, T), sort: await sortAttr(page, T, 3), first: await firstCell(page, T) };
+    const before = { range: await rangeText(page, T), sort: await sortAttr(page, T, 8), first: await firstCell(page, T) };
     await show(page, 'jobs'); await show(page, 'tracked');
-    const afterSwitch = { range: await rangeText(page, T), sort: await sortAttr(page, T, 3), first: await firstCell(page, T) };
+    const afterSwitch = { range: await rangeText(page, T), sort: await sortAttr(page, T, 8), first: await firstCell(page, T) };
     ok(JSON.stringify(before) === JSON.stringify(afterSwitch) && before.range === 'Rows 11–20 of 60', 'tracked: search, sort and page survive switching sections', `${JSON.stringify(before)} vs ${JSON.stringify(afterSwitch)}`);
     ok((await page.$eval(`${T} .tc-search`, (i) => i.value).catch(() => null)) === 'SYM0' && (await page.$eval(`${T} select.tc-size`, (s) => s.value).catch(() => null)) === '10', 'tracked: the search box and page size still show their values after the switch');
 
     // state is kept across an automatic refresh: re-sort the runs table, let the capture status reload, check it again
-    fx.tracked = { symbols: [{ symbol: 'KBANK', source: 'watchlist (3 users)', lastCapture: '2025-11-20T08:00:00.000Z' }, { symbol: 'NEVERSYM', source: 'peer of KBANK', lastCapture: null }], total: 2 };
+    fx.tracked = structuredClone(TRACKED_DEFAULT);
     await show(page, 'capture');
     await clickSel(page, '#runs-table th:nth-child(1) button'); await sleep(150);
     ok((await sortAttr(page, '#runs-table', 1)) === 'ascending', 'runs table: a header click sets aria-sort="ascending"', String(await sortAttr(page, '#runs-table', 1)));
     await setSearch(page, '#failures-table .tc-search', 'XOM'); await sleep(150);
   }
 
+  // ================= Task 18.1: live view, run detail, tracked list, stock panel and re-capture (Requirements 18-23) =================
+  // DOM contract for tasks 18.2-18.7:
+  //  Jobs: #admin-jobs holds the jobs table, then .live-line (.live-stock, [role=progressbar], .live-step, .live-timing, .live-counts) only
+  //   while a capture reports step fields, then the activity log table #log-table (Time, Stock, Market, Step, Detail).
+  //  Data capture: #runs-table columns Started, Source, By, Stocks, Markets, OK, Failed, Written, Duration, Resume; a row click opens #run-detail
+  //   with #run-detail-table (#, Stock, Market, Status, Time, Periods found, Added, Revised, Re-scored, Unchanged, Note) and chips
+  //   button.tc-chip[data-group=status|market]; #periods-table gets a Market column.
+  //  Tracked: #tracked-table with chips (data-group=market), #tracked-count, rows tr[data-symbol]; a row click sets #tracked/SYMBOL.
+  //  Stock panel: #stock-panel (.stock-header, button#stock-close, button[data-kind=annual|quarterly], [role=tab], input#stock-search,
+  //   table.stock-grid, table.stock-summary, button#stock-recapture, #recapture-summary, #recapture-table).
+  {
+    const catalog = await (await realFetch(`${BASE}/data/metrics-catalog.json`)).json();
+    const metricCount = catalog.categories.reduce((n, c) => n + c.metrics.length, 0);
+    const ROE = catalog.categories.flatMap((c) => c.metrics).find((m) => m.key === 'returnOnEquity');
+    const ROE_CAT = catalog.categories.find((c) => c.id === ROE.category).name;
+    const p2 = await open(browser, adminCookie, 'task-18');
+    const page_reload = async (p) => { await p.reload({ waitUntil: 'networkidle0', timeout: 15000 }).catch(() => {}); await sleep(500); };
+    const heads = (sel) => p2.$$eval(`${sel} thead th`, (t) => t.map((x) => x.textContent.trim())).catch(() => []);
+    const chipLabels = (sel, group) => p2.$$eval(`${sel} button.tc-chip[data-group="${group}"]`, (b) => b.map((x) => x.textContent.trim())).catch(() => []);
+    const clickChip = (sel, label) => p2.evaluate((s, l) => { const b = [...document.querySelectorAll(`${s} button.tc-chip`)].find((x) => x.textContent.trim() === l); if (b) b.click(); return Boolean(b); }, sel, label);
+    const cells = (sel) => p2.$$eval(`${sel} tbody tr`, (rows) => rows.map((r) => [...r.children].map((c) => c.textContent.trim()))).catch(() => []);
+    const vis = (sel) => p2.evaluate((s) => { const e = document.querySelector(s); return Boolean(e) && !e.classList.contains('hidden') && e.getClientRects().length > 0; }, sel);
+
+    // ---- Jobs live line (18.6-18.8): fixture Step_Record
+    const stepProgress = { index: 12, total: 40, symbol: 'KBANK.BK', step: 'scoring', stepStartedAt: Date.now() - 4000, market: 'TH', exchange: 'SET', periodIndex: 3, periodTotal: 9, periodName: 'FY2024', okCount: 11, failedCount: 0, writtenCount: 87, budgetLeftMs: 148000, heartbeatAt: Date.now() - 1000 };
+    fx.jobs.capture = { running: true, stale: false, source: 'server', startedAt: now - 92000, progress: stepProgress };
+    fx.log = { events: [
+      { at: now - 1000, symbol: 'KBANK.BK', market: 'TH', step: 'Scoring', detail: 'FY2024 (3 of 9)' },
+      { at: now - 3000, symbol: 'AMD', market: 'US', step: 'Failed', detail: HOSTILE },
+      { at: now - 5000, symbol: 'SAP.DE', market: 'OTHER', step: 'Wrote', detail: '2 periods (1 added, 1 re-scored), 7 unchanged' }
+    ] };
+    const logBefore = counts['GET /api/admin/capture/log'] || 0;
+    await goto(p2, `${BASE}/admin.html#jobs`);
+    const live = (await text(p2, '#admin-jobs')) || '';
+    ok(/KBANK\.BK · TH \(SET\)\s+12 of 40/.test(live), 'live line: symbol, market and exchange, and the position "12 of 40"', live.slice(0, 300));
+    ok(/Scoring periods 3 of 9 \(FY2024\)/.test(live), 'live line: step with period position and period name');
+    ok(/Step time \d+ s/.test(live) && /Heartbeat \d+ s ago/.test(live) && /Time budget left 2 m 28 s/.test(live), 'live line: step time, heartbeat age and time budget left', live);
+    ok(/11 ok · 0 failed · 87 periods written/.test(live), 'live line: ok, failed and written counts');
+    const bar = await p2.$eval('#admin-jobs [role="progressbar"]', (b) => ({ now: b.getAttribute('aria-valuenow'), width: b.firstElementChild ? b.firstElementChild.style.width : b.style.width })).catch(() => null);
+    ok(bar && bar.now === '30' && bar.width === '30%', 'progress bar: filled to the stock position (12 of 40 = 30%)', JSON.stringify(bar));
+    // fallback: no step fields
+    fx.jobs.capture = { running: true, stale: false, source: 'server', startedAt: now - 92000, progress: { index: 12, total: 40, symbol: 'KBANK.BK' } };
+    await goto(p2, `${BASE}/admin.html#jobs`);
+    ok(/symbol 12 of 40/i.test((await text(p2, '#admin-jobs')) || '') && !(await p2.$('#admin-jobs .live-step')), 'live line: without step fields it falls back to "symbol 12 of 40" with no step line');
+    // activity log table, search, literal text, and the 3 s poll while running
+    fx.jobs.capture = { running: true, stale: false, source: 'server', startedAt: now - 92000, progress: stepProgress };
+    await goto(p2, `${BASE}/admin.html#jobs`);
+    ok(JSON.stringify(await heads('#log-table')) === JSON.stringify(['Time', 'Stock', 'Market', 'Step', 'Detail']), 'activity log: columns Time, Stock, Market, Step, Detail', JSON.stringify(await heads('#log-table')));
+    let lg = await cells('#log-table');
+    ok(lg.length === 3 && lg[0][1] === 'KBANK.BK' && lg[0][3] === 'Scoring', 'activity log: three events, newest first', JSON.stringify(lg[0]));
+    ok(lg.some((r) => r[1] === 'SAP.DE' && r[2] === 'Other'), 'activity log: market OTHER is shown as "Other"');
+    ok(Boolean(await p2.$('#log-table .tc-search')) && (await setSearch(p2, '#log-table .tc-search', 'amd')) && (await rowCount(p2, '#log-table')) === 1, 'activity log: search "amd" keeps the one AMD event');
+    await setSearch(p2, '#log-table .tc-search', '');
+    ok(((await text(p2, '#log-table')) || '').includes(HOSTILE) && (await p2.$('#log-table img')) === null && (await p2.evaluate(() => window.__xss)) === undefined, 'activity log: hostile detail text stays literal');
+    const t0 = Date.now();
+    const l0 = counts['GET /api/admin/capture/log'] || 0;
+    await sleep(7000);
+    const polls = (counts['GET /api/admin/capture/log'] || 0) - l0;
+    ok(polls >= 2 && polls <= Math.ceil((Date.now() - t0) / 3000) + 2, `activity log: polled about every 3 s while a capture runs (${polls} polls in 7 s)`);
+    ok((counts['GET /api/admin/capture/log'] || 0) > logBefore, 'activity log: the log route was requested');
+    fx.jobs.capture = { running: false, stale: false, startedAt: null, progress: null };
+
+    // ---- Run history columns and Run_Detail (19.7-19.10, 21.4, 23.9)
+    await goto(p2, `${BASE}/admin.html#capture`);
+    ok(JSON.stringify(await heads('#runs-table')) === JSON.stringify(['Started', 'Source', 'By', 'Stocks', 'Markets', 'OK', 'Failed', 'Written', 'Duration', 'Resume']), 'run history: columns Started, Source, By, Stocks, Markets, OK, Failed, Written, Duration, Resume', JSON.stringify(await heads('#runs-table')));
+    const rr = await cells('#runs-table');
+    ok(rr[0][1] === 'server' && rr[0][2] === 'ops@example.com' && rr[0][3] === '6' && rr[0][4] === 'TH 2 · US 3 · Other 1' && rr[0][9] === 'ADI', 'run history: a full server run shows source, By, Stocks, Markets and the Resume stock', JSON.stringify(rr[0]));
+    ok(rr[1][1] === 'server (one stock)' && rr[1][3] === '1' && rr[1][4] === 'TH 1', 'run history: a re-capture shows "server (one stock)"', JSON.stringify(rr[1]));
+    ok(rr[2][3] === '—' && rr[2][4] === '—', 'run history: a record without results shows dashes for Stocks and Markets', JSON.stringify(rr[2]));
+    await p2.evaluate(() => document.querySelectorAll('#runs-table tbody tr')[0].click()); await sleep(300);
+    ok(await vis('#run-detail'), 'run detail: selecting a run opens the Run_Detail');
+    ok(JSON.stringify(await heads('#run-detail-table')) === JSON.stringify(['#', 'Stock', 'Market', 'Status', 'Time', 'Periods found', 'Added', 'Revised', 'Re-scored', 'Unchanged', 'Note']), 'run detail: columns # to Note', JSON.stringify(await heads('#run-detail-table')));
+    ok(JSON.stringify(await chipLabels('#run-detail', 'status')) === JSON.stringify(['All', 'OK', 'Failed', 'Not reached', 'Wrote something']) && JSON.stringify(await chipLabels('#run-detail', 'market')) === JSON.stringify(['All markets', 'TH', 'US', 'Other']), 'run detail: status chips and market chips', JSON.stringify([await chipLabels('#run-detail', 'status'), await chipLabels('#run-detail', 'market')]));
+    ok((await rowCount(p2, '#run-detail-table')) === 6 && Boolean(await p2.$('#run-detail-table')) && Boolean(await p2.$('#run-detail .tc-search')) && Boolean(await p2.$('#run-detail th button')), 'run detail: six stocks, with search and sortable headers');
+    const names = async () => (await cells('#run-detail-table')).map((r) => r[1]).join();
+    await clickChip('#run-detail', 'Failed'); ok((await names()) === 'AMD', 'run detail: chip Failed', await names());
+    await clickChip('#run-detail', 'Not reached'); ok((await names()) === 'ADI', 'run detail: chip Not reached', await names());
+    await clickChip('#run-detail', 'Wrote something'); ok((await names()) === 'KBANK.BK,NVDA', 'run detail: chip Wrote something (added, revised or re-scored)', await names());
+    await clickChip('#run-detail', 'OK'); await clickChip('#run-detail', 'TH'); ok((await names()) === 'KBANK.BK,BBL.BK', 'run detail: chip OK combined with market TH', await names());
+    await clickChip('#run-detail', 'US'); ok((await names()) === 'NVDA', 'run detail: chip OK combined with market US', await names());
+    await clickChip('#run-detail', 'All'); await clickChip('#run-detail', 'All markets');
+    const detail = await cells('#run-detail-table');
+    ok(detail[2][3].includes('failed') && detail[2][10].includes('Yahoo returned 429') && detail[4][2] === 'Other' && detail[5][3].includes('not reached') && detail[5][4] === '—', 'run detail: status text, "Other" market, not-reached time shown as a dash', JSON.stringify(detail[2]));
+    await p2.evaluate(() => document.querySelectorAll('#runs-table tbody tr')[2].click()); await sleep(300);
+    ok(/No per-stock results for this run/.test((await text(p2, '#run-detail')) || ''), 'run detail: a record saved before results existed says "No per-stock results for this run"');
+    ok(JSON.stringify(await heads('#periods-table')) === JSON.stringify(['Symbol', 'Market', 'Fiscal years', 'Quarters', 'Latest period']), 'saved periods: Market column after Symbol', JSON.stringify(await heads('#periods-table')));
+
+    // ---- Tracked list (21.3-21.8)
+    const big = [];
+    for (let i = 0; i < 63; i++) big.push({ symbol: `TH${i}.BK`, market: 'TH', exchange: 'SET', source: 'watchlist (1 users)', fiscalYearCount: 4, quarterCount: 5, latestPeriod: '2025-Q3', lastCapture: '2026-12-03T10:14:00.000Z', lastResult: i === 0 ? 'failed' : 'ok' });
+    for (let i = 0; i < 108; i++) big.push({ symbol: `US${i}`, market: 'US', exchange: i === 5 ? null : 'NASDAQ', source: 'peer of TH0.BK', fiscalYearCount: i === 7 ? 0 : 4, quarterCount: 5, latestPeriod: i === 7 ? null : '2025-Q3', lastCapture: i === 6 ? null : '2026-12-02T19:07:00.000Z', lastResult: i === 6 ? null : 'ok' });
+    fx.tracked = { symbols: big, total: big.length };
+    await goto(p2, `${BASE}/admin.html#tracked`);
+    ok(JSON.stringify(await heads('#tracked-table')) === JSON.stringify(['Symbol', 'Market', 'Exchange', 'Source', 'Fiscal years', 'Quarters', 'Latest period', 'Last capture', 'Last result']), 'tracked: columns Symbol, Market, Exchange, Source, Fiscal years, Quarters, Latest period, Last capture, Last result', JSON.stringify(await heads('#tracked-table')));
+    ok(JSON.stringify(await chipLabels('#admin-tracked', 'market')) === JSON.stringify(['All', 'TH', 'US', 'Other']), 'tracked: market chips All, TH, US, Other');
+    const countLine = () => text(p2, '#tracked-count');
+    ok((await countLine()) === '171 tracked · TH 63 · US 108', 'tracked: count line "171 tracked · TH 63 · US 108"', await countLine());
+    await clickChip('#admin-tracked', 'US'); await sleep(150);
+    ok((await countLine()) === '108 tracked · US 108' && (await rangeText(p2, '#tracked-table')) === 'Rows 1–25 of 108', 'tracked: the US chip changes the count line and the table', `${await countLine()} ${await rangeText(p2, '#tracked-table')}`);
+    await clickChip('#admin-tracked', 'All'); await setSearch(p2, '#tracked-table .tc-search', 'th1'); await sleep(200);
+    ok((await countLine()) === '11 tracked · TH 11', 'tracked: the count line follows the search text', await countLine());
+    await clickChip('#admin-tracked', 'US'); await sleep(150);
+    ok((await countLine()) === '0 tracked' && /No matching rows/.test((await text(p2, '#admin-tracked')) || ''), 'tracked: chip and search together (no US symbol contains "th1")', await countLine());
+    await clickChip('#admin-tracked', 'Other'); await setSearch(p2, '#tracked-table .tc-search', ''); await sleep(150);
+    ok((await countLine()) === '0 tracked', 'tracked: the Other chip with no other-market stocks gives "0 tracked"', await countLine());
+    await clickChip('#admin-tracked', 'All'); await setSearch(p2, '#tracked-table .tc-search', 'US5'); await sleep(200);
+    const us5 = (await cells('#tracked-table')).find((r) => r[0] === 'US5');
+    ok(us5 && us5[2] === '—' && us5[1] === 'US', 'tracked: an unknown exchange shows a dash', JSON.stringify(us5));
+    await setSearch(p2, '#tracked-table .tc-search', 'US6'); await sleep(200);
+    const us6 = (await cells('#tracked-table')).find((r) => r[0] === 'US6');
+    ok(us6 && us6[7] === '—' && us6[8] === '—', 'tracked: never captured shows dashes for Last capture and Last result', JSON.stringify(us6));
+    await setSearch(p2, '#tracked-table .tc-search', 'TH0.BK'); await sleep(200);
+    const th0 = (await cells('#tracked-table')).find((r) => r[0] === 'TH0.BK');
+    ok(th0 && th0[8].includes('failed') && th0[2] === 'SET', 'tracked: the Last result column shows the status of the newest run', JSON.stringify(th0));
+    await setSearch(p2, '#tracked-table .tc-search', '');
+
+    // ---- Stock panel (22.1-22.13)
+    const FX_PERIODS = [
+      { period: 'FY2022', kind: 'annual', periodEnd: '2022-12-31', fiscalLabel: 'FY2022', price: 142.5, capturedAt: '2025-01-15T09:02:00.000Z', revisedAt: null, scoredAt: '2026-01-14T06:40:00.000Z',
+        raw: { TotalRevenue: 128.9e9, Inventory: 2.1e9, TaxProvision: 0 }, metrics: { returnOnEquity: { value: 0.098, display: '9.8%', period: 'FY', source: 'self' } }, scores: { returnOnEquity: 3 }, methods: { returnOnEquity: 'hybrid', epsDiluted: 'peer' } },
+      { period: 'FY2023', kind: 'annual', periodEnd: '2023-12-31', fiscalLabel: 'FY2023', price: 138, capturedAt: '2025-01-15T09:02:00.000Z', revisedAt: '2025-11-02T06:10:00.000Z', scoredAt: null,
+        raw: { TotalRevenue: 135.0e9, Inventory: 2.3e9 }, metrics: {}, scores: {}, methods: {} },
+      { period: 'FY2024', kind: 'annual', periodEnd: '2024-12-31', fiscalLabel: 'FY2024', price: 151.75, capturedAt: '2025-11-02T06:10:00.000Z', revisedAt: '2025-11-02T06:10:00.000Z', scoredAt: '2026-01-14T06:40:00.000Z',
+        raw: { TotalRevenue: 141.6e9, Inventory: 2.4e9 }, metrics: {}, scores: {}, methods: {} },
+      { period: 'FY2025', kind: 'annual', periodEnd: '2025-09-30', fiscalLabel: 'FY2025', price: 149, capturedAt: '2026-01-14T06:40:00.000Z', revisedAt: null, scoredAt: null,
+        raw: { TotalRevenue: 145.2e9 }, metrics: {}, scores: {}, methods: {} },
+      { period: '2025-Q3', kind: 'quarterly', periodEnd: '2025-09-30', fiscalLabel: 'Q3 2025', price: 149, capturedAt: '2026-01-14T06:40:00.000Z', revisedAt: null, scoredAt: null,
+        raw: { TotalRevenue: 36.0e9 }, metrics: {}, scores: {}, methods: {} }
+    ];
+    fx.stocks['KBANK.BK'] = { symbol: 'KBANK.BK', market: 'TH', exchange: 'SET', currency: 'THB', tracked: { source: 'watchlist (3 users)' }, periods: FX_PERIODS };
+    fx.tracked = structuredClone(TRACKED_DEFAULT);
+    await goto(p2, `${BASE}/admin.html#tracked`);
+    ok(!(await vis('#stock-panel')), 'stock panel: closed while the tracked list is open');
+    await p2.evaluate(() => document.querySelector('#tracked-table tbody tr[data-symbol="KBANK.BK"]')?.click()); await sleep(500);
+    ok(new URL(p2.url()).hash === '#tracked/KBANK.BK' && (await vis('#stock-panel')), 'stock panel: selecting a tracked row opens it and sets #tracked/KBANK.BK', p2.url());
+    const header = (await text(p2, '#stock-panel .stock-header')) || '';
+    ok(/KBANK\.BK · TH · SET · values in THB · watchlist \(3 users\) · 5 saved periods/.test(header), 'stock panel: header with symbol, market, exchange, currency, source and saved period count', header);
+    const gridHead = () => p2.$$eval('#stock-panel table.stock-grid thead th', (t) => t.map((x) => x.textContent.trim()));
+    const grid = () => cells('#stock-panel table.stock-grid');
+    ok(JSON.stringify(await gridHead()) === JSON.stringify(['Line item', 'Reported', 'FY2022', 'FY2023', 'FY2024', 'FY2025']), 'stock panel: Annual is the default view with one column per annual period', JSON.stringify(await gridHead()));
+    ok((await p2.$$eval('#stock-panel [role="tab"]', (t) => t.map((x) => x.textContent.trim()))).join() === 'Statement items,Metrics,Scores', 'stock panel: three tabs');
+    let g = await grid();
+    const items = g.length;
+    const rev = g.find((r) => r[0] === 'Total revenue');
+    const inv = g.find((r) => r[0] === 'Inventory');
+    const tax = g.find((r) => r[0] === 'Tax provision');
+    ok(items === 38 && rev && rev.slice(1).join('|') === '4 of 4|128.9B|135.0B|141.6B|145.2B', 'statement items: one row per statement item (38), "Reported 4 of 4" and compact values', JSON.stringify(rev));
+    ok(inv && inv.slice(1).join('|') === '3 of 4|2.1B|2.3B|2.4B|missing', 'statement items: a line item Yahoo did not report shows "missing" and "3 of 4"', JSON.stringify(inv));
+    ok(tax && tax[2] === '0' && tax.slice(3).every((c) => c === 'missing'), 'statement items: a reported zero shows 0, an unreported value shows "missing"', JSON.stringify(tax));
+    const missing = await p2.$$eval('#stock-panel table.stock-grid td.missing', (c) => c.map((x) => x.textContent.trim()));
+    ok(missing.length > 0 && missing.every((c) => c === 'missing'), 'statement items: every missing cell reads "missing" and never 0', JSON.stringify(missing.slice(0, 5)));
+    const strip = (await text(p2, '#stock-panel table.stock-summary')) || '';
+    ok(/Period end/.test(strip) && /2022-12-31/.test(strip) && /142\.50 THB/.test(strip) && /Captured/.test(strip) && /Revised/.test(strip) && /Re-scored/.test(strip) && /Saved/.test(strip), 'summary strip: period end, close price with currency, captured, revised, re-scored and saved rows', strip.slice(0, 400));
+    ok(/3 items · 1 metrics · 1 scores/.test(strip) && /2025-11-02 \d\d:\d\d/.test(strip), 'summary strip: saved counts and timestamps', strip);
+    // search filters the rows of the active tab
+    ok(await setSearch(p2, '#stock-search', 'inventory'), 'stock panel: the search box exists');
+    await sleep(150);
+    g = await grid();
+    ok(g.length === 1 && g[0][0] === 'Inventory', 'stock panel: search "inventory" keeps the Inventory row', JSON.stringify(g.map((r) => r[0])));
+    await setSearch(p2, '#stock-search', '2.4b'); await sleep(150);
+    ok((await grid()).map((r) => r[0]).join() === 'Inventory', 'stock panel: search matches any text shown in the row (a value)');
+    await setSearch(p2, '#stock-search', '');
+    // toggle
+    await clickSel(p2, '#stock-panel button[data-kind="quarterly"]'); await sleep(200);
+    ok(JSON.stringify(await gridHead()) === JSON.stringify(['Line item', 'Reported', '2025-Q3']) && (await p2.$eval('#stock-panel button[data-kind="quarterly"]', (b) => b.getAttribute('aria-pressed'))) === 'true', 'stock panel: the Quarterly toggle shows only quarterly periods', JSON.stringify(await gridHead()));
+    await clickSel(p2, '#stock-panel button[data-kind="annual"]'); await sleep(200);
+    // metrics tab
+    await p2.evaluate(() => [...document.querySelectorAll('#stock-panel [role="tab"]')].find((t) => t.textContent.trim() === 'Metrics').click()); await sleep(250);
+    ok(JSON.stringify(await gridHead()) === JSON.stringify(['Metric', 'Category', 'FY2022', 'FY2023', 'FY2024', 'FY2025']), 'metrics tab: columns Metric, Category and one per period', JSON.stringify(await gridHead()));
+    g = await grid();
+    const roe = g.find((r) => r[0] === ROE.name);
+    ok(g.length === metricCount && roe && roe[1] === ROE_CAT && roe[2] === '9.8% · FY' && roe.slice(3).every((c) => c === 'missing'), `metrics tab: one row per catalog metric (${metricCount}), category, "value · basis" or "missing"`, JSON.stringify(roe));
+    // scores tab
+    await p2.evaluate(() => [...document.querySelectorAll('#stock-panel [role="tab"]')].find((t) => t.textContent.trim() === 'Scores').click()); await sleep(250);
+    g = await grid();
+    const roeScore = g.find((r) => r[0] === `${ROE.name} score`);
+    const eps = g.find((r) => r[0] === 'EPS (Diluted) score');
+    ok(roeScore && roeScore[1] === '3 · hybrid', 'scores tab: the saved score and its method', JSON.stringify(roeScore));
+    ok(eps && eps.slice(1).every((c) => c === 'not scored · no value'), 'scores tab: "not scored · <reason>" when no score is saved', JSON.stringify(eps));
+    // routing: reload, back, close, invalid and unknown symbols
+    await page_reload(p2);
+    ok(await vis('#stock-panel') && new URL(p2.url()).hash === '#tracked/KBANK.BK', 'stock panel: a reload on #tracked/KBANK.BK shows the panel');
+    await clickSel(p2, '#stock-close'); await sleep(300);
+    ok(new URL(p2.url()).hash === '#tracked' && !(await vis('#stock-panel')) && (await vis('#tracked-table')), 'stock panel: Close returns to the tracked list and sets #tracked', p2.url());
+    await p2.evaluate(() => history.back()); await sleep(400);
+    ok(await vis('#stock-panel'), 'stock panel: Back after Close shows the panel again');
+    await p2.evaluate(() => history.forward()); await sleep(400);
+    ok(!(await vis('#stock-panel')), 'stock panel: Forward shows the list again');
+    for (const bad of ['bad!sym', 'GHOST']) {
+      await goto(p2, `${BASE}/admin.html#tracked/${encodeURIComponent(bad)}`);
+      const msg = (await text(p2, '#stock-panel')) || '';
+      ok(/invalid or unknown/i.test(msg) && Boolean(await p2.$('#stock-close')) && !(await p2.$('#stock-panel table.stock-grid')), `stock panel: "${bad}" shows the invalid or unknown message with a Close button`, msg.slice(0, 120));
+    }
+    ok(!log.some((k) => /stocks\/bad/i.test(k)), 'stock panel: a symbol that fails the Symbol_Rule is not even requested');
+
+    // ---- Re-capture (23.1, 23.9, 23.11-23.14)
+    const entry = (period, section, item, change, before, after) => ({ period, section, item, change, before, after });
+    const changes = [
+      entry('2025-Q4', 'raw', 'TotalRevenue', 'added', null, 36e9), entry('2025-Q4', 'raw', 'Inventory', 'added', null, 2e9), entry('2025-Q4', 'raw', 'NetIncome', 'added', null, 5e9),
+      entry('FY2024', 'raw', 'TotalRevenue', 'revised', 141.2e9, 141.6e9), entry('FY2024', 'raw', HOSTILE, 'revised', 1, 2),
+      ...Array.from({ length: 27 }, (_, i) => entry('FY2024', 'scores', 'returnOnEquity', 're-scored', i, i + 1))
+    ];
+    fx.recapture = { status: 200, body: { ms: 5100, added: 1, revised: 1, rescored: 2, unchanged: 6, changes } };
+    await goto(p2, `${BASE}/admin.html#tracked/KBANK.BK`);
+    ok(Boolean(await p2.$('#stock-recapture')) && /Re-capture this stock/.test((await text(p2, '#stock-recapture')) || ''), 're-capture: the "Re-capture this stock" button is shown');
+    ok((await btnDisabled(p2, 'Re-capture this stock')) === false, 're-capture: the button is enabled when no capture runs');
+    const gets0 = counts['GET /api/admin/stocks/:symbol'] || 0;
+    await clickSel(p2, '#stock-recapture'); await sleep(700);
+    ok((counts['POST /api/admin/stocks/:symbol/capture'] || 0) === 1, 're-capture: one POST /api/admin/stocks/KBANK.BK/capture');
+    const summary = (await text(p2, '#recapture-summary')) || '';
+    ok(summary === 'Re-captured KBANK.BK in 5.1 s · 1 period added · 1 revised · 2 re-scored · 6 unchanged', 're-capture: the summary line', summary);
+    ok((await rowCount(p2, '#recapture-table')) === 25 && (await rangeText(p2, '#recapture-table')) === 'Rows 1–25 of 30', 're-capture: the Change_Entry table pages at 25 rows (an added period is one row)', `${await rowCount(p2, '#recapture-table')} ${await rangeText(p2, '#recapture-table')}`);
+    ok(JSON.stringify(await heads('#recapture-table')) === JSON.stringify(['Period', 'Change', 'Item', 'Before', 'After']), 're-capture: columns Period, Change, Item, Before, After');
+    const ch = await cells('#recapture-table');
+    ok(ch[0].join('|') === '2025-Q4|added|—|—|new period (3 items)' && ch[1].join('|') === 'FY2024|revised|Total revenue|141.2B|141.6B', 're-capture: an added period is one row, a revised value shows before and after', JSON.stringify(ch.slice(0, 2)));
+    ok(((await text(p2, '#recapture-table')) || '').includes(HOSTILE) && (await p2.$('#recapture-table img')) === null && (await p2.evaluate(() => window.__xss)) === undefined, 're-capture: hostile item text stays literal');
+    ok((counts['GET /api/admin/stocks/:symbol'] || 0) > gets0, 're-capture: the saved data is reloaded after the response');
+    fx.recapture = { status: 200, body: { ms: 1200, added: 0, revised: 0, rescored: 0, unchanged: 9, changes: [] } };
+    await clickSel(p2, '#stock-recapture'); await sleep(600);
+    ok(((await text(p2, '#recapture-summary')) || '') === 'No changes' && !(await p2.$('#recapture-table tbody tr')), 're-capture: no changes shows "No changes"', await text(p2, '#recapture-summary'));
+    fx.recapture = { status: 409, body: { error: 'A capture is already running' } };
+    await clickSel(p2, '#stock-recapture'); await sleep(600);
+    ok(/A capture is already running/.test((await text(p2, '#recapture-summary')) || ''), 're-capture: a 409 shows its message', await text(p2, '#recapture-summary'));
+    // busy while any capture runs
+    fx.jobs.capture = { running: true, stale: false, source: 'cli', startedAt: now - 5000, progress: { index: 1, total: 4, symbol: 'AAA' } };
+    await goto(p2, `${BASE}/admin.html#tracked/KBANK.BK`); await sleep(400);
+    ok((await btnDisabled(p2, 'Re-capture this stock')) === true && /A capture is already running/.test((await p2.$eval('#stock-recapture', (b) => b.title + ' ' + (b.parentElement?.innerText || ''))) || ''), 're-capture: the button is disabled with "A capture is already running" while any capture runs');
+    fx.jobs.capture = { running: false, stale: false, startedAt: null, progress: null };
+    await sleep(3500);
+    await goto(p2, `${BASE}/admin.html#tracked/KBANK.BK`);
+    ok((await btnDisabled(p2, 'Re-capture this stock')) === false, 're-capture: the button is enabled again when the capture ends');
+    // Lambda: the system response says so, the button is hidden
+    fx.system.runtime = 'lambda';
+    await goto(p2, `${BASE}/admin.html#tracked/KBANK.BK`); await sleep(300);
+    ok(await vis('#stock-panel') && !(await p2.$('#stock-recapture')), 're-capture: the button is hidden when the runtime is lambda');
+    delete fx.system.runtime;
+    ok(p2.__errors.length === 0, 'no page errors across the task 18 views', p2.__errors.join(' | '));
+    fx.tracked = structuredClone(TRACKED_DEFAULT);
+    fx.recapture = { status: 200, body: { ms: 5100, added: 1, revised: 1, rescored: 2, unchanged: 6, changes: [] } };
+    await p2.close();
+  }
   // ---- clear resume point: confirm first (6.1, 6.4)
   const before = counts['POST /api/admin/capture/resume/clear'] || 0;
   page.__accept = false;
@@ -378,7 +647,7 @@ try {
   await clickByText(page, 'Clear resume point');
   await sleep(900);
   ok((counts['POST /api/admin/capture/resume/clear'] || 0) === before + 1, 'confirming sends the clear request once');
-  ok(/cleared|confirm/i.test((await text(page, '#admin-capture')) || '') && !/KBANK.*11/s.test((await text(page, '#admin-capture')).split('Resume')[1] || ''), 'after clearing: a message shows and the capture status is refreshed');
+  ok(/cleared|confirm/i.test((await text(page, '#admin-capture')) || '') && /Resume point: none/.test((await text(page, '#admin-capture')) || ''), 'after clearing: a message shows and the capture status is refreshed');
 
   // ---- start capture: disabled while starting/running, 3 s polling, reload on end (5.5, 5.6, 5.9, 8.2, 8.7)
   {

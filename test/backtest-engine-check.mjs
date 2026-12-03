@@ -108,7 +108,7 @@ ok(a.strategy.allocationSeries.every((x) => Math.abs(x.stocks + x.staticSleeve +
 {
   const dir = new URL('../lib/backtest/', import.meta.url);
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js'));
-  const allowedRelative = new Set(['../period-scoring.js', '../../data/metrics-catalog.json']);
+  const allowedRelative = new Set(['../period-scoring.js', '../market', '../../data/metrics-catalog.json']);
   const allowedBare = new Set(['node:crypto']);
   const offenders = [];
   for (const f of files) {
